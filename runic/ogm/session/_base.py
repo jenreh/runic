@@ -221,8 +221,8 @@ class _SessionBase:
                 .all()
             )
 
-        On an :class:`~runic.ogm.session.async_session.AsyncSession` the
-        builder is the same; ``await`` its terminal instead.
+        :class:`~runic.ogm.session.async_session.AsyncSession` overrides this
+        with a builder whose terminals are awaitable.
         """
         from runic.ogm.query.specialised import FulltextQueryBuilder
 
@@ -264,8 +264,8 @@ class _SessionBase:
                 .all()
             )
 
-        On an :class:`~runic.ogm.session.async_session.AsyncSession` the
-        builder is the same; ``await`` its terminal instead.
+        :class:`~runic.ogm.session.async_session.AsyncSession` overrides this
+        with a builder whose terminals are awaitable.
         """
         from runic.ogm.query.specialised import VectorQueryBuilder
 

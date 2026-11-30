@@ -64,9 +64,9 @@ class RagSettings(BaseSettings):
     )
 
     # ── Graph backend ───────────────────────────────────────────────────────
-    # Any Cypher backend runic supports. FalkorDB + Neo4j use native vector/
-    # fulltext procs; Memgraph/ArcadeDB/AGE/Neptune use the portable
-    # brute-force path.
+    # Any Cypher backend runic supports. FalkorDB, Neo4j and RelateDB use
+    # native vector/fulltext search; Memgraph/ArcadeDB/AGE/Neptune use the
+    # portable brute-force path.
     backend: Literal[
         "falkordb",
         "neo4j",
@@ -75,6 +75,7 @@ class RagSettings(BaseSettings):
         "age",
         "neptune",
         "neptune_analytics",
+        "relatedb",
     ] = "falkordb"
     falkordb_host: str = "localhost"
     falkordb_port: int = 6379
@@ -88,6 +89,11 @@ class RagSettings(BaseSettings):
     memgraph_username: str | None = None
     memgraph_password: SecretStr | None = None
     memgraph_database: str = "memgraph"
+    # RelateDB (Bolt; "bolt+s://" only behind a TLS-terminating proxy)
+    relatedb_uri: str | None = None
+    relatedb_username: str = "relate"
+    relatedb_password: SecretStr | None = None
+    relatedb_database: str = "neo4j"
     # ArcadeDB (Bolt)
     arcadedb_host: str = "localhost"
     arcadedb_port: int = 2424

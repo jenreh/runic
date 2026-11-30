@@ -239,7 +239,7 @@ class TestSessionScalars:
         stmt = select(SPerson).where(SPerson.name == "Bob")  # ty: ignore[invalid-argument-type]
         sess = _make_session(_make_result([]))
         sess.scalars(stmt)
-        call_args = sess._run_query.call_args  # ty: ignore[unresolved-attribute]
+        call_args = sess._run_query.call_args  # ty: ignore[missing-attribute]
         cypher = call_args[0][0]
         assert "WHERE n.`name` = $p0" in cypher
 
@@ -265,7 +265,7 @@ class TestSessionScalar:
         stmt = select(SPerson)
         sess = _make_session(_make_result([]))
         sess.scalar(stmt)
-        cypher = sess._run_query.call_args[0][0]  # ty: ignore[unresolved-attribute]
+        cypher = sess._run_query.call_args[0][0]  # ty: ignore[missing-attribute]
         assert "LIMIT 1" in cypher
 
     def test_scalar_returns_first_entity(self) -> None:
@@ -306,7 +306,7 @@ class TestSessionCount:
         stmt = select(SPerson)
         sess = _make_session(_make_result([[0]]))
         sess.count(stmt)
-        cypher = sess._run_query.call_args[0][0]  # ty: ignore[unresolved-attribute]
+        cypher = sess._run_query.call_args[0][0]  # ty: ignore[missing-attribute]
         assert (
             "count(*)" in cypher.lower()
             or "count(n)" in cypher.lower()

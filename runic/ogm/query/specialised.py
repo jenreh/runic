@@ -8,6 +8,7 @@ clause that replaces the standard ``MATCH`` (fulltext ``CALL`` and vector KNN).
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Mapping
 from typing import Any, TypeVar
 
@@ -20,6 +21,30 @@ from runic.ogm.query.protocol import CompilationContext
 log = logging.getLogger(__name__)
 
 T = TypeVar("T")
+
+# An aggregating call in a compiled RETURN line. A property of the same name is
+# backtick-quoted, so it is never followed directly by a parenthesis.
+_AGGREGATE_CALL = re.compile(
+    r"(?<![\w.`])(?:count|collect|sum|avg|min|max|stdevp?|percentile\w+)\s*\(",
+    re.IGNORECASE,
+)
+
+
+# ``__score`` returned as a column of its own, not as part of another expression.
+_RETURNED_SCORE = re.compile(
+    r"(?:^RETURN (?:DISTINCT )?|, )__score(?= AS |,|$)",
+)
+
+
+def _drops_score(return_clause: str) -> bool:
+    """Whether ``__score`` is out of scope for an ``ORDER BY`` after the clause.
+
+    An aggregate or ``DISTINCT`` leaves only the returned columns in scope.
+    """
+    folds_rows = return_clause.startswith("RETURN DISTINCT ") or bool(
+        _AGGREGATE_CALL.search(return_clause)
+    )
+    return folds_rows and not _RETURNED_SCORE.search(return_clause)
 
 
 # ---------------------------------------------------------------------------
@@ -48,7 +73,7 @@ class AsyncQueryBuilder(QueryBuilder[T]):  # noqa: UP046
             )
     """
 
-    async def all(  # type: ignore[override]  # ty: ignore[invalid-method-override]
+    async def all(  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         self, params: Mapping[str, Any] | None = None
     ) -> list[T]:
         """Async version of :meth:`~QueryBuilder.all`."""
@@ -65,7 +90,7 @@ class AsyncQueryBuilder(QueryBuilder[T]):  # noqa: UP046
         items = await self.all(params)
         return items[0] if items else None
 
-    async def all_with_edges(  # type: ignore[override]  # ty: ignore[invalid-method-override]
+    async def all_with_edges(  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         self, params: Mapping[str, Any] | None = None
     ) -> list[tuple[Any, ...]]:
         """Async version of :meth:`~QueryBuilder.all_with_edges`."""
@@ -74,7 +99,7 @@ class AsyncQueryBuilder(QueryBuilder[T]):  # noqa: UP046
         result = await self._session.execute(cypher, self.bind(params))
         return self._decode_edge_result(result)
 
-    async def all_rows(  # type: ignore[override]  # ty: ignore[invalid-method-override]
+    async def all_rows(  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         self, params: Mapping[str, Any] | None = None
     ) -> list[dict[str, Any]]:
         """Async version of :meth:`~QueryBuilder.all_rows`."""
@@ -83,30 +108,14 @@ class AsyncQueryBuilder(QueryBuilder[T]):  # noqa: UP046
         result = await self._session.execute(cypher, self.bind(params))
         return self._decode_rows_as_dicts(result)
 
-    async def count(  # type: ignore[override]  # ty: ignore[invalid-method-override]
+    async def count(  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         self, params: Mapping[str, Any] | None = None
     ) -> int:
         """Async version of :meth:`~QueryBuilder.count`."""
-        saved_returning = self._returning
-        saved_return = self._return_aliases
-        saved_project = self._project_fields
-
-        from runic.ogm.query.expressions import count as _count_fn
-
-        self._returning = []
-        self._return_aliases = None
-        self._project_fields = [_count_fn("*").as_("_count")]
-
-        try:
+        with self._as_count():
             cypher, _ = self.build()
             log.debug("AsyncQueryBuilder.count: %s", cypher)
             result = await self._session.execute(cypher, self.bind(params))
-        finally:
-            # Always restore builder state, even if build()/execute() raises, so
-            # the instance stays reusable.
-            self._returning = saved_returning
-            self._return_aliases = saved_return
-            self._project_fields = saved_project
 
         if result.rows:
             return int(result.rows[0][0])
@@ -122,7 +131,7 @@ class AsyncQueryBuilder(QueryBuilder[T]):  # noqa: UP046
             return result.rows[0][0]
         return None
 
-    async def scalars(  # type: ignore[override]  # ty: ignore[invalid-method-override]
+    async def scalars(  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         self, params: Mapping[str, Any] | None = None
     ) -> list[Any]:
         """Async version of :meth:`~QueryBuilder.scalars`."""
@@ -264,6 +273,9 @@ class FulltextQueryBuilder(_ProcedureRootBuilder[T]):  # noqa: UP046
         # is the opposite of a vector distance.
         if getattr(dialect, "fulltext_yields_score", lambda: False)():
             parts.append(f"WITH {self.root_alias}, score AS __score")
+            # A search written as a clause promises no order of its own.
+            if getattr(dialect, "orders_fulltext_in_with", False) and not self._order:
+                parts.append("ORDER BY __score DESC")
         self._append_where_and_traversals(parts)
 
         if self._wants_return():
@@ -362,21 +374,48 @@ class VectorQueryBuilder(_ProcedureRootBuilder[T]):  # noqa: UP046
             # means the same thing everywhere: lower is closer.
             f"WITH {self.root_alias}, {dialect.vector_score_expr()} AS __score",
         ]
+        with_end = len(parts)
         self._append_where_and_traversals(parts)
 
-        if self._wants_return():
-            parts.append(self._compile_return())
+        return_clause = self._compile_return() if self._wants_return() else ""
+        if return_clause:
+            parts.append(return_clause)
 
-        # Closest first, then whatever else the caller asked for.
-        knn_order = "ORDER BY __score ASC"
-        if self._order:
-            user_order = ", ".join(o.to_cypher(self) for o in self._order)
-            parts.append(f"{knn_order}, {user_order}")
-        else:
-            parts.append(knn_order)
+        # Closest first, then whatever else the caller asked for.  Where the
+        # RETURN takes __score out of scope, the ranking is asked for in the
+        # WITH instead, so collect() and DISTINCT still see the closest first.
+        order = ["__score ASC"]
+        if _drops_score(return_clause):
+            order = []
+            if not self._order:
+                parts.insert(with_end, "ORDER BY __score ASC")
+        order.extend(o.to_cypher(self) for o in self._order)
+        if order:
+            parts.append(f"ORDER BY {', '.join(order)}")
         parts.extend(self._compile_paging())
 
         return "\n".join(parts), dict(self.params)
+
+
+# ---------------------------------------------------------------------------
+# Async search builders
+# ---------------------------------------------------------------------------
+
+
+class AsyncFulltextQueryBuilder(AsyncQueryBuilder[T], FulltextQueryBuilder[T]):
+    """:class:`FulltextQueryBuilder` with awaitable terminals.
+
+    Returned by
+    :meth:`~runic.ogm.session.async_session.AsyncSession.fulltext_search`.
+    """
+
+
+class AsyncVectorQueryBuilder(AsyncQueryBuilder[T], VectorQueryBuilder[T]):
+    """:class:`VectorQueryBuilder` with awaitable terminals.
+
+    Returned by
+    :meth:`~runic.ogm.session.async_session.AsyncSession.vector_search`.
+    """
 
 
 def _bind_or_declare(

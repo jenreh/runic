@@ -9,10 +9,16 @@ a scripted fake driver, so no FalkorDB/Neo4j is required.
 
 from __future__ import annotations
 
+import secrets
 from typing import TYPE_CHECKING, Any
+from unittest.mock import MagicMock
 
 import pytest
 
+from runic.migrate.adapters.falkordb import FalkorDBAdapter
+from runic.ogm.core.descriptors import Field
+from runic.ogm.core.models import Node
+from runic.ogm.schema.index_manager import IndexSpec
 from runic.rag.exceptions import ConfigError
 from runic.rag.store import GraphStore, _is_index_missing, _parse_bolt_uri
 
@@ -100,6 +106,80 @@ def test_bootstrap_raises_configerror_without_adapter(
     store = GraphStore(driver, rag_settings)
     with pytest.raises(ConfigError, match="bootstrap schema"):
         store.bootstrap_schema()
+
+
+# ── bootstrap_schema: fulltext properties ─────────────────────────────────────
+
+
+class _Article(Node, labels=["RagArticle"], primary_label="RagArticle"):
+    id: str = Field(primary_key=True)
+    title: str = Field(index_type="FULLTEXT")
+
+
+class _ArticleWithBody(Node, labels=["RagArticle"], primary_label="RagArticle"):
+    """The same label after the model gained a second searchable field."""
+
+    id: str = Field(primary_key=True)
+    title: str = Field(index_type="FULLTEXT")
+    body: str = Field(index_type="FULLTEXT")
+
+
+def _fulltext_adapter(*, additive: bool, indexed: set[str]) -> MagicMock:
+    adapter = MagicMock()
+    adapter.fulltext_index_is_additive = additive
+    adapter.get_existing_specs.return_value = {
+        IndexSpec("RagArticle", prop, "FULLTEXT") for prop in indexed
+    }
+    return adapter
+
+
+@pytest.mark.parametrize(
+    ("additive", "indexed", "expected"),
+    [
+        (True, set(), ["body", "title"]),
+        (True, {"title"}, ["body"]),
+        (True, {"title", "body"}, None),
+        (False, {"title"}, ["body", "title"]),
+    ],
+)
+def test_bootstrap_fulltext_properties(
+    rag_settings: RagSettings,
+    additive: bool,
+    indexed: set[str],
+    expected: list[str] | None,
+) -> None:
+    adapter = _fulltext_adapter(additive=additive, indexed=indexed)
+    driver = _ScriptedDriver(proc_error=RuntimeError("unused"))
+    store = GraphStore(driver, rag_settings, [_ArticleWithBody], adapter=adapter)
+
+    store.bootstrap_schema()
+
+    if expected is None:
+        adapter.create_fulltext_index.assert_not_called()
+    else:
+        adapter.create_fulltext_index.assert_called_once_with("RagArticle", *expected)
+
+
+@pytest.mark.integration
+def test_bootstrap_indexes_a_new_fulltext_property_on_falkordb(
+    rag_settings: RagSettings, falkordb_server: Any
+) -> None:
+    graph = falkordb_server.select_graph(f"test_rag_ft_{secrets.token_hex(6)}")
+    adapter = FalkorDBAdapter(falkordb_server, graph)
+    driver = _ScriptedDriver(proc_error=RuntimeError("unused"))
+    try:
+        GraphStore(driver, rag_settings, [_Article], adapter=adapter).bootstrap_schema()
+
+        GraphStore(
+            driver, rag_settings, [_ArticleWithBody], adapter=adapter
+        ).bootstrap_schema()
+
+        assert {
+            IndexSpec("RagArticle", "title", "FULLTEXT"),
+            IndexSpec("RagArticle", "body", "FULLTEXT"),
+        } <= adapter.get_existing_specs()
+    finally:
+        graph.delete()
 
 
 # ── vector_search: re-raise hard errors, degrade only on missing index ────────

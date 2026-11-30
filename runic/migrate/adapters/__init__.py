@@ -195,10 +195,22 @@ def create_adapter(backend: str, **kwargs: Any) -> GraphAdapter:
             region=kwargs.get("region"),
         )
 
+    if backend == "relatedb":
+        from runic.migrate.adapters.relatedb import RelateDBAdapter
+
+        return RelateDBAdapter.from_params(
+            database=kwargs.get("database", "neo4j"),
+            host=kwargs.get("host", "localhost"),
+            port=int(kwargs.get("port", 7687)),
+            username=kwargs.get("username", "relate"),
+            password=kwargs.get("password", ""),
+            encrypted=bool(kwargs.get("encrypted", False)),
+        )
+
     raise KeyError(
         f"Unknown adapter backend {backend!r}. "
         "Supported: 'falkordb', 'arcadedb', 'age', 'neo4j', 'memgraph', "
-        "'neptune', 'neptune_analytics'"
+        "'neptune', 'neptune_analytics', 'relatedb'"
     )
 
 

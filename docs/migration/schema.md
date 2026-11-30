@@ -66,7 +66,7 @@ class Trip(Node, labels=["Trip"]):
 | `index=True` | Creates a RANGE index (equality and range queries). |
 | `unique=True` | Creates a UNIQUE constraint. On FalkorDB a backing RANGE index is also created automatically. |
 | `index_type="FULLTEXT"` | Creates a fulltext index. Multiple fields with the same label are batched into a single `create_fulltext_index(label, *props)` call. |
-| `index_type="VECTOR"` | Creates a vector index. Backends that require a dimension at creation time (Neo4j, Memgraph) need the index pre-created with the correct dimension via a migration op — `IndexManager` passes `dimension=0` as a placeholder. |
+| `index_type="VECTOR"` | Creates a vector index. Backends that require a dimension at creation time (Neo4j, Memgraph, RelateDB) need the index pre-created with the correct dimension via a migration op — `IndexManager` passes `dimension=0` as a placeholder. |
 
 ---
 
@@ -87,7 +87,7 @@ manager.ensure_indexes(Trip)      # alias — preferred name for startup code
 
 | Method | Description |
 | --- | --- |
-| `create_indexes(cls, if_not_exists=True)` | Create all declared indexes on *cls*. FULLTEXT specs for the same label are batched into one call. When `if_not_exists=True` (default) existing specs are skipped. |
+| `create_indexes(cls, if_not_exists=True)` | Create all declared indexes on *cls*. FULLTEXT specs for the same label are batched into one call. When `if_not_exists=True` (default) existing specs are skipped; on FalkorDB a fulltext index that gained a field is extended with the new property only. |
 | `ensure_indexes(cls)` | Alias for `create_indexes(cls, if_not_exists=True)`. Preferred for startup code where "make sure these exist" is the intent. |
 | `create_spec(spec)` | Issue the adapter call for a single `IndexSpec`. |
 | `drop_spec(spec)` | Drop the index or constraint described by *spec*. |
@@ -95,7 +95,8 @@ manager.ensure_indexes(Trip)      # alias — preferred name for startup code
 ::: info
 `if_not_exists=False` forces all create calls even for existing indexes.
 Most adapters raise an error or log a warning for duplicate creates unless
-they support `IF NOT EXISTS` semantics (Neo4j, Memgraph do; FalkorDB does not).
+they support `IF NOT EXISTS` semantics (Neo4j, Memgraph and RelateDB do;
+FalkorDB does not).
 :::
 
 ---
@@ -168,6 +169,7 @@ be able to roll back in production.
 | Neo4j | `create_adapter("neo4j", ...)` | Introspection via `SHOW INDEXES` / `SHOW CONSTRAINTS`. Validates RANGE, FULLTEXT, and VECTOR indexes and UNIQUENESS constraints. Create calls use `IF NOT EXISTS` — idempotent. |
 | Memgraph | `create_adapter("memgraph", ...)` | Introspection via `SHOW INDEX INFO` / `SHOW CONSTRAINT INFO`. Validates RANGE indexes and UNIQUE / MANDATORY constraints only — FULLTEXT and VECTOR indexes are not exposed by these commands. Create calls are idempotent. |
 | ArcadeDB | `create_adapter("arcadedb", ...)` | No introspection (HTTP management API required — not implemented). Every declared spec is treated as missing; `sync_schema` calls `ensure_entity_types` first to create vertex/edge collections. |
+| RelateDB | `create_adapter("relatedb", ...)` | Introspection via `SHOW INDEXES` / `SHOW CONSTRAINTS`. Validates node RANGE, FULLTEXT and VECTOR indexes and single-property uniqueness constraints; also supports `baseline`, `check` and autogenerate. Create calls use `IF NOT EXISTS` — idempotent, so an index of the same name with another definition is left as it is. |
 | Apache AGE | `create_adapter("age", ...)` | No introspection. All DDL calls log a warning and do nothing — AGE does not support Cypher-level DDL. Manage indexes via PostgreSQL DDL. |
 | Amazon Neptune | `create_adapter("neptune", ...)` / `create_adapter("neptune_analytics", ...)` | No introspection. All DDL calls log a warning and do nothing — Neptune manages indexes automatically (Analytics configures its vector index at graph creation). |
 

@@ -55,7 +55,7 @@ def falkordb_driver() -> Iterator[object]:
         try:
             # Drop the whole graph key (not just its nodes) so test graphs do
             # not accumulate as empty keys on the shared FalkorDB instance.
-            _db, graph = driver.falkordb_connection()  # ty: ignore[unresolved-attribute]
+            _db, graph = driver.falkordb_connection()  # ty: ignore[missing-attribute]
             graph.delete()
         except Exception as exc:  # noqa: BLE001 - best-effort teardown
             logging.getLogger(__name__).debug("Teardown graph delete failed: %s", exc)

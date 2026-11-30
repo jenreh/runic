@@ -8,10 +8,11 @@ such.
 from __future__ import annotations
 
 import logging
+from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, TypeVar
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Generator, Mapping
 
 log = logging.getLogger(__name__)
 
@@ -33,7 +34,9 @@ class _TerminalMixin:
         _return_aliases: list[str] | None
         _project_fields: list[Any]
         _returning: list[Any]
+        _order: list[Any]
         _limit_val: Any
+        _skip_val: Any
 
         def _check_bound(self) -> None: ...
         def build(self) -> tuple[str, dict[str, Any]]: ...
@@ -42,6 +45,43 @@ class _TerminalMixin:
         def _decode_node_result(self, result: Any) -> Any: ...
         def _decode_edge_result(self, result: Any) -> Any: ...
         def _decode_rows_as_dicts(self, result: Any) -> Any: ...
+
+    @contextmanager
+    def _as_count(self) -> Generator[None]:
+        """Temporarily turn the statement into ``RETURN count(*)``.
+
+        Ordering and paging go too: the aggregate takes the ordered variables
+        out of scope, which backends reject, and ``SKIP`` would skip the only
+        row.  The builder is restored even if the block raises, so it stays
+        reusable.
+        """
+        from runic.ogm.query.expressions import count as _count_fn
+
+        saved = (
+            self._returning,
+            self._return_aliases,
+            self._project_fields,
+            self._order,
+            self._limit_val,
+            self._skip_val,
+        )
+        self._returning = []
+        self._return_aliases = None
+        self._project_fields = [_count_fn("*").as_("_count")]
+        self._order = []
+        self._limit_val = None
+        self._skip_val = None
+        try:
+            yield
+        finally:
+            (
+                self._returning,
+                self._return_aliases,
+                self._project_fields,
+                self._order,
+                self._limit_val,
+                self._skip_val,
+            ) = saved
 
     # ------------------------------------------------------------------
     # Terminal methods (sync)
@@ -132,29 +172,13 @@ class _TerminalMixin:
         """Execute a ``count(*)`` variant and return the integer count.
 
         Overrides any existing RETURN spec to emit ``RETURN count(*)``.
-        Ignores :meth:`limit` and :meth:`skip`.
+        Ignores :meth:`order_by`, :meth:`limit` and :meth:`skip`.
         """
         self._check_bound()
-        saved_returning = self._returning
-        saved_return = self._return_aliases
-        saved_project = self._project_fields
-
-        from runic.ogm.query.expressions import count as _count_fn
-
-        self._returning = []
-        self._return_aliases = None
-        self._project_fields = [_count_fn("*").as_("_count")]
-
-        try:
+        with self._as_count():
             cypher, _ = self.build()
             log.debug("QueryBuilder.count: %s", cypher)
             result = self._session.execute(cypher, self.bind(params))
-        finally:
-            # Always restore builder state, even if build()/execute() raises, so
-            # the instance stays reusable.
-            self._returning = saved_returning
-            self._return_aliases = saved_return
-            self._project_fields = saved_project
 
         if result.rows:
             return int(result.rows[0][0])

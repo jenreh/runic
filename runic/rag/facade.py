@@ -211,7 +211,7 @@ class GraphRAG:
 
     @staticmethod
     def _build_driver(settings: RagSettings) -> Any:
-        """Create an OGM driver for the configured backend (all five)."""
+        """Create an OGM driver for the configured backend."""
         from runic.ogm.driver.factory import create_driver
 
         backend = settings.backend
@@ -232,6 +232,17 @@ class GraphRAG:
                 database=settings.memgraph_database,
                 username=settings.memgraph_username or "",
                 password=reveal_secret(settings.memgraph_password),
+            )
+        if backend == "relatedb":
+            scheme = (settings.relatedb_uri or "").partition("://")[0]
+            return create_driver(
+                "relatedb",
+                host=_neo4j_host(settings.relatedb_uri),
+                port=_neo4j_port(settings.relatedb_uri),
+                database=settings.relatedb_database,
+                username=settings.relatedb_username,
+                password=reveal_secret(settings.relatedb_password),
+                encrypted="+s" in scheme,
             )
         if backend == "arcadedb":
             return create_driver(

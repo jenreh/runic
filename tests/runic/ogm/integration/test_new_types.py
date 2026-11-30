@@ -38,6 +38,11 @@ class IntGeoNode(Node, labels=["IntGeoNode"]):
     location: GeoLocation = Field()
 
 
+class IntOptionalGeoNode(Node, labels=["IntOptionalGeoNode"]):
+    id: str = Field()
+    location: GeoLocation | None = Field(default=None)
+
+
 class IntStatus(StrEnum):
     ACTIVE = "active"
     ARCHIVED = "archived"
@@ -166,6 +171,18 @@ def test_geolocation_roundtrip(graph_driver: Any) -> None:
         assert isinstance(loc, GeoLocation)
         assert abs(loc.latitude - 48.137154) < 1e-3
         assert abs(loc.longitude - 11.576124) < 1e-3
+
+
+def test_geolocation_none_roundtrip(graph_driver: Any) -> None:
+    """An absent location goes through the same point() wrapper as a set one."""
+    with Session(graph_driver) as s:
+        s.add(IntOptionalGeoNode(id="g3"))
+        s.commit()
+
+    with Session(graph_driver) as s:
+        loaded = s.get(IntOptionalGeoNode, "g3")
+        assert loaded is not None
+        assert loaded.location is None
 
 
 @pytest.mark.requires_geo_update

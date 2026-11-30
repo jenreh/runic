@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from enum import Enum
@@ -100,6 +101,30 @@ class Vector(list):
         return f"Vector({list.__repr__(self)})"
 
 
+# How RelateDB sends a typed vector() value over Bolt.
+_VECTOR_STRING_RE = re.compile(
+    r"vector\(\[(?P<items>[^\]]*)\], (?P<dim>\d+), (?P<type>\w+)\)"
+)
+
+
+def _parse_vector_string(value: str) -> list[float]:
+    """Return the elements of a ``vector([...], dim, TYPE)`` string.
+
+    Raises rather than let a string be read as a list of characters.
+    """
+    match = _VECTOR_STRING_RE.fullmatch(value)
+    if match:
+        number = int if match["type"].startswith("INTEGER") else float
+        try:
+            items = [number(item) for item in match["items"].split(",")]
+        except ValueError:
+            items = []
+        if items and len(items) == int(match["dim"]):
+            return items
+    msg = f"cannot read a vector from the string {value[:80]!r}"
+    raise ValueError(msg)
+
+
 class VectorConverter(TypeConverter):
     """Converts between Python Vector (list of floats) and FalkorDB's vecf32 format.
 
@@ -116,6 +141,8 @@ class VectorConverter(TypeConverter):
     def from_graph(self, value: Any) -> Any:
         if value is None:
             return None
+        if isinstance(value, str):
+            return Vector(_parse_vector_string(value))
         return Vector(value)
 
 

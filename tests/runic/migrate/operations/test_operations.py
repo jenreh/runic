@@ -128,11 +128,9 @@ def test_preview_create_constraint(
 def test_create_fulltext_index_simple(
     ops: GraphOperations, mock_graph: MagicMock
 ) -> None:
-    ops.create_fulltext_index("Movie", "title")
+    ops.create_fulltext_index("Movie", "title", "plot")
     query = mock_graph.query.call_args[0][0]
-    assert "db.idx.fulltext.createNodeIndex" in query
-    assert "'Movie'" in query
-    assert "'title'" in query
+    assert query == ("CREATE FULLTEXT INDEX FOR (n:`Movie`) ON (n.`title`, n.`plot`)")
 
 
 def test_create_fulltext_index_with_language(
@@ -140,8 +138,7 @@ def test_create_fulltext_index_with_language(
 ) -> None:
     ops.create_fulltext_index("Movie", "title", language="german")
     query = mock_graph.query.call_args[0][0]
-    assert "language" in query
-    assert "german" in query
+    assert query.endswith("OPTIONS {language: 'german'}")
 
 
 def test_create_fulltext_index_with_stopwords(
@@ -149,8 +146,15 @@ def test_create_fulltext_index_with_stopwords(
 ) -> None:
     ops.create_fulltext_index("Movie", "title", stopwords=["le", "la"])
     query = mock_graph.query.call_args[0][0]
-    assert "stopwords" in query
-    assert "le" in query
+    assert query.endswith("OPTIONS {stopwords: ['le', 'la']}")
+
+
+def test_create_fulltext_index_with_language_and_stopwords(
+    ops: GraphOperations, mock_graph: MagicMock
+) -> None:
+    ops.create_fulltext_index("Movie", "title", language="french", stopwords=["le"])
+    query = mock_graph.query.call_args[0][0]
+    assert query.endswith("OPTIONS {language: 'french', stopwords: ['le']}")
 
 
 def test_create_fulltext_index_preview(

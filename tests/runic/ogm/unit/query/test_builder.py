@@ -142,7 +142,7 @@ class TestBasicQueries:
 
     def test_where_contains(self) -> None:
         q = QueryBuilder(_mock_session(), BPerson)
-        q.where(BPerson.name.contains("lic"))  # ty: ignore[unresolved-attribute]
+        q.where(BPerson.name.contains("lic"))  # ty: ignore[missing-attribute]
         cypher, params = q.build()
         assert "n.`name` CONTAINS $p0" in cypher
 
@@ -154,27 +154,27 @@ class TestBasicQueries:
 
     def test_where_is_null(self) -> None:
         q = QueryBuilder(_mock_session(), BPerson)
-        q.where(BPerson.deleted_at.is_null())  # ty: ignore[unresolved-attribute]
+        q.where(BPerson.deleted_at.is_null())  # ty: ignore[missing-attribute]
         cypher, params = q.build()
         assert "n.`deleted_at` IS NULL" in cypher
         assert params == {}
 
     def test_where_is_not_null(self) -> None:
         q = QueryBuilder(_mock_session(), BPerson)
-        q.where(BPerson.deleted_at.is_not_null())  # ty: ignore[unresolved-attribute]
+        q.where(BPerson.deleted_at.is_not_null())  # ty: ignore[missing-attribute]
         cypher, params = q.build()
         assert "n.`deleted_at` IS NOT NULL" in cypher
 
     def test_where_in_list(self) -> None:
         q = QueryBuilder(_mock_session(), BPerson)
-        q.where(BPerson.name.in_(["Alice", "Bob"]))  # ty: ignore[unresolved-attribute]
+        q.where(BPerson.name.in_(["Alice", "Bob"]))  # ty: ignore[missing-attribute]
         cypher, params = q.build()
         assert "n.`name` IN $p0" in cypher
         assert params["p0"] == ["Alice", "Bob"]
 
     def test_where_not_in(self) -> None:
         q = QueryBuilder(_mock_session(), BPerson)
-        q.where(BPerson.name.not_in_(["spam"]))  # ty: ignore[unresolved-attribute]
+        q.where(BPerson.name.not_in_(["spam"]))  # ty: ignore[missing-attribute]
         cypher, params = q.build()
         assert "NOT n.`name` IN $p0" in cypher
 
@@ -512,7 +512,7 @@ class TestFulltextQueryBuilder:
     def test_where_appended_after_call(self) -> None:
         sess = _mock_session()
         q = FulltextQueryBuilder(sess, BArticle, query="graph")
-        q.where(BArticle.title.contains("db"))  # ty: ignore[unresolved-attribute]
+        q.where(BArticle.title.contains("db"))  # ty: ignore[missing-attribute]
         cypher, _ = q.build()
         assert "WHERE" in cypher
         lines = cypher.splitlines()
@@ -576,7 +576,7 @@ class TestVectorQueryBuilder:
             vector=[0.1],
             k=3,
         )
-        q.where(BDocument.text.is_not_null())  # ty: ignore[unresolved-attribute]
+        q.where(BDocument.text.is_not_null())  # ty: ignore[missing-attribute]
         cypher, _ = q.build()
         assert "WHERE" in cypher
 

@@ -27,7 +27,7 @@ pytest.importorskip("docling")
 
 def _one_page_pdf(tmp_path: Path) -> Path:
     """Render a tiny one-page PDF with a paragraph of text via PyMuPDF."""
-    import fitz  # ty: ignore[unresolved-import]
+    import fitz  # ty: ignore[import-not-found]
 
     path = tmp_path / "sample.pdf"
     doc = fitz.open()

@@ -3,7 +3,7 @@ name: runic-ogm
 description: |
   Expert guide for runic.ogm — a SQLModel-style, graph-native Python OGM for
   Cypher databases (FalkorDB, Neo4j, Memgraph, ArcadeDB, Apache AGE, Amazon
-  Neptune). Use
+  Neptune, RelateDB). Use
   whenever the user defines graph models (Node/Edge), maps fields, declares
   relationships, writes graph queries/traversals, or does session/repository
   CRUD with runic. Invoke for any code that imports from `runic.ogm`, uses
@@ -19,8 +19,8 @@ description: |
 databases. You declare nodes and edges as typed Python classes, then create,
 read, relate, and query them through a `Session` — without hand-writing Cypher.
 It targets **FalkorDB** first and also runs on **Neo4j, Memgraph, ArcadeDB,
-Apache AGE, and Amazon Neptune (Database and Analytics)** through a pluggable
-driver layer.
+Apache AGE, Amazon Neptune (Database and Analytics), and RelateDB** through a
+pluggable driver layer.
 
 Three pillars, each with a runnable example and a reference:
 
@@ -114,7 +114,7 @@ class Article(Node, labels=["Article"]):
     published_at: datetime | None = None      # datetime → DatetimeConverter auto
     country: str = Field(interned=True)        # intern() dedup (FalkorDB)
     embedding: Vector | None = None           # vecf32() vector (FalkorDB)
-    origin: GeoLocation | None = None         # point() geo (FalkorDB)
+    origin: GeoLocation | None = None         # point() geo
     views: int = Field(default=0)
 
 class Authored(Edge, type="AUTHORED"):       # edge property model
@@ -138,9 +138,10 @@ parameter table in [references/api-reference.md](references/api-reference.md).
 - **Let auto-converters work.** `datetime`, `Enum`, `Vector`, and `GeoLocation`
   fields get the right `TypeConverter` automatically — don't pass `converter=`
   for these. Explicit `converter=` always wins if you need custom behavior.
-- **Native types are FalkorDB-specific.** `Vector` (`vecf32`), `GeoLocation`
-  (`point`), and `interned=True` (`intern`) are wrapped only on FalkorDB; other
-  backends store the raw value. See [examples/native_types.py](examples/native_types.py).
+- **Native types depend on the backend.** `Vector` (`vecf32`) and
+  `interned=True` (`intern`) are wrapped only on FalkorDB. `GeoLocation` is
+  wrapped in `point()` on FalkorDB, Neo4j, Memgraph, ArcadeDB (26.10.1+) and
+  RelateDB; AGE and Neptune store a map. See [examples/native_types.py](examples/native_types.py).
 - **Indexes:** `Field(index=True)` for a range index, `Field(unique=True)` for a
   uniqueness constraint, `Field(index_type="FULLTEXT")` / `="VECTOR"` to back
   search. The declarations live on the model; actual index *creation* is done by
@@ -621,15 +622,16 @@ multi-backend, performance, and error-handling recipes.
   Write the code normally and add the comment; do not restructure to avoid it.
 - Use `fetch=[...]` to avoid N+1 in loops and **always** in async code.
 - `optional=False` whenever you filter on a traversed edge's properties.
-- `Vector`, `GeoLocation`, and `interned` are **FalkorDB-only** native types;
-  on other backends the raw value is stored. **Fulltext and vector search also
-  work on Neo4j and Memgraph** but require pre-created named indexes (see
+- `Vector` and `interned` are **FalkorDB-only** native types; other backends
+  store the raw value. `GeoLocation` is a `point()` on all but AGE and Neptune. **Fulltext and vector search also
+  work on Neo4j, Memgraph and RelateDB** but require pre-created named indexes (see
   cookbook multi-backend table); they are absent on ArcadeDB, Apache AGE,
   and Neptune Database (Neptune Analytics has native vector KNN).
 - **Multi-backend driver params differ.** FalkorDB uses `graph=` (the graph
   name); Neo4j/Memgraph/ArcadeDB use `database=`, `username=`, `password=`;
   Neptune uses `endpoint=`/`region=` and Neptune Analytics `graph_id=`.
-  Neo4j defaults to `encrypted=True`. Example:
+  Neo4j defaults to `encrypted=True`; RelateDB (`create_driver("relatedb")`,
+  all arguments optional) has no TLS and defaults to `False`. Example:
   ```python
   create_driver("neo4j", host="localhost", port=7687,
                 database="neo4j", username="neo4j", password="…")  # encrypted=True

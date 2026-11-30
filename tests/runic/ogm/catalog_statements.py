@@ -48,7 +48,7 @@ _READS: list[CatalogCase] = [
         expect=("MATCH (n:Account)", "n.address IS NOT NULL", "DISTINCT", "AS address"),
         build=lambda: (
             select(Account)
-            .where(Account.address.is_not_null())  # ty: ignore[unresolved-attribute]
+            .where(Account.address.is_not_null())  # ty: ignore[missing-attribute]
             .distinct()
             .project(Account.address)
         ),
@@ -66,7 +66,7 @@ _READS: list[CatalogCase] = [
         ),
         build=lambda: (
             select(Message)
-            .where(Message.id.is_not_null() & (Message.id > param("after")))  # ty: ignore[unresolved-attribute]
+            .where(Message.id.is_not_null() & (Message.id > param("after")))  # ty: ignore[missing-attribute]
             # id stays projected: the cursor's next $after comes from it.
             .project(Message.id, Message.subject_norm)
             .order_by(Message.id)
@@ -118,7 +118,7 @@ _READS: list[CatalogCase] = [
         expect=("MATCH (n:Message)", "n.id IS NULL", "count(*) AS total"),
         build=lambda: (
             select(Message)
-            .where(Message.id.is_null())  # ty: ignore[unresolved-attribute]
+            .where(Message.id.is_null())  # ty: ignore[missing-attribute]
             .project(count("*").as_("total"))
         ),
     ),
@@ -127,7 +127,7 @@ _READS: list[CatalogCase] = [
         expect=("MATCH (n:Message)", "n.id IS NOT NULL", "count(*) AS total"),
         build=lambda: (
             select(Message)
-            .where(Message.id.is_not_null())  # ty: ignore[unresolved-attribute]
+            .where(Message.id.is_not_null())  # ty: ignore[missing-attribute]
             .project(count("*").as_("total"))
         ),
     ),
@@ -137,7 +137,7 @@ _READS: list[CatalogCase] = [
         expect=("MATCH (n:Message)", "n.id IN $ids", "AS body_clean"),
         build=lambda: (
             select(Message)
-            .where(Message.id.in_(param("ids")))  # ty: ignore[unresolved-attribute]
+            .where(Message.id.in_(param("ids")))  # ty: ignore[missing-attribute]
             .project(Message.id, Message.body_clean)
         ),
     ),
@@ -491,7 +491,7 @@ _SEMANTIC: list[CatalogCase] = [
         build=lambda: (
             select(Message)
             .where(
-                Message.body_clean.is_not_null()  # ty: ignore[unresolved-attribute]
+                Message.body_clean.is_not_null()  # ty: ignore[missing-attribute]
                 & (Message.embedding_model != param("model"))
             )
             .project(count("*").as_("total"))
@@ -629,6 +629,10 @@ _SEMANTIC: list[CatalogCase] = [
                 "Memgraph's vector procedure is vector_search.search, with a "
                 "different name and signature; see the neo4j note."
             ),
+            "relatedb": (
+                "RelateDB has no db.idx.vector.queryNodes and searches with "
+                "the SEARCH clause; see the neo4j note."
+            ),
             "arcadedb": "ArcadeDB has no CALL … YIELD for arbitrary procedures.",
             "age": "Apache AGE has no CALL … YIELD for arbitrary procedures.",
             "neptune": (
@@ -693,7 +697,7 @@ _SEMANTIC: list[CatalogCase] = [
                 "embedded"
             ),
             count(
-                when(Message.body_clean.is_null(), 1)  # ty: ignore[unresolved-attribute]
+                when(Message.body_clean.is_null(), 1)  # ty: ignore[missing-attribute]
             ).as_("unembeddable"),
         ),
     ),

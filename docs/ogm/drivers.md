@@ -45,35 +45,40 @@ driver = create_driver(
 driver = create_driver(
     "neptune_analytics", graph_id="g-abc123xyz", region="eu-central-1",
 )
+# RelateDB (via Bolt; every argument has a default)
+driver = create_driver(
+    "relatedb", host="localhost", port=7687,
+    username="relate", password="token",
+)
 ```
 
 ---
 
 ## Feature matrix
 
-| Feature | FalkorDB | ArcadeDB | Neo4j | Memgraph | Apache AGE | Neptune Database | Neptune Analytics |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Protocol / client | Redis (falkordb) | Bolt (neo4j) | Bolt (neo4j) | Bolt (neo4j) | SQL (psycopg3) | Bolt (neo4j) + SigV4 (botocore) | HTTPS (boto3 `neptune-graph`) |
-| Sync driver | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Async driver | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
-| Vector KNN queries | ✓ — `CALL db.idx.vector.queryNodes` | ✓ — `CALL vector.neighbors` | ✓ — `CALL db.index.vector.queryNodes` | ✓ — `CALL vector_search.search` | ✗ — use pgvector | ✗ — Analytics-only feature | ✓ — `CALL neptune.algo.vectors.topK.byEmbedding` |
-| Relationship alternation `[:A\|B]` | ✓ | ✓ | ✓ | ✓ | ✗ — no alternation in AGE's openCypher | ✓ | ✓ |
-| Undirected `MERGE` (`merge_edge(directed=False)`) | ✗ — `NotImplementedError`; directed edges only | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `CALL … YIELD` (arbitrary procedures) | ✓ | ✗ | ✓ | ✓ | ✗ | ✗ | ✓ — built-in `neptune.algo.*` only |
-| Fulltext search | ✓ — `db.idx.fulltext.queryNodes` | ✗ — not supported by ArcadeDB OGM driver | ✓ — `CALL db.index.fulltext.queryNodes` | ✓ — `CALL text_search.search_all` | ✗ — use PostgreSQL FTS | ✗ — use the OpenSearch integration | ✗ |
-| String interning (`intern()`) | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
-| TypeConverter Cypher wrappers | ✓ — `vecf32()`, `toPoint()` | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
-| TLS / encrypted connections | ✗ — Redis, no TLS | ✗ — `bolt://` only | ✓ — `bolt+s://` | ✓ — `bolt+s://` | ✓ — via PostgreSQL SSL | ✓ — `bolt+s://` (required) | ✓ — HTTPS always |
-| Multiple graphs per connection | ✓ — `select_graph()` | ✗ | ✗ | ✗ | ✓ — one graph per driver | ✗ — one graph per cluster | ✗ — driver bound to one graph id |
-| ACID transactions | ✗ — each query is atomic | ✓ — `begin` / `commit` / `rollback` | ✓ — `begin` / `commit` / `rollback` | ✓ — `begin` / `commit` / `rollback` | ✓ — psycopg3 implicit `BEGIN` | ✓ — `begin` / `commit` / `rollback` | ✗ — each `ExecuteQuery` is atomic |
-| Migrate adapter (`create_adapter`) | ✓ — `FalkorDBAdapter` | ✓ — `ArcadeDBAdapter` | ✓ — `Neo4jAdapter` | ✓ — `MemgraphAdapter` | ✓ — `AGEAdapter` | ✓ — `NeptuneAdapter` | ✓ — `NeptuneAdapter` |
-| IndexManager DDL | ✓ — range / fulltext / vector / unique | ✓ — range / fulltext / unique (vector via HTTP API) | ✓ — range / fulltext / vector / unique (`IF NOT EXISTS`) | ✓ — range / text / vector / unique | ✗ — log.warning only (PostgreSQL-level DDL required) | ✗ — log.warning only (indexes are automatic) | ✗ — log.warning only (vector index fixed at graph creation) |
-| Multi-label nodes | ✓ | ✓ | ✓ | ✓ | ✗ — emulated via `_labels` property | ✓ | ✓ |
-| Engine-assigned ids (`Field(generated=True)`) | `int` — matched with `id()` | `str` RID `#1:0` — matched with `elementId()` | `str` element id `4:<db-uuid>:285` — matched with `elementId()` | `str` element id `285` — matched with `elementId()` | `int` — matched with `id()` | `str` — matched with `id()` | `str` — matched with `id()` |
-| `find_all_by_ids()` on a generated id | one `IN` predicate | one `IN` predicate | one `IN` predicate | one `IN` predicate | expanded to an `OR` chain — `id(n) IN <list>` crashes the server | one `IN` predicate | one `IN` predicate |
-| GeoLocation in-place update | ✓ — `SET n.geo = toPoint($v)` | ✗ — stored as `{latitude, longitude}` map | ✓ — `SET n.geo = point($v)` | ✓ — `SET n.geo = point($v)` | ✗ — agtype point not supported via psycopg | ✗ — stored as `{latitude, longitude}` map | ✓ — stored as `{latitude, longitude}` map |
-| `relate()` on a `direction="BOTH"` relation | ✗ — the `MERGE` is written `OUTGOING` instead | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Required Python package | `falkordb` | `neo4j` | `neo4j` | `neo4j` | `psycopg[binary]` | `neo4j` + `botocore` | `boto3` |
+| Feature | FalkorDB | ArcadeDB | Neo4j | Memgraph | Apache AGE | Neptune Database | Neptune Analytics | RelateDB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Protocol / client | Redis (falkordb) | Bolt (neo4j) | Bolt (neo4j) | Bolt (neo4j) | SQL (psycopg3) | Bolt (neo4j) + SigV4 (botocore) | HTTPS (boto3 `neptune-graph`) | Bolt (neo4j) |
+| Sync driver | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Async driver | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ |
+| Vector KNN queries | ✓ — `CALL db.idx.vector.queryNodes` | ✓ — `CALL vector.neighbors` | ✓ — `CALL db.index.vector.queryNodes` | ✓ — `CALL vector_search.search` | ✗ — use pgvector | ✗ — Analytics-only feature | ✓ — `CALL neptune.algo.vectors.topK.byEmbedding` | ✓ — `SEARCH … VECTOR INDEX` |
+| Relationship alternation `[:A\|B]` | ✓ | ✓ | ✓ | ✓ | ✗ — no alternation in AGE's openCypher | ✓ | ✓ | ✓ |
+| Undirected `MERGE` (`merge_edge(directed=False)`) | ✗ — `NotImplementedError`; directed edges only | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `CALL … YIELD` (arbitrary procedures) | ✓ | ✗ | ✓ | ✓ | ✗ | ✗ | ✓ — built-in `neptune.algo.*` only | ✓ |
+| Fulltext search | ✓ — `db.idx.fulltext.queryNodes` | ✗ — not supported by ArcadeDB OGM driver | ✓ — `CALL db.index.fulltext.queryNodes` | ✓ — `CALL text_search.search_all` | ✗ — use PostgreSQL FTS | ✗ — use the OpenSearch integration | ✗ | ✓ — `SEARCH … FULLTEXT INDEX` |
+| String interning (`intern()`) | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| TypeConverter Cypher wrappers | ✓ — `vecf32()`, `point()` | ✓ — `point()` | ✓ — `point()` | ✓ — `point()` | ✗ | ✗ | ✗ | ✓ — `point()` |
+| TLS / encrypted connections | ✗ — Redis, no TLS | ✗ — `bolt://` only | ✓ — `bolt+s://` | ✓ — `bolt+s://` | ✓ — via PostgreSQL SSL | ✓ — `bolt+s://` (required) | ✓ — HTTPS always | ✗ — only behind a TLS proxy |
+| Multiple graphs per connection | ✓ — `select_graph()` | ✗ | ✗ | ✗ | ✓ — one graph per driver | ✗ — one graph per cluster | ✗ — driver bound to one graph id | ✗ — one `neo4j` namespace |
+| ACID transactions | ✗ — each query is atomic | ✓ — `begin` / `commit` / `rollback` | ✓ — `begin` / `commit` / `rollback` | ✓ — `begin` / `commit` / `rollback` | ✓ — psycopg3 implicit `BEGIN` | ✓ — `begin` / `commit` / `rollback` | ✗ — each `ExecuteQuery` is atomic | ✓ — optimistic; a conflicting commit fails |
+| Migrate adapter (`create_adapter`) | ✓ — `FalkorDBAdapter` | ✓ — `ArcadeDBAdapter` | ✓ — `Neo4jAdapter` | ✓ — `MemgraphAdapter` | ✓ — `AGEAdapter` | ✓ — `NeptuneAdapter` | ✓ — `NeptuneAdapter` | ✓ — `RelateDBAdapter` |
+| IndexManager DDL | ✓ — range / fulltext / vector / unique | ✓ — range / fulltext / unique (vector via HTTP API) | ✓ — range / fulltext / vector / unique (`IF NOT EXISTS`) | ✓ — range / text / vector / unique | ✗ — log.warning only (PostgreSQL-level DDL required) | ✗ — log.warning only (indexes are automatic) | ✗ — log.warning only (vector index fixed at graph creation) | ✓ — range / fulltext / vector / unique |
+| Multi-label nodes | ✓ | ✓ | ✓ | ✓ | ✗ — emulated via `_labels` property | ✓ | ✓ | ✓ |
+| Engine-assigned ids (`Field(generated=True)`) | `int` — matched with `id()` | `str` RID `#1:0` — matched with `elementId()` | `str` element id `4:<db-uuid>:285` — matched with `elementId()` | `str` element id `285` — matched with `elementId()` | `int` — matched with `id()` | `str` — matched with `id()` | `str` — matched with `id()` | `str` element id `4:rl-id:n0` — matched with `elementId()` |
+| `find_all_by_ids()` on a generated id | one `IN` predicate | one `IN` predicate | one `IN` predicate | one `IN` predicate | expanded to an `OR` chain — `id(n) IN <list>` crashes the server | one `IN` predicate | one `IN` predicate | one `IN` predicate |
+| GeoLocation in-place update | ✓ — `SET n.geo = point($v)` | ✓ — `SET n.geo = point($v)` (26.10.1 or later) | ✓ — `SET n.geo = point($v)` | ✓ — `SET n.geo = point($v)` | ✗ — agtype point not supported via psycopg | ✗ — stored as `{latitude, longitude}` map | ✓ — stored as `{latitude, longitude}` map | ✓ — `SET n.geo = point($v)` |
+| `relate()` on a `direction="BOTH"` relation | ✗ — the `MERGE` is written `OUTGOING` instead | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Required Python package | `falkordb` | `neo4j` | `neo4j` | `neo4j` | `psycopg[binary]` | `neo4j` + `botocore` | `boto3` | `neo4j` |
 
 ::: tip Unsupported constructs are refused, not emitted
 Where a backend cannot parse a construct, runic raises `NotImplementedError`
@@ -140,7 +145,7 @@ driver, and on ArcadeDB the old integer path did not merely differ, it raised
 
 ## Transport security
 
-Bolt backends (Neo4j, Memgraph, ArcadeDB, Neptune) take their TLS setting from the URI scheme. `BoltDriver` logs a warning when a connection is cleartext (`bolt://`) to a host other than `localhost`, `127.0.0.1` or `::1`, and always warns for `bolt+ssc://`, which skips certificate verification. Memgraph and ArcadeDB default to `encrypted=False`; pass `encrypted=True` against a TLS-enabled server. runic always connects to ArcadeDB without TLS, so keep it on a private network.
+Bolt backends (Neo4j, Memgraph, ArcadeDB, Neptune, RelateDB) take their TLS setting from the URI scheme. `BoltDriver` logs a warning when a connection is cleartext (`bolt://`) to a host other than `localhost`, `127.0.0.1` or `::1`, and always warns for `bolt+ssc://`, which skips certificate verification. Memgraph and ArcadeDB default to `encrypted=False`; pass `encrypted=True` against a TLS-enabled server. runic always connects to ArcadeDB without TLS, so keep it on a private network. `relate serve` has no TLS at all: keep it on a loopback or private network, or put a TLS-terminating proxy in front and pass `encrypted=True`.
 
 ## FalkorDB
 
@@ -154,7 +159,7 @@ Bolt backends (Neo4j, Memgraph, ArcadeDB, Neptune) take their TLS setting from t
 - `Field()` options `interned=True`
   (wraps the value in `intern()` on write) and custom
   `TypeConverter` Cypher functions
-  (e.g. `vecf32`, `toPoint`).
+  (e.g. `vecf32`, `point`).
 - Multiple named graphs on the same server via `graph=` parameter.
 
 **Not supported / limitations**
@@ -210,12 +215,16 @@ Python driver (`encrypted=False`).
   opaque](#engine-assigned-ids-are-opaque).
 - **No vector index DDL.** `create_vector_index()` logs a warning and
   directs you to the ArcadeDB HTTP management API.
-- **No GeoLocation in-place update.** `SET n.geo = point($v)` is not
-  supported via ArcadeDB's Bolt interface. `GeoLocation`
-  values are stored and returned as a plain map (`{"latitude": …,
-  "longitude": …}`). Updating the geo field requires re-saving the whole
-  node. Tests marked `requires_geo_update` are automatically skipped for
-  this backend (`ArcadeDBDialect.supports_geo_update = False`).
+- **GeoLocation needs ArcadeDB 26.10.1 or later.** `GeoLocation` is stored as a
+  native `point()`. Older servers cannot run `SET n.geo = point($v)`, so
+  updating a location fails there.
+
+::: warning Upgrading from 0.7.0 or earlier with ArcadeDB
+
+Through 0.7.0, a `GeoLocation` was stored as a `{latitude, longitude}` map. Those
+values are still read, but should be converted once. See
+[Upgrading to 0.8.0](/upgrading#arcadedb-geolocation-is-stored-as-a-point).
+:::
 
 ```python
 from runic.ogm import create_driver, Session
@@ -440,7 +449,8 @@ argument to `cypher()`, making them available inside the Cypher query as
   property key they cannot be rescued by quoting. The builder rejects them at
   `build()` with a message naming the backend; see
   [Aliases are checked, not quoted](/ogm/query-builder#aliases-are-checked-not-quoted).
-  Every other backend refuses only `true` and `false`.
+  Every backend refuses `true` and `false`; FalkorDB also refuses `case`,
+  `distinct` and `not`, and RelateDB `all`, `distinct` and `not`.
 
 ::: warning Reading AGE errors
 A Cypher syntax error aborts the enclosing PostgreSQL transaction, so every
@@ -606,6 +616,89 @@ a live graph — Neptune Analytics has no local emulator.
 - **No index or constraint DDL** — the vector index is configured when the
   graph is created (`vectorSearchConfiguration`), and everything else is
   automatic.
+
+---
+
+## RelateDB
+
+[RelateDB](https://relatedb.ai/docs/) is an embedded Cypher graph database that
+`relate serve --bolt PORT` serves over the **Bolt protocol**. runic connects with
+the `neo4j` Python driver (6.x) and was verified against RelateDB **1.4.0**.
+Install it with `uv add "runic-py[relatedb]"`.
+
+```python
+from runic.ogm import create_driver, Session
+
+driver = create_driver(
+    "relatedb",
+    host="localhost", port=7687,
+    username="relate", password="token",   # ignored with `--auth none`
+)
+with Session(driver) as session:
+    ...
+```
+
+The async driver pairs with `AsyncSession`:
+
+```python
+from runic.ogm import AsyncSession
+from runic.ogm.driver.relatedb import create_async_relatedb_driver
+
+driver = create_async_relatedb_driver(port=7687, password="token")
+async with AsyncSession(driver) as session:
+    posts = await session.fulltext_search(Post, query="graph").all()
+await driver.close()
+```
+
+`AsyncSession` has no transaction handling, so every statement of an async
+session commits on its own.
+
+**Supported**
+
+- Sync execution via `BoltDriver` with explicit transactions, and async execution
+  via `AsyncBoltDriver`.
+- Fulltext and vector search through RelateDB's `SEARCH` clause. The deprecated
+  `db.index.*.queryNodes` procedures are not used.
+- **Migrate adapter** (`create_adapter("relatedb", ...)`), schema introspection
+  for `runic baseline` / `check`, and the RelateDB constraint and relationship
+  index options — see [Schema Operations](../migration/operations-reference.md).
+- Native vector and fulltext search in `runic.rag`.
+
+**Search behaviour**
+
+- A `where()` after a search filters the rows the index returned, as on every
+  other backend: it does not widen the search, so raise `k` to compensate.
+- Hits are ranked by score unless you call `order_by()`.
+- Fulltext query text uses RelateDB's syntax: `AND` / `OR` / `NOT`,
+  `field:term`, wildcards, fuzzy terms and boosts. Phrases, parentheses,
+  brackets, a leading `+ - !`, a trailing `:` or an empty string raise
+  `Neo.ClientError.Statement.SyntaxError`. Tokenise caller input first.
+- Vector indexes take 1 to 4096 dimensions. A vector of another length, or an
+  all-zero vector on a cosine index, is skipped without an error.
+
+**Index naming convention** (RelateDB)
+
+```text
+fulltext:    {label}                      vector:  {label}_{prop}
+range:       {label}_{prop}               unique:  {label}_{prop}_unique
+exists:      {label}_{prop}_exists        key:     {label}_{prop}_key
+type:        {label}_{prop}_type          composite props are joined with "__"
+relationship indexes and constraints add "_rel" (before any constraint suffix)
+```
+
+**Limits**
+
+| Area | Behaviour |
+| --- | --- |
+| Security | No TLS. One credential (default user `relate`, generated token) or `--auth none` |
+| Namespaces | Only `neo4j` and `system`; no `CREATE DATABASE`, so `runic test` is refused |
+| Processes | One writer per store, the graph is held in memory, no cluster |
+| Transactions | Optimistic: the later of two conflicting commits fails with the retryable `Neo.TransientError.Transaction.Outdated`. runic does not retry. On a `--read-only` server, writes fail at commit |
+| Statement timeout | `relate serve` cancels long statements after 30 s by default (`Neo.ClientError.Transaction.TransactionTimedOut`); change it with `--query-timeout-secs` |
+| Connections | The server closes a Bolt connection idle for 300 s; runic's driver tests connections idle for 240 s before reusing them |
+| Sizes | Results up to 256 MiB, commits up to 64 MiB. Delete large graphs in batches |
+| Values | Typed `vector()` values arrive as strings (runic parses them for `Vector` fields), UUIDs arrive as strings, byte arrays cannot be stored |
+| Variables | `all`, `distinct` and `not` cannot be used as aliases |
 
 ---
 

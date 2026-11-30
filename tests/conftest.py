@@ -97,6 +97,10 @@ def migrate_context(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[
         from runic.migrate.adapters.memgraph import MemgraphAdapter
 
         adapter = MemgraphAdapter(driver, graph_name)
+    elif backend == "relatedb":
+        from runic.migrate.adapters.relatedb import RelateDBAdapter
+
+        adapter = RelateDBAdapter(driver, "neo4j")
     elif backend == "age":
         from runic.migrate.adapters.age import AGEAdapter
 
@@ -150,6 +154,10 @@ def migrate_adapter(request: pytest.FixtureRequest) -> Iterator[Any]:
         from runic.migrate.adapters.memgraph import MemgraphAdapter
 
         adapter = MemgraphAdapter(driver, graph_name)
+    elif backend == "relatedb":
+        from runic.migrate.adapters.relatedb import RelateDBAdapter
+
+        adapter = RelateDBAdapter(driver, "neo4j")
     elif backend == "age":
         from runic.migrate.adapters.age import AGEAdapter
 

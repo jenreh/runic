@@ -14,7 +14,7 @@ def create_driver(backend: str, **kwargs: Any) -> GraphDriver:
     ----------
     backend:
         ``"falkordb"``, ``"arcadedb"``, ``"neo4j"``, ``"memgraph"``,
-        ``"age"``, ``"neptune"``, or ``"neptune_analytics"``.
+        ``"age"``, ``"neptune"``, ``"neptune_analytics"``, or ``"relatedb"``.
     **kwargs:
         Backend-specific keyword arguments forwarded to the driver constructor.
 
@@ -63,6 +63,16 @@ def create_driver(backend: str, **kwargs: Any) -> GraphDriver:
             database="memgraph",
             username="",
             password="",
+        )
+
+    RelateDB (every argument has a default)::
+
+        driver = create_driver(
+            "relatedb",
+            host="localhost",
+            port=7687,
+            username="relate",
+            password="token",
         )
 
     Apache AGE::
@@ -130,8 +140,13 @@ def create_driver(backend: str, **kwargs: Any) -> GraphDriver:
 
         return create_neptune_analytics_driver(**kwargs)
 
+    if backend == "relatedb":
+        from runic.ogm.driver.relatedb import create_relatedb_driver
+
+        return create_relatedb_driver(**kwargs)
+
     raise ValueError(
         f"Unknown driver backend {backend!r}. "
         "Supported: 'falkordb', 'arcadedb', 'neo4j', 'memgraph', 'age', "
-        "'neptune', 'neptune_analytics'."
+        "'neptune', 'neptune_analytics', 'relatedb'."
     )

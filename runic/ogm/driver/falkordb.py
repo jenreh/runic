@@ -76,8 +76,16 @@ class FalkorDBResult:
 class FalkorDBDialect:
     """Strategy implementation for FalkorDB-specific Cypher generation."""
 
-    reserved_variable_names: frozenset[str] = UNIVERSAL_RESERVED_VARIABLES
-    """Only the boolean literals; every other keyword works as a variable here."""
+    reserved_variable_names: frozenset[str] = UNIVERSAL_RESERVED_VARIABLES | {
+        "case",
+        "distinct",
+        "not",
+    }
+    """The boolean literals, plus the keywords newer engines cannot parse.
+
+    Older engines accept ``case``, ``distinct`` and ``not``; they are refused for
+    every version so that a query stays valid across an upgrade.
+    """
 
     unsupported_features: frozenset[str] = frozenset({CypherFeature.UNDIRECTED_MERGE})
 

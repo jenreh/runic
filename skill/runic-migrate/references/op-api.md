@@ -32,8 +32,9 @@ op.create_fulltext_index(
     *props: str,
     language: str | None = None,
     stopwords: list[str] | None = None,
+    rel: bool = False,          # RelateDB only
 ) -> None
-op.drop_fulltext_index(label: str, *props: str) -> None
+op.drop_fulltext_index(label: str, *props: str, rel: bool = False) -> None
 ```
 
 ```python
@@ -55,8 +56,10 @@ op.create_vector_index(
     m: int = 16,
     ef_construction: int = 200,
     ef_runtime: int = 10,
+    rel: bool = False,                       # RelateDB only
+    filter_props: list[str] | None = None,   # RelateDB only
 ) -> None
-op.drop_vector_index(label: str, prop: str) -> None
+op.drop_vector_index(label: str, prop: str, *, rel: bool = False) -> None
 ```
 
 ```python
@@ -72,13 +75,21 @@ op.drop_vector_index("Product", "embedding")
 
 ```python
 op.create_constraint(
-    kind: str,     # "UNIQUE" | "MANDATORY"
+    kind: str,     # "UNIQUE" | "MANDATORY"; RelateDB also "KEY" | "TYPE"
     entity: str,   # "NODE"   | "RELATIONSHIP"
     label: str,
     props: list[str],
+    *,
+    property_type: str | None = None,  # RelateDB, kind "TYPE": e.g. "INTEGER"
 ) -> None
 op.drop_constraint(kind: str, entity: str, label: str, props: list[str]) -> None
 ```
+
+A RelateDB-only option on another backend raises `NotImplementedError`. On
+RelateDB a UNIQUE or KEY constraint owns its index: do not also declare a range
+index on the same properties. `runic test` is refused there (one namespace).
+`MandatoryConstraint`, `KeyConstraint` and
+`TypeConstraint(entity, label, props, property_type)` are manifest classes.
 
 `create_constraint("UNIQUE", ...)` automatically creates the required backing
 range index if it does not exist, then polls `CALL db.constraints()` until

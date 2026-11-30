@@ -7,7 +7,7 @@ need `async`/`await` throughout your application stack.
 
 ::: danger
 
-**Only FalkorDB has an async driver.** All other backends
+**Only FalkorDB and RelateDB have an async driver.** All other backends
 (ArcadeDB, Neo4j, Memgraph, Apache AGE, Amazon Neptune) are sync-only. See the
 [drivers](./drivers.md) page for the full feature matrix.
 
@@ -50,6 +50,23 @@ There is no `create_async_falkordb_driver` factory. Build the handle
 directly and pass it to `AsyncFalkorDBDriver`.
 
 :::
+
+### RelateDB
+
+`create_async_relatedb_driver()` builds the driver. Each statement commits on its
+own, because `AsyncSession` has no transaction handling. Close the driver when
+you are done with it:
+
+```python
+from runic.ogm import AsyncSession
+from runic.ogm.driver.relatedb import create_async_relatedb_driver
+
+async def main() -> None:
+    driver = create_async_relatedb_driver(port=7687, password="token")
+    async with AsyncSession(driver) as session:
+        ...
+    await driver.close()
+```
 
 ---
 
@@ -282,7 +299,8 @@ unique graph names.
   `await`.
 - All query builder methods called via `session.query()` return async
   builders — `await qb.all()`.
-- `fulltext_search()` and `vector_search()` return async builders too.
+- `session.fulltext_search()` and `session.vector_search()` return async
+  builders too (`AsyncFulltextQueryBuilder`, `AsyncVectorQueryBuilder`).
 
 ::: info See also
 

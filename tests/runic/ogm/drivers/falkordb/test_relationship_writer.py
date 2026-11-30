@@ -81,7 +81,7 @@ def _make_writer() -> tuple[RelationshipWriter, Mapper]:
 
 
 def _fi(person_cls: type, field_name: str) -> FieldInfo:
-    return next(f for f in person_cls._fields if f.name == field_name)  # ty: ignore[unresolved-attribute]
+    return next(f for f in person_cls._fields if f.name == field_name)  # ty: ignore[missing-attribute]
 
 
 # ---------------------------------------------------------------------------

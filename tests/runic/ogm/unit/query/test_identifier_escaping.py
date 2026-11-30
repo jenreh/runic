@@ -97,14 +97,14 @@ class TestWherePredicates:
 
     def test_null_checks_quote_the_key(self) -> None:
         q = QueryBuilder(_mock_session(), EscReserved)
-        assert "n.`end` IS NULL" in _build(q.where(EscReserved.end.is_null()))  # ty: ignore[unresolved-attribute]
+        assert "n.`end` IS NULL" in _build(q.where(EscReserved.end.is_null()))  # ty: ignore[missing-attribute]
         q2 = QueryBuilder(_mock_session(), EscReserved)
-        assert "n.`end` IS NOT NULL" in _build(q2.where(EscReserved.end.is_not_null()))  # ty: ignore[unresolved-attribute]
+        assert "n.`end` IS NOT NULL" in _build(q2.where(EscReserved.end.is_not_null()))  # ty: ignore[missing-attribute]
 
     def test_membership_quotes_the_key(self) -> None:
         cypher = _build(
             QueryBuilder(_mock_session(), EscReserved).where(
-                EscReserved.match.in_(["a", "b"])  # ty: ignore[unresolved-attribute]
+                EscReserved.match.in_(["a", "b"])  # ty: ignore[missing-attribute]
             )
         )
         assert "n.`match` IN $p0" in cypher
@@ -113,7 +113,7 @@ class TestWherePredicates:
         cypher = _build(
             QueryBuilder(_mock_session(), EscReserved, "a")
             .traverse(EscReserved.tallied, edge="r", to="b")
-            .where(EscTally.count.is_not_null(), on="r")  # ty: ignore[unresolved-attribute]
+            .where(EscTally.count.is_not_null(), on="r")  # ty: ignore[missing-attribute]
         )
         assert "r.`count` IS NOT NULL" in cypher
 
@@ -144,7 +144,7 @@ class TestProjection:
     def test_result_alias_is_quoted(self) -> None:
         cypher = _build(
             QueryBuilder(_mock_session(), EscReserved).project(
-                EscReserved.count.as_("end")  # ty: ignore[unresolved-attribute]
+                EscReserved.count.as_("end")  # ty: ignore[missing-attribute]
             )
         )
         assert "RETURN n.`count` AS `end`" in cypher

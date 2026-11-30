@@ -219,16 +219,19 @@ a live index.
 
 Choose the backend at driver creation; the model and query code are unchanged.
 
-| Capability | FalkorDB | Neo4j | Memgraph | ArcadeDB | Apache AGE | Neptune DB | Neptune Analytics |
-|---|---|---|---|---|---|---|---|
-| CRUD, traversal, aggregation | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `intern` / `Vector` / `GeoLocation` wrappers | ✓ | raw value | raw value | raw value | raw value | raw value | raw value |
-| Fulltext search | ✓ | ✓¹ | ✓¹ | ✗ | ✗ | ✗ | ✗ |
-| Vector KNN | ✓ | ✓¹ | ✓¹ | ✓¹ | ✗ | ✗ | ✓² |
-| Native transactions | per-query | ✓ | ✓ | ✓ | ✓ | ✓ | per-query |
-| Multi-label nodes | ✓ | ✓ | ✓ | ✗ | ✗ | ✓ | ✓ |
+| Capability | FalkorDB | Neo4j | Memgraph | ArcadeDB | Apache AGE | Neptune DB | Neptune Analytics | RelateDB |
+|---|---|---|---|---|---|---|---|---|
+| CRUD, traversal, aggregation | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `intern` / `Vector` wrappers | ✓ | raw value | raw value | raw value | raw value | raw value | raw value | raw value |
+| `GeoLocation` as `point()` | ✓ | ✓ | ✓ | ✓ (26.10.1+) | map | map | map | ✓ |
+| Fulltext search | ✓ | ✓¹ | ✓¹ | ✗ | ✗ | ✗ | ✗ | ✓¹ |
+| Vector KNN | ✓ | ✓¹ | ✓¹ | ✓¹ | ✗ | ✗ | ✓² | ✓¹ |
+| Native transactions | per-query | ✓ | ✓ | ✓ | ✓ | ✓ | per-query | ✓ (optimistic) |
+| Multi-label nodes | ✓ | ✓ | ✓ | ✗ | ✗ | ✓ | ✓ | ✓ |
 
-¹ Requires pre-created named indexes and (Memgraph) MAGE modules.
+¹ Requires pre-created named indexes and (Memgraph) MAGE modules. RelateDB
+  searches with its `SEARCH` clause; its fulltext syntax rejects phrases,
+  parentheses and a leading `+ - !`, so tokenise caller input.
 ² One vector index per graph, fixed at graph creation. Session writes of
   `Vector` fields sync it automatically (`sync_vectors=False` opts out);
   raw-Cypher writes need `driver.upsert_vector()`.

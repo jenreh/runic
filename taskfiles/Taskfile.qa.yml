@@ -21,7 +21,7 @@ tasks:
     cmd: "{{.RUNNER}} pytest -m 'not integration' --cov"
 
   test:integration:up:
-    desc: Start test backend containers (Neo4j, Memgraph, ArcadeDB, AGE)
+    desc: Start test backend containers (Neo4j, Memgraph, ArcadeDB, AGE, RelateDB)
     cmd: docker compose -f docker-compose.test.yml up -d --wait
 
   test:integration:down:
@@ -58,12 +58,12 @@ tasks:
       - uv audit --frozen --preview-features audit-command
       - cd packages/runic-rag-docling && UV_PYTHON=3.14 uv audit --frozen --preview-features audit-command --no-extra local --no-extra server
 
-  gitleaks:
-    desc: Scan git history for leaked secrets (gitleaks)
-    cmd: gitleaks git --no-banner --redact -c .gitleaks.toml
+  secrets:
+    desc: Scan git history for leaked secrets (betterleaks)
+    cmd: betterleaks git --no-banner --redact -c .betterleaks.toml
 
   security:
     desc: Run dependency audit and secret scan
     cmds:
       - task: audit
-      - task: gitleaks
+      - task: secrets

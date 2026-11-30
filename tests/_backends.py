@@ -13,6 +13,7 @@ Environment overrides
 ``RUNIC_TEST_BACKENDS``        comma-separated backend names, e.g. ``falkordb,neo4j``
 ``RUNIC_NEO4J_URI``            default ``bolt://localhost:7687``
 ``RUNIC_MEMGRAPH_URI``         default ``bolt://localhost:7688``
+``RUNIC_RELATEDB_URI``         default ``bolt://localhost:7689``
 ``RUNIC_ARCADEDB_HOST``        default ``localhost``
 ``RUNIC_ARCADEDB_PORT``        default ``2424``
 ``RUNIC_AGE_HOST``             default ``localhost``
@@ -161,6 +162,52 @@ def _make_memgraph(graph_name: str) -> tuple[Any, Callable[[], None]]:
     def cleanup() -> None:
         with contextlib.suppress(Exception):
             driver.execute("MATCH (n) DETACH DELETE n", {})
+
+    return driver, cleanup
+
+
+def _clear_relatedb(driver: Any) -> None:
+    """Empty the server's single namespace: data, constraints, then indexes."""
+    from runic.cypher import escape_identifier
+
+    driver.execute("MATCH (n) DETACH DELETE n", {})
+    for kind, query in (
+        ("CONSTRAINT", "SHOW CONSTRAINTS YIELD name RETURN name"),
+        (
+            "INDEX",
+            "SHOW INDEXES YIELD name, type WHERE type <> 'LOOKUP' RETURN name",
+        ),
+    ):
+        for (name,) in driver.execute(query, {}).rows:
+            driver.execute(f"DROP {kind} {escape_identifier(name)} IF EXISTS", {})
+
+
+def _make_relatedb(graph_name: str) -> tuple[Any, Callable[[], None]]:  # noqa: ARG001
+    import pytest
+
+    uri = os.environ.get("RUNIC_RELATEDB_URI", "bolt://localhost:7689")
+    host = uri.replace("bolt://", "").split(":")[0]
+    port = int(uri.rsplit(":", 1)[-1])
+
+    try:
+        from runic.ogm.driver.relatedb import create_relatedb_driver
+
+        driver = create_relatedb_driver(
+            host=host,
+            port=port,
+            username=os.environ.get("RUNIC_RELATEDB_USERNAME", "relate"),
+            password=os.environ.get("RUNIC_RELATEDB_PASSWORD", ""),
+        )
+        # One namespace per server, so isolation is a wipe on both sides.
+        _clear_relatedb(driver)
+    except Exception as exc:
+        pytest.skip(f"RelateDB not reachable at {uri}: {exc}")
+
+    def cleanup() -> None:
+        with contextlib.suppress(Exception):
+            _clear_relatedb(driver)
+        with contextlib.suppress(Exception):
+            driver.close()
 
     return driver, cleanup
 
@@ -348,6 +395,7 @@ _FACTORIES: dict[str, Any] = {
     "age": _make_age,
     "neptune": _make_neptune,
     "neptune_analytics": _make_neptune_analytics,
+    "relatedb": _make_relatedb,
 }
 
 

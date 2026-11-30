@@ -79,7 +79,7 @@ def test_output_type_empty_vocab_uses_free_string() -> None:
     parsed = out(  # ty: ignore[pydantic-discarded-extra-argument]
         entities=[{"name": "X", "type": "Anything", "description": ""}]
     )
-    assert parsed.entities[0].type == "Anything"  # ty: ignore[unresolved-attribute]
+    assert parsed.entities[0].type == "Anything"  # ty: ignore[missing-attribute]
 
 
 def test_output_type_rejects_unknown_entity_type() -> None:

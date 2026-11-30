@@ -76,14 +76,17 @@ against your model declarations.  This is implemented for:
   (RANGE indexes and UNIQUE / MANDATORY constraints only — FULLTEXT and VECTOR
   indexes are not exposed by these commands)
 
+* **RelateDB** — via `SHOW INDEXES` / `SHOW CONSTRAINTS` (node indexes and
+  single-property uniqueness constraints)
+
 ArcadeDB, Apache AGE, and Amazon Neptune return an empty set from
 `get_existing_specs()`; every declared spec is treated as missing.
 
 **Migrate autogenerate** (`runic revision --autogenerate` and
 `runic check`) uses `read_live_schema()` to generate a diff against your
-`SchemaManifest`.  This is implemented **only for FalkorDB**.  All other
-adapters return an empty live schema from `read_live_schema()`.  If you run
-`--autogenerate` against a non-FalkorDB backend, runic sees the entire
+`SchemaManifest`.  This is implemented **only for FalkorDB and RelateDB**.  All
+other adapters return an empty live schema from `read_live_schema()`.  If you run
+`--autogenerate` against one of them, runic sees the entire
 manifest as "new" and generates a create-all script — it does not produce a
 meaningful diff.
 
@@ -105,6 +108,20 @@ being migrated.  If the graph is deleted, the version pointer is lost.
 * On FalkorDB, copying a graph via `GRAPH.COPY` also copies the version node.
   A copied graph already knows its revision.
 * There is no separate version table, file, or external metadata store.
+
+## RelateDB
+
+* **`runic test` is refused.** The server has a single namespace, so there is no
+  scratch graph to test against. Point the configuration at a second, disposable
+  server instead.
+* **`--graph` is ignored** by `baseline`, for the same reason.
+* **No snapshots.** `snapshot = True` logs a warning and runs without one.
+* **Statements time out** after 30 s by default on `relate serve`
+  (`--query-timeout-secs`), which long data migrations can exceed.
+
+See [Supported Drivers](../ogm/drivers.md#relatedb) for the server's limits and
+[Autogenerate](./autogenerate.md#relatedb-introspection) for what introspection
+skips.
 
 ## No async client support
 

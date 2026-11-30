@@ -13,6 +13,7 @@ brute-force paths, all behind the same :class:`GraphStore` surface.
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
+from unittest.mock import patch
 
 import pytest
 
@@ -103,6 +104,10 @@ def _adapter_for(backend: str, driver: Any, graph_name: str) -> Any:
         from runic.migrate.adapters.memgraph import MemgraphAdapter
 
         return MemgraphAdapter(driver, graph_name)
+    if backend == "relatedb":
+        from runic.migrate.adapters.relatedb import RelateDBAdapter
+
+        return RelateDBAdapter(driver, "neo4j")
     if backend == "arcadedb":
         from runic.migrate.adapters.arcadedb import ArcadeDBAdapter
 
@@ -167,6 +172,37 @@ def backend_rag(request: pytest.FixtureRequest) -> Iterator[tuple[str, GraphRAG]
         yield backend, _build_rag(store, settings)
     finally:
         cleanup()
+
+
+def test_relatedb_search_is_served_by_its_indexes(
+    backend_rag: tuple[str, GraphRAG], caplog: pytest.LogCaptureFixture
+) -> None:
+    """A silent brute-force fallback would pass the roundtrip; this would not."""
+    backend, rag = backend_rag
+    if backend != "relatedb":
+        pytest.skip("RelateDB-specific native search check")
+
+    rag.bootstrap_schema()
+    rag.bootstrap_schema()  # idempotent
+    rag.ingest_text(_CORPUS, source="facts")
+    store = rag._store
+    with (
+        patch.object(store, "_brute_force", side_effect=AssertionError("fallback")),
+        patch.object(
+            store, "_brute_force_fulltext", side_effect=AssertionError("fallback")
+        ),
+    ):
+        vector = store.vector_search(
+            label="Entity", prop="embedding", query_vec=[1.0] * 16, k=3
+        )
+        fulltext = store.fulltext_search(
+            label="Entity", prop="name", query='Who is "Alice" (founder)? AND', k=3
+        )
+        rag.query("Who founded Acme?", mode="hybrid")
+
+    assert vector
+    assert fulltext
+    assert "missing" not in caplog.text
 
 
 def test_rag_roundtrip_across_backends(backend_rag: tuple[str, GraphRAG]) -> None:

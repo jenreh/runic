@@ -125,7 +125,7 @@ def test_filter_on_a_reserved_property(seeded: Any) -> None:
 
 def test_null_check_on_a_reserved_property(seeded: Any) -> None:
     with Session(seeded) as session:
-        rows = session.query(RwNode).where(RwNode.end.is_not_null()).all()  # ty: ignore[unresolved-attribute]
+        rows = session.query(RwNode).where(RwNode.end.is_not_null()).all()  # ty: ignore[missing-attribute]
     assert {r.id for r in rows} == {"rw1", "rw2"}
 
 
@@ -133,7 +133,7 @@ def test_project_and_order_by_reserved_properties(seeded: Any) -> None:
     with Session(seeded) as session:
         rows = (
             session.query(RwNode)
-            .project(RwNode.id.as_("id"), RwNode.count.as_("count"))  # ty: ignore[unresolved-attribute]
+            .project(RwNode.id.as_("id"), RwNode.count.as_("count"))  # ty: ignore[missing-attribute]
             .order_by(RwNode.order)
             .all_rows()
         )

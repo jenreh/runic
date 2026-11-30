@@ -101,13 +101,13 @@ class LocalDoclingConverter:
         if self._converter is not None:
             return self._converter
         try:
-            from docling.datamodel.base_models import (  # ty: ignore[unresolved-import]
+            from docling.datamodel.base_models import (  # ty: ignore[import-not-found]
                 InputFormat,
             )
-            from docling.datamodel.pipeline_options import (  # ty: ignore[unresolved-import]
+            from docling.datamodel.pipeline_options import (  # ty: ignore[import-not-found]
                 PdfPipelineOptions,
             )
-            from docling.document_converter import (  # ty: ignore[unresolved-import]
+            from docling.document_converter import (  # ty: ignore[import-not-found]
                 DocumentConverter,
                 PdfFormatOption,
             )
@@ -141,7 +141,7 @@ def _default_rehydrate(payload: dict[str, Any]) -> Any:
     without ``docling-core`` installed.
     """
     try:
-        from docling_core.types.doc import (  # ty: ignore[unresolved-import]
+        from docling_core.types.doc import (  # ty: ignore[import-not-found]
             DoclingDocument,
         )
     except ImportError as exc:  # pragma: no cover - exercised via fake patch
@@ -178,7 +178,7 @@ class ServerDoclingConverter:
     def _load_httpx(self) -> Any:
         """Lazily import httpx, raising a clear install hint when missing."""
         try:
-            import httpx  # ty: ignore[unresolved-import]
+            import httpx  # ty: ignore[import-not-found]
         except ImportError as exc:  # pragma: no cover - exercised via fake patch
             raise RagError(self._INSTALL_HINT) from exc
         return httpx

@@ -9,7 +9,8 @@ query parameters.  These helpers make such interpolation safe:
   ``[r:{rel_type}]``.
 * :func:`escape_string` produces a single-quoted Cypher string literal with
   backslashes and single quotes escaped.  Use it for procedure string arguments
-  and DDL option maps (for example ``CALL db.idx.fulltext.createNodeIndex``).
+  and DDL option maps (for example the ``OPTIONS`` map of
+  ``CREATE FULLTEXT INDEX``).
 
 Both functions reject control characters, which can never appear in a legal
 identifier or option value and are a strong signal of an injection attempt.

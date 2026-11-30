@@ -25,7 +25,8 @@ class ArcadeDBDialect:
     - No ``vecf32()`` or ``intern()`` wrappers (raw values stored as-is)
     - Vector KNN via ``CALL vector.neighbors(...)``
     - Fulltext search not yet supported (raises ``NotImplementedError``)
-    - ``SET n.prop = point()`` is not supported via Bolt; GeoLocation is stored as a ``{"latitude": x, "longitude": y}`` map instead.
+    - GeoLocation is stored as a native ``point()``, which needs ArcadeDB 26.10.1
+      or later
     """
 
     reserved_variable_names: frozenset[str] = UNIVERSAL_RESERVED_VARIABLES
@@ -35,7 +36,7 @@ class ArcadeDBDialect:
         {CypherFeature.PROCEDURE_CALL, CypherFeature.FULLTEXT_SEARCH}
     )
 
-    supports_geo_update: bool = False
+    supports_geo_update: bool = True
 
     def generated_id_where(self, alias: str, param: str) -> str:
         """Match on the RID, which is what the Bolt layer hands back.
@@ -56,8 +57,11 @@ class ArcadeDBDialect:
         """Return the batch counterpart of :meth:`generated_id_where`."""
         return f"elementId({alias}) IN $__pks", {"__pks": pks}
 
-    def cypher_fn_for_field(self, fi: FieldInfo) -> str | None:  # noqa: ARG002
-        # GeoLocation serialised as a plain map dict — no point() wrapper needed.
+    def cypher_fn_for_field(self, fi: FieldInfo) -> str | None:
+        from runic.ogm.core.types import GeoLocationConverter
+
+        if isinstance(getattr(fi.field, "converter", None), GeoLocationConverter):
+            return "point"
         return None
 
     def fulltext_call(self, label: str, alias: str, query_param: str) -> str:  # noqa: ARG002

@@ -6,13 +6,15 @@ from typing import Any, Literal
 
 from runic.migrate.introspect import LiveSchema
 from runic.migrate.manifest import (
+    Constraint,
     FulltextIndex,
-    MandatoryConstraint,
     RangeIndex,
     SchemaManifest,
-    UniqueConstraint,
+    TypeConstraint,
     VectorIndex,
+    constraint_kind,
 )
+from runic.migrate.property_types import normalize_property_type
 
 log = logging.getLogger(__name__)
 
@@ -31,22 +33,27 @@ class DiffOp:
 # ---------------------------------------------------------------------------
 
 
+def _entity(rel: bool) -> str:
+    return "RELATIONSHIP" if rel else "NODE"
+
+
 def _range_key(idx: RangeIndex) -> tuple:
-    entity = "RELATIONSHIP" if idx.rel else "NODE"
-    return ("range", entity, idx.label, idx.prop)
+    return ("range", _entity(idx.rel), idx.label, idx.prop)
 
 
 def _fulltext_key(idx: FulltextIndex) -> tuple:
-    return ("fulltext", "NODE", idx.label, idx.props)
+    return ("fulltext", _entity(idx.rel), idx.label, idx.props)
 
 
 def _vector_key(idx: VectorIndex) -> tuple:
-    return ("vector", "NODE", idx.label, idx.prop)
+    return ("vector", _entity(idx.rel), idx.label, idx.prop, idx.filter_props)
 
 
-def _constraint_key(c: UniqueConstraint | MandatoryConstraint) -> tuple:
-    kind = "UNIQUE" if isinstance(c, UniqueConstraint) else "MANDATORY"
-    return (kind, c.entity, c.label, c.props)
+def _constraint_key(c: Constraint) -> tuple:
+    key = (constraint_kind(c), c.entity, c.label, c.props)
+    if isinstance(c, TypeConstraint):
+        return (*key, normalize_property_type(c.property_type))
+    return key
 
 
 # ---------------------------------------------------------------------------
@@ -72,37 +79,50 @@ def _fulltext_create(idx: FulltextIndex) -> str:
     if idx.stopwords:
         sw = "[" + ", ".join(repr(w) for w in idx.stopwords) + "]"
         extra.append(f"stopwords={sw}")
+    if idx.rel:
+        extra.append("rel=True")
     extra_str = (", " + ", ".join(extra)) if extra else ""
     return f"op.create_fulltext_index({idx.label!r}, {props_args}{extra_str})"
 
 
 def _fulltext_drop(idx: FulltextIndex) -> str:
     props_args = ", ".join(repr(p) for p in idx.props)
-    return f"op.drop_fulltext_index({idx.label!r}, {props_args})"
+    rel_arg = ", rel=True" if idx.rel else ""
+    return f"op.drop_fulltext_index({idx.label!r}, {props_args}{rel_arg})"
 
 
 def _vector_create(idx: VectorIndex) -> str:
+    rel_arg = ", rel=True" if idx.rel else ""
+    filter_arg = (
+        f", filter_props={list(idx.filter_props)!r}" if idx.filter_props else ""
+    )
     return (
         f"op.create_vector_index({idx.label!r}, {idx.prop!r}, "
         f"{idx.dimension}, {idx.similarity!r}, "
-        f"m={idx.m}, ef_construction={idx.ef_construction}, ef_runtime={idx.ef_runtime})"
+        f"m={idx.m}, ef_construction={idx.ef_construction}, "
+        f"ef_runtime={idx.ef_runtime}{rel_arg}{filter_arg})"
     )
 
 
 def _vector_drop(idx: VectorIndex) -> str:
-    return f"op.drop_vector_index({idx.label!r}, {idx.prop!r})"
+    rel_arg = ", rel=True" if idx.rel else ""
+    return f"op.drop_vector_index({idx.label!r}, {idx.prop!r}{rel_arg})"
 
 
-def _constraint_create(c: UniqueConstraint | MandatoryConstraint) -> str:
-    kind = "UNIQUE" if isinstance(c, UniqueConstraint) else "MANDATORY"
+def _constraint_args(c: Constraint) -> str:
     props_repr = "[" + ", ".join(repr(p) for p in c.props) + "]"
-    return f"op.create_constraint({kind!r}, {c.entity!r}, {c.label!r}, {props_repr})"
+    return f"{constraint_kind(c)!r}, {c.entity!r}, {c.label!r}, {props_repr}"
 
 
-def _constraint_drop(c: UniqueConstraint | MandatoryConstraint) -> str:
-    kind = "UNIQUE" if isinstance(c, UniqueConstraint) else "MANDATORY"
-    props_repr = "[" + ", ".join(repr(p) for p in c.props) + "]"
-    return f"op.drop_constraint({kind!r}, {c.entity!r}, {c.label!r}, {props_repr})"
+def _constraint_create(c: Constraint) -> str:
+    type_arg = (
+        f", property_type={c.property_type!r}" if isinstance(c, TypeConstraint) else ""
+    )
+    return f"op.create_constraint({_constraint_args(c)}{type_arg})"
+
+
+def _constraint_drop(c: Constraint) -> str:
+    return f"op.drop_constraint({_constraint_args(c)})"
 
 
 # ---------------------------------------------------------------------------

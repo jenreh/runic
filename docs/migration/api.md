@@ -395,7 +395,20 @@ def create_adapter(backend: str, **kwargs: Any) -> GraphAdapter: ...
 
 Instantiate a named adapter from keyword arguments. Supported `backend`
 values: `"falkordb"`, `"arcadedb"`, `"age"`, `"neo4j"`, `"memgraph"`,
-`"neptune"`, `"neptune_analytics"`.
+`"neptune"`, `"neptune_analytics"`, `"relatedb"`.
+
+```python
+create_adapter(
+    "relatedb",
+    host="localhost",
+    port=7687,
+    username="relate",
+    password="token",
+)
+```
+
+Every `"relatedb"` argument is optional; `encrypted` defaults to `False`. Its
+`fork()` raises `NotImplementedError`, because the server has one namespace.
 
 Two connection variants are supported for `"falkordb"`:
 
@@ -465,15 +478,17 @@ def create_fulltext_index(
     *props: str,
     language: str | None = None,
     stopwords: list[str] | None = None,
+    rel: bool = False,
 ) -> None: ...
 ```
 
-Create a fulltext index on `label` covering the given properties.
+Create a fulltext index on `label` covering the given properties. `rel=True`
+(RelateDB) indexes a relationship type.
 
 #### `drop_fulltext_index`
 
 ```python
-def drop_fulltext_index(self, label: str, *props: str) -> None: ...
+def drop_fulltext_index(self, label: str, *props: str, rel: bool = False) -> None: ...
 ```
 
 Drop a fulltext index.
@@ -491,6 +506,8 @@ def create_vector_index(
     m: int = 16,
     ef_construction: int = 200,
     ef_runtime: int = 10,
+    rel: bool = False,
+    filter_props: list[str] | None = None,
 ) -> None: ...
 ```
 
@@ -499,11 +516,13 @@ Create an HNSW vector index on `label.prop`.
 - `dimension` — vector length.
 - `similarity` — distance metric (e.g. `"cosine"`, `"euclidean"`).
 - `m`, `ef_construction`, `ef_runtime` — HNSW tuning parameters.
+- `rel` — (RelateDB) index a relationship type.
+- `filter_props` — (RelateDB) extra properties stored with the index.
 
 #### `drop_vector_index`
 
 ```python
-def drop_vector_index(self, label: str, prop: str) -> None: ...
+def drop_vector_index(self, label: str, prop: str, *, rel: bool = False) -> None: ...
 ```
 
 Drop a vector index.
@@ -512,22 +531,29 @@ Drop a vector index.
 
 ```python
 def create_constraint(
-    self, kind: str, entity: str, label: str, props: list[str]
+    self, kind: str, entity: str, label: str, props: list[str],
+    *, property_type: str | None = None,
 ) -> None: ...
 ```
 
-Create a schema constraint. `kind` is `"unique"` or `"mandatory"`; `entity`
-is `"NODE"` or `"RELATIONSHIP"`.
+Create a schema constraint. `kind` is `"UNIQUE"` or `"MANDATORY"`, and on
+RelateDB also `"KEY"` or `"TYPE"` (which needs `property_type`); `entity` is
+`"NODE"` or `"RELATIONSHIP"`.
 
 #### `drop_constraint`
 
 ```python
 def drop_constraint(
-    self, kind: str, entity: str, label: str, props: list[str]
+    self, kind: str, entity: str, label: str, props: list[str],
+    *, property_type: str | None = None,
 ) -> None: ...
 ```
 
 Drop a schema constraint.
+
+An option the adapter cannot honour (`rel=True` on a fulltext or vector index,
+`filter_props`, `property_type`, kind `"KEY"` or `"TYPE"`) raises
+`NotImplementedError` naming it, in preview mode too.
 
 #### `snapshot`
 
@@ -560,7 +586,7 @@ class SchemaManifest:
     range_indexes: list[RangeIndex] = field(default_factory=list)
     fulltext_indexes: list[FulltextIndex] = field(default_factory=list)
     vector_indexes: list[VectorIndex] = field(default_factory=list)
-    constraints: list[UniqueConstraint | MandatoryConstraint] = field(default_factory=list)
+    constraints: list[Constraint] = field(default_factory=list)
 ```
 
 Describes the desired schema state passed to `Runic` as `target_manifest` for
@@ -587,6 +613,7 @@ class FulltextIndex:
     props: tuple[str, ...]
     language: str | None = None
     stopwords: tuple[str, ...] | None = None
+    rel: bool = False
 ```
 
 Represents a fulltext index with optional language and stopword configuration.
@@ -603,6 +630,8 @@ class VectorIndex:
     m: int = 16
     ef_construction: int = 200
     ef_runtime: int = 10
+    rel: bool = False
+    filter_props: tuple[str, ...] = ()
 ```
 
 Represents an HNSW vector index with its tuning parameters.
@@ -630,6 +659,32 @@ class MandatoryConstraint:
 ```
 
 Represents a mandatory (non-null) constraint on one or more properties.
+
+### `KeyConstraint`
+
+```python
+@dataclass(frozen=True)
+class KeyConstraint:
+    entity: str  # "NODE" | "RELATIONSHIP"
+    label: str
+    props: tuple[str, ...]
+```
+
+Properties that exist and are unique together (RelateDB).
+
+### `TypeConstraint`
+
+```python
+@dataclass(frozen=True)
+class TypeConstraint:
+    entity: str  # "NODE" | "RELATIONSHIP"
+    label: str
+    props: tuple[str, ...]  # exactly one
+    property_type: str      # e.g. "STRING", "LIST<INTEGER NOT NULL> | STRING"
+```
+
+A property restricted to a type (RelateDB). `Constraint` is the union of the four
+constraint classes.
 
 ---
 

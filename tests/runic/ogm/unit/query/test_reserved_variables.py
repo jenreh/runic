@@ -8,9 +8,10 @@ than leaving it bare:
     ArcadeDB   MATCH (`n`:X) DETACH DELETE `n` -> UndefinedVariable: '`n`'
 
 so the builder refuses the alias instead.  The refusal is per-dialect because
-the answer is: Apache AGE cannot use 52 of the 119 names swept, every other
-backend only ``true`` and ``false``.  Banning AGE's list everywhere would reject
-``alias("count")`` on four backends that handle it fine.
+the answer is: Apache AGE cannot use 52 of the 119 names swept, FalkorDB also
+refuses ``case``, ``distinct`` and ``not``, and the backends listed here beyond
+those two only ``true`` and ``false``.  Banning AGE's list everywhere would reject
+``alias("count")`` on backends that handle it fine.
 
 The set itself is verified against live backends by
 :mod:`tests.runic.ogm.integration.test_reserved_variable_names`.
@@ -82,12 +83,17 @@ class TestDialectSets:
         """The one thing no backend accepts as a variable, quoted or not."""
         assert UNIVERSAL_RESERVED_VARIABLES <= dialect.reserved_variable_names
 
-    def test_only_age_needs_more_than_the_literals(self) -> None:
-        """Banning AGE's list everywhere would reject aliases four backends allow."""
+    def test_only_age_and_falkordb_need_more_than_the_literals(self) -> None:
+        """Banning AGE's list everywhere would reject aliases other backends allow."""
         for dialect in ALL_DIALECTS:
-            if dialect is AGEDialect:
+            if dialect in (AGEDialect, FalkorDBDialect):
                 continue
             assert dialect.reserved_variable_names == UNIVERSAL_RESERVED_VARIABLES
+
+    def test_falkordb_reserves_the_keywords_its_parser_refuses(self) -> None:
+        assert FalkorDBDialect.reserved_variable_names == (
+            UNIVERSAL_RESERVED_VARIABLES | {"case", "distinct", "not"}
+        )
 
     def test_age_covers_the_words_that_actually_fail(self) -> None:
         reserved = AGEDialect.reserved_variable_names

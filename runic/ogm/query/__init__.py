@@ -42,7 +42,9 @@ from runic.ogm.query.expressions import (
     sum_,
 )
 from runic.ogm.query.specialised import (
+    AsyncFulltextQueryBuilder,
     AsyncQueryBuilder,
+    AsyncVectorQueryBuilder,
     FulltextQueryBuilder,
     VectorQueryBuilder,
 )
@@ -185,7 +187,9 @@ __all__ = [  # noqa: RUF022
     "vector_search",
     "fulltext_search",
     # Builders
+    "AsyncFulltextQueryBuilder",
     "AsyncQueryBuilder",
+    "AsyncVectorQueryBuilder",
     "FulltextQueryBuilder",
     "QueryBuilder",
     "VectorQueryBuilder",

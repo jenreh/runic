@@ -242,7 +242,7 @@ def test_cross_encoder_model_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:
     def _import(name: str, *args: Any, **kwargs: Any) -> Any:
         if name == "sentence_transformers":
             ns = type(mod)("sentence_transformers")
-            ns.CrossEncoder = _factory  # ty: ignore[unresolved-attribute]
+            ns.CrossEncoder = _factory  # ty: ignore[missing-attribute]
             return ns
         return real_import(name, *args, **kwargs)
 

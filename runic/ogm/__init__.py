@@ -58,7 +58,9 @@ from runic.ogm.repository.async_repository import AsyncRepository
 from runic.ogm.repository.repository import Repository
 from runic.ogm.query import (
     Alias,
+    AsyncFulltextQueryBuilder,
     AsyncQueryBuilder,
+    AsyncVectorQueryBuilder,
     FulltextQueryBuilder,
     QueryBuilder,
     VectorQueryBuilder,
@@ -176,7 +178,9 @@ __all__ = [  # noqa: RUF022
     "fulltext_search",
     "Alias",
     "alias",
+    "AsyncFulltextQueryBuilder",
     "AsyncQueryBuilder",
+    "AsyncVectorQueryBuilder",
     "FulltextQueryBuilder",
     "QueryBuilder",
     "VectorQueryBuilder",

@@ -6,11 +6,27 @@ default_install_hook_types:
   - post-rewrite
 repos:
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 0.13.6
+    rev: 0.13.10
     hooks:
       - id: uv-sync
         args: ["--locked", "--all-packages"]
       - id: uv-lock
+      - id: uv-audit
+        args: ["--frozen", "--preview-features", "audit-command"]
+      - id: uv-audit
+        alias: uv-audit-docling
+        name: uv-audit (runic-rag-docling)
+        files: ^packages/runic-rag-docling/(uv\.lock|pyproject\.toml)$
+        args:
+          - --frozen
+          - --preview-features
+          - audit-command
+          - --directory
+          - packages/runic-rag-docling
+          - --no-extra
+          - local
+          - --no-extra
+          - server
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
@@ -31,13 +47,14 @@ repos:
         args: ["--fix=lf"]
       - id: name-tests-test
         args: ["--pytest-test-first"]
-        exclude: '^(tests/evals/|tests/_backends\.py|tests/runic/ogm/catalog_cases\.py|tests/runic/ogm/catalog_statements\.py|tests/runic/ogm/catalog_models\.py|tests/runic/ogm/unit/mock_helpers\.py|tests/runic/rag/fakes\.py|packages/runic-rag-docling/tests/fakes\.py)'
-  - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.30.0
+        exclude: '^(tests/evals/|tests/_backends\.py|tests/runic/ogm/catalog_cases\.py|tests/runic/ogm/catalog_statements\.py|tests/runic/ogm/catalog_models\.py|tests/runic/ogm/unit/mock_helpers\.py|tests/runic/rag/fakes\.py|tests/runic/migrate/adapters/relatedb_fakes\.py|packages/runic-rag-docling/tests/fakes\.py)'
+  - repo: https://github.com/betterleaks/betterleaks
+    rev: v1.10.1
     hooks:
-      - id: gitleaks
+      - id: betterleaks
+        args: ["--no-banner", "--config", ".betterleaks.toml"]
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.3
+    rev: v0.17.6
     hooks:
       - id: ruff-format
         exclude: '^\.(claude|agents?)/'
@@ -45,6 +62,6 @@ repos:
         exclude: '^\.(claude|agents?)/'
         args: ["--fix"]
   - repo: https://github.com/astral-sh/ty-pre-commit
-    rev: v0.0.95
+    rev: v0.0.115
     hooks:
       - id: ty

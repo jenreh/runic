@@ -5,9 +5,9 @@ every backend-specific detail: vector/fulltext procedure strings, the vector
 write literal (``vecf32`` on FalkorDB, raw list elsewhere), vector-index
 dimension handling, and cosine score normalisation.
 
-It supports all five runic backends. FalkorDB and Neo4j use native vector +
-fulltext procedures; Memgraph, ArcadeDB and Apache AGE use a portable
-pure-Python brute-force path (standard-Cypher MATCH + cosine/token scoring) that
+It supports every runic backend. FalkorDB and Neo4j use native vector +
+fulltext procedures and RelateDB its ``SEARCH`` clause; Memgraph, ArcadeDB and
+Apache AGE use a portable pure-Python brute-force path (standard-Cypher MATCH + cosine/token scoring) that
 works everywhere. Backend selection is table-driven (a small dialect map) rather
 than ``if/elif`` sprawl, and bootstrap tolerates backends whose engines reject or
 do not support index DDL (the brute-force read paths cover them).
@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import logging
 import math
+import re
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -56,6 +57,8 @@ class _Dialect:
     proc score into a similarity in ``[0, 1]``. ``vector_write`` returns the
     Cypher expression for *storing* a vector parameter (FalkorDB needs
     ``vecf32(...)``; every other backend stores the raw list).
+    ``fulltext_query`` rewrites caller text into the backend's search syntax; an
+    empty result means there is nothing to search for.
     """
 
     vector_proc: Any
@@ -63,6 +66,7 @@ class _Dialect:
     normalize: Any
     native_vector: bool
     vector_write: Any
+    fulltext_query: Any = None
 
 
 def _clamp01(score: Any) -> float:
@@ -104,6 +108,38 @@ def _neo4j_fulltext_proc(label: str) -> str:
     )
 
 
+def _relatedb_vector_proc(label: str, prop: str, k: int) -> str:  # noqa: ARG001
+    # The WITH keeps a caller's WHERE a post-filter: placed directly after
+    # SEARCH it would filter inside the index search instead.
+    return (
+        f"MATCH (node:{escape_identifier(label)})\n"
+        f"SEARCH node IN (VECTOR INDEX {escape_identifier(f'{label}_{prop}')} "
+        "FOR $q LIMIT $k) SCORE AS score\n"
+        "WITH node, score"
+    )
+
+
+def _relatedb_fulltext_proc(label: str) -> str:
+    index = escape_identifier(label)
+    return (
+        f"MATCH (node:{index})\n"
+        f"SEARCH node IN (FULLTEXT INDEX {index} FOR $q LIMIT $k) SCORE AS score\n"
+        "WITH node, score ORDER BY score DESC"
+    )
+
+
+_FULLTEXT_OPERATORS = re.compile(r'[+\-!(){}\[\]^"~*?:\\/&|]')
+
+
+def _plain_words(query: str) -> str:
+    """Reduce *query* to words RelateDB's fulltext syntax cannot reject.
+
+    Operator characters become spaces, and lower-casing turns ``AND``, ``OR``
+    and ``NOT`` into ordinary words; matching ignores case.
+    """
+    return " ".join(_FULLTEXT_OPERATORS.sub(" ", query).lower().split())
+
+
 # Brute-force backends (Memgraph/ArcadeDB/AGE): no native proc — the store uses
 # standard-Cypher MATCH + Python cosine/token scoring, which works everywhere.
 # Vectors are stored as raw lists (only FalkorDB wraps them in vecf32()).
@@ -130,6 +166,15 @@ _DIALECTS: dict[str, _Dialect] = {
         normalize=_clamp01,
         native_vector=True,
         vector_write=lambda param: param,
+    ),
+    # RelateDB: SEARCH clause; score is a similarity; raw-list vector write.
+    "relatedb": _Dialect(
+        vector_proc=_relatedb_vector_proc,
+        fulltext_proc=_relatedb_fulltext_proc,
+        normalize=_clamp01,
+        native_vector=True,
+        vector_write=lambda param: param,
+        fulltext_query=_plain_words,
     ),
     # Memgraph, ArcadeDB, Apache AGE and both Neptune variants use the portable
     # brute-force path; their native vector/fulltext procs differ per engine and
@@ -176,6 +221,13 @@ _HARD_ERROR_MARKERS = (
 )
 
 
+# RelateDB's own report, which some releases prefix with "syntax error". Anchored
+# to the start of the message so a query quoting these words does not match.
+_RELATEDB_MISSING_INDEX = re.compile(
+    r"(?:^|\{message: )(?:(?:syntax|semantic) error: )?indexdoesnotexist:"
+)
+
+
 def _is_index_missing(exc: Exception) -> bool:
     """True when *exc* signals an absent vector/fulltext index (safe to degrade).
 
@@ -184,6 +236,8 @@ def _is_index_missing(exc: Exception) -> bool:
     failures degrade to the brute-force / empty path. Everything else re-raises.
     """
     text = str(exc).lower()
+    if _RELATEDB_MISSING_INDEX.search(text):
+        return True
     if any(marker in text for marker in _HARD_ERROR_MARKERS):
         return False
     return "index" in text
@@ -379,10 +433,29 @@ class GraphStore:
         for spec in all_specs:
             self._apply_spec(adapter, spec, dim, fulltext_by_label)
 
-        for label, props in fulltext_by_label.items():
-            self._ignore_exists(
-                lambda lbl=label, p=props: adapter.create_fulltext_index(lbl, *p)
-            )
+        self._create_fulltext_indexes(adapter, fulltext_by_label)
+
+    def _create_fulltext_indexes(
+        self, adapter: Any, props_by_label: dict[str, list[str]]
+    ) -> None:
+        """Create each label's fulltext index, tolerating one that exists.
+
+        An additive backend rejects the whole statement if any property in it is
+        already indexed, which :meth:`_ignore_exists` would swallow, leaving the
+        new properties out.  So the live indexes are read first for those.
+        """
+        from runic.migrate.schema import fulltext_targets
+
+        additive = getattr(adapter, "fulltext_index_is_additive", False)
+        existing = (
+            adapter.get_existing_specs() if additive and props_by_label else set()
+        )
+        for label, props in props_by_label.items():
+            targets = fulltext_targets(adapter, label, props, existing)
+            if targets:
+                self._ignore_exists(
+                    lambda lbl=label, p=targets: adapter.create_fulltext_index(lbl, *p)
+                )
 
     def _apply_spec(
         self,
@@ -467,7 +540,7 @@ class GraphStore:
             raise
 
     def _build_adapter(self) -> Any | None:
-        """Build a migrate adapter for the configured backend (all five)."""
+        """Build a migrate adapter for the configured backend."""
         if self._adapter is not None:
             return self._adapter
 
@@ -502,6 +575,18 @@ class GraphStore:
                 database=s.memgraph_database,
                 username=s.memgraph_username or "",
                 password=reveal_secret(s.memgraph_password),
+            )
+        if backend == "relatedb":
+            uri = s.relatedb_uri or "bolt://localhost:7687"
+            host, port = _parse_bolt_uri(uri)
+            return create_adapter(
+                "relatedb",
+                host=host,
+                port=port,
+                database=s.relatedb_database,
+                username=s.relatedb_username,
+                password=reveal_secret(s.relatedb_password),
+                encrypted="+s" in uri.partition("://")[0],
             )
         if backend == "arcadedb":
             return create_adapter(
@@ -677,14 +762,21 @@ class GraphStore:
         """
         if self._dialect is None or self._dialect.fulltext_proc is None:
             return self._brute_force_fulltext(label, prop, query, k)
+        if self._dialect.fulltext_query is not None:
+            query = self._dialect.fulltext_query(query)
+            if not query:
+                return []
         key_prop = "canonical_key" if label == "Entity" else "id"
         proc = self._dialect.fulltext_proc(label)
         cypher = (
             f"{proc} RETURN {property_ref('node', key_prop)} AS key, "
             f"score AS score LIMIT {int(k)}"
         )
+        params: dict[str, Any] = {"q": query}
+        if "$k" in proc:
+            params["k"] = int(k)
         try:
-            result = self._driver.execute(cypher, {"q": query})
+            result = self._driver.execute(cypher, params)
         except Exception as exc:  # noqa: BLE001 - classify before returning empty
             if _is_index_missing(exc):
                 log.warning(

@@ -10,14 +10,16 @@ touch the database; instead each operation is recorded as a string in
 `op.preview_log` and printed to the console.
 
 ::: info
-FalkorDB, Neo4j, and Memgraph support most DDL natively via Cypher.
+FalkorDB, Neo4j, Memgraph and RelateDB support most DDL natively via Cypher.
 ArcadeDB supports most DDL except vector indexes (which require the HTTP
 management API). Apache AGE and Amazon Neptune (Database and Analytics) do
 not support Cypher-level DDL: all
 `op.*` calls on an AGE adapter log a warning and do nothing — manage
 indexes and constraints via PostgreSQL DDL directly. Backend-specific
-differences are noted per section. The `MANDATORY` constraint kind and
-automatic constraint-ready polling are FalkorDB-only.
+differences are noted per section. The `MANDATORY` constraint kind is
+supported by FalkorDB and RelateDB; automatic constraint-ready polling is
+FalkorDB-only. Options marked *RelateDB* raise `NotImplementedError` on every
+other backend.
 :::
 
 ---
@@ -72,7 +74,7 @@ def downgrade(op) -> None:
 Fulltext indexes enable substring and token search via
 `CALL db.idx.fulltext.queryNodes()`.
 
-### op.create_fulltext_index(label, *props, language=None, stopwords=None)
+### op.create_fulltext_index(label, *props, language=None, stopwords=None, rel=False)
 
 Create a fulltext index on one or more properties of a node label.
 
@@ -82,6 +84,9 @@ Create a fulltext index on one or more properties of a node label.
 | `props` | One or more property names. |
 | `language` | Optional language for the text analyzer (e.g. `"english"`, `"german"`). Defaults to `"english"` when omitted. |
 | `stopwords` | Optional list of stopword strings. |
+| `rel` | *RelateDB:* `True` to index a relationship type. |
+
+RelateDB ignores `language` and `stopwords` and logs a warning.
 
 ```python
 def upgrade(op) -> None:
@@ -94,7 +99,7 @@ def upgrade(op) -> None:
     )
 ```
 
-### op.drop_fulltext_index(label, *props)
+### op.drop_fulltext_index(label, *props, rel=False)
 
 Drop a fulltext index.
 
@@ -102,6 +107,7 @@ Drop a fulltext index.
 |-----------|-------------|
 | `label` | Node label. |
 | `props` | Property names (one per call internally). |
+| `rel` | *RelateDB:* `True` for a relationship index. |
 
 ```python
 def downgrade(op) -> None:
@@ -122,7 +128,7 @@ warning and does nothing; configure vector indexes outside runic for that
 backend.
 :::
 
-### op.create_vector_index(label, prop, dimension, similarity, *, m=16, ef_construction=200, ef_runtime=10)
+### op.create_vector_index(label, prop, dimension, similarity, *, m=16, ef_construction=200, ef_runtime=10, rel=False, filter_props=None)
 
 Create a vector index.
 
@@ -135,6 +141,11 @@ Create a vector index.
 | `m` | HNSW `M` parameter (max neighbours per layer). Default 16. |
 | `ef_construction` | HNSW `efConstruction` (build-time search width). Default 200. |
 | `ef_runtime` | HNSW `efRuntime` (query-time search width). Default 10. |
+| `rel` | *RelateDB:* `True` to index a relationship type. |
+| `filter_props` | *RelateDB:* extra properties stored with the index (`WITH [...]`). |
+
+On RelateDB `similarity` is `cosine` or `euclidean`, `dimension` is at most 4096
+(`0` logs a warning and creates nothing), and `ef_runtime` is not used.
 
 ```python
 def upgrade(op) -> None:
@@ -146,7 +157,7 @@ def upgrade(op) -> None:
     )
 ```
 
-### op.drop_vector_index(label, prop)
+### op.drop_vector_index(label, prop, *, rel=False)
 
 Drop a vector index.
 
@@ -160,24 +171,38 @@ def downgrade(op) -> None:
 ## Constraints
 
 `UNIQUE` constraints ensure no two nodes of the same label share the same
-property value. `MANDATORY` constraints (FalkorDB only) ensure the property
-is always present.
+property value. `MANDATORY` constraints ensure the property is always present.
+`KEY` combines both, and `TYPE` restricts a property to a type.
 
-| Kind | FalkorDB | ArcadeDB | Neo4j | Memgraph | Apache AGE | Neptune |
-|------|----------|----------|-------|----------|------------|---------|
-| `UNIQUE` | ✓ | ✓ (single-prop, NODE only) | ✓ (single-prop, NODE only) | ✓ (single-prop, NODE only) | ✗ | ✗ |
-| `MANDATORY` | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| Kind | FalkorDB | ArcadeDB | Neo4j | Memgraph | Apache AGE | Neptune | RelateDB |
+|------|----------|----------|-------|----------|------------|---------|----------|
+| `UNIQUE` | ✓ | ✓ (single-prop, NODE only) | ✓ (single-prop, NODE only) | ✓ (single-prop, NODE only) | ✗ | ✗ | ✓ (composite, NODE and RELATIONSHIP) |
+| `MANDATORY` | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ (composite, NODE and RELATIONSHIP) |
+| `KEY` | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ (composite, NODE and RELATIONSHIP) |
+| `TYPE` | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ (single-prop, NODE and RELATIONSHIP) |
 
-### op.create_constraint(kind, entity, label, props)
+### op.create_constraint(kind, entity, label, props, *, property_type=None)
 
 Create a constraint.
 
 | Parameter | Description |
 |-----------|-------------|
-| `kind` | `"UNIQUE"` or `"MANDATORY"`. |
+| `kind` | `"UNIQUE"` or `"MANDATORY"`; *RelateDB:* also `"KEY"` or `"TYPE"`. |
 | `entity` | `"NODE"` or `"RELATIONSHIP"`. |
 | `label` | Node label or relationship type. |
 | `props` | List of property names. |
+| `property_type` | *RelateDB*, kind `"TYPE"` only: e.g. `"STRING"`, `"VECTOR<FLOAT32>(3)"`, `"LIST<STRING NOT NULL> \| STRING"`. |
+
+```python
+def upgrade(op) -> None:  # RelateDB
+    op.create_constraint("KEY", "NODE", "Org", ["tenant", "slug"])
+    op.create_constraint(
+        "TYPE", "NODE", "User", ["age"], property_type="INTEGER"
+    )
+```
+
+On RelateDB a uniqueness or key constraint creates its own index, and cannot be
+added while a range index on the same properties exists. Do not declare both.
 
 ::: info
 **FalkorDB:** runic automatically calls `create_range_index` on each
@@ -189,7 +214,7 @@ need to call `create_range_index` separately in `upgrade` for this case.
 ```python
 def upgrade(op) -> None:
     op.create_constraint("UNIQUE", "NODE", "Person", ["email"])
-    op.create_constraint("MANDATORY", "NODE", "Person", ["name"])  # FalkorDB only
+    op.create_constraint("MANDATORY", "NODE", "Person", ["name"])  # FalkorDB, RelateDB
 ```
 
 For FalkorDB, runic polls `CALL db.constraints()` and raises
@@ -197,16 +222,19 @@ For FalkorDB, runic polls `CALL db.constraints()` and raises
 becomes `FAILED`, or `ConstraintTimeoutError`
 if it does not become `OPERATIONAL` within 15 seconds.
 
-### op.drop_constraint(kind, entity, label, props)
+### op.drop_constraint(kind, entity, label, props, *, property_type=None)
 
 Drop a constraint.
 
 | Parameter | Description |
 |-----------|-------------|
-| `kind` | `"UNIQUE"` or `"MANDATORY"`. |
+| `kind` | `"UNIQUE"` or `"MANDATORY"`; *RelateDB:* also `"KEY"` or `"TYPE"`. |
 | `entity` | `"NODE"` or `"RELATIONSHIP"`. |
 | `label` | Node label or relationship type. |
 | `props` | List of property names. |
+
+RelateDB drops the constraint matching these arguments under whatever name it
+has. Index drops do the same.
 
 ```python
 def downgrade(op) -> None:

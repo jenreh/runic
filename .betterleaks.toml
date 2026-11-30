@@ -1,0 +1,98 @@
+# Betterleaks secret-scanning config for runic.
+#
+# Loaded explicitly everywhere (`-c .betterleaks.toml`); auto-loading from the
+# scan target (`--unsafe-auto-load-config`) is never used.
+#
+# Rules come from the built-in default of the pinned binary. Bump the version
+# in .pre-commit-config.yaml, .github/workflows/02_audit.yml and below together,
+# and review new upstream rules and global filters when you do.
+# Reference: https://github.com/betterleaks/betterleaks/blob/v1.x/docs/config.md
+#
+# NOTE: a global `prefilter`/`filter` set here REPLACES the default one instead
+# of merging with it. Both expressions below therefore start with a copy of the
+# upstream v1.10.1 defaults, followed by the runic-specific additions.
+
+title = "runic betterleaks config"
+betterleaksMinVersion = "v1.10.1"
+
+# Runs before any regex: skips whole files by path.
+prefilter = '''
+filter.matchesAny(attributes["path"], [
+  `gitleaks\.toml`,
+  `(?i)\.(?:bmp|gif|jpe?g|png|svg|tiff?)$`,
+  `(?i)\.(?:eot|[ot]tf|woff2?)$`,
+  `(?i)\.(?:docx?|xlsx?|pdf|bin|socket|vsidx|v2|suo|wsuo|dll|pdb|exe|gltf)$`,
+  `go\.(?:mod|sum|work(?:\.sum)?)$`,
+  `(?:^|/)vendor/modules\.txt$`,
+  `(?:^|/)vendor/(?:github\.com|golang\.org/x|google\.golang\.org|gopkg\.in|istio\.io|k8s\.io|sigs\.k8s\.io)(?:/.*)?$`,
+  `(?:^|/)gradlew(?:\.bat)?$`,
+  `(?:^|/)gradle\.lockfile$`,
+  `(?:^|/)mvnw(?:\.cmd)?$`,
+  `(?:^|/)\.mvn/wrapper/MavenWrapperDownloader\.java$`,
+  `(?:^|/)node_modules(?:/.*)?$`,
+  `(?:^|/)(?:bun\.lockb?|deno\.lock|npm-shrinkwrap\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$`,
+  `(?:^|/)bower_components(?:/.*)?$`,
+  `(?:^|/)(?:angular|bootstrap|jquery(?:-?ui)?|plotly|swagger-?ui)[a-zA-Z0-9.-]*(?:\.min)?\.js(?:\.map)?$`,
+  `(?:^|/)javascript\.json$`,
+  `(?:^|/)(?:Pipfile|poetry)\.lock$`,
+  `(?i)(?:^|/)(?:v?env|virtualenv)/lib(?:64)?(?:/.*)?$`,
+  `(?i)(?:^|/)(?:lib(?:64)?/python[23](?:\.\d{1,2})+|python/[23](?:\.\d{1,2})+/lib(?:64)?)(?:/.*)?$`,
+  `(?i)(?:^|/)[a-z0-9_.]+-[0-9.]+\.dist-info(?:/.+)?$`,
+  `(?:^|/)vendor/(?:bundle|ruby)(?:/.*?)?$`,
+  `\.gem$`,
+  `verification-metadata\.xml`,
+  `Database.refactorlog`,
+  `(?:^|/)\.git$`,
+
+  // runic: this file, uv lockfiles (package hashes), local and build dirs.
+  `(?:^|/)\.betterleaks\.toml$`,
+  `(?:^|/)uv\.lock$`,
+  `(?:^|/)\.venv[^/]*/`,
+  `(?:^|/)dist/`,
+  `(?:^|/)\.cache/`
+])
+'''
+
+# Runs per candidate secret: drops known non-secrets.
+filter = '''
+filter.matchesAny(finding["secret"], [
+  `(?i)^true|false|null$`,
+  `^(?i:a+|b+|c+|d+|e+|f+|g+|h+|i+|j+|k+|l+|m+|n+|o+|p+|q+|r+|s+|t+|u+|v+|w+|x+|y+|z+|\*+|\.+)$`,
+  `^\$(?:\d+|{\d+})$`,
+  `^\$(?:[A-Z_]+|[a-z_]+)$`,
+  `^\${(?:[A-Z_]+|[a-z_]+)}$`,
+  `^\{\{[ \t]*[\w ().|]+[ \t]*}}$`,
+  `^\$\{\{[ \t]*(?:(?:env|github|secrets|vars)(?:\.[A-Za-z]\w+)+[\w "'&./=|]*)[ \t]*}}$`,
+  `^%(?:[A-Z_]+|[a-z_]+)%$`,
+  `^%[+\-# 0]?[bcdeEfFgGoOpqstTUvxX]$`,
+  `^\{\d{0,2}}$`,
+  `^@(?:[A-Z_]+|[a-z_]+)@$`,
+  `^/Users/(?i)[a-z0-9]+/[\w .-/]+$`,
+  `^/(?:bin|etc|home|opt|tmp|usr|var)/[\w ./-]+$`
+])
+|| filter.containsAny(finding["secret"], [
+  "abcdefghijklmnopqrstuvwxyz",
+  "014df517-39d1-4453-b7b3-9930c563627c"
+])
+
+// runic: placeholder credentials of the docs, the tests and the local
+// docker-compose test backends. Exact values only, so a real secret on the
+// same line is still reported. Add new placeholders here; do not exclude
+// whole paths such as tests/ or docs/.
+|| finding["secret"] in [
+  "secret",
+  "mypassword",
+  "playwithdata",
+  "postgres",
+  "pw-leak-me",
+  "token"
+]
+|| filter.matchesAny(finding["secret"], [
+  `^[a-z+]+://myuser:mypassword@localhost(?::\d+)?/?$`
+])
+'''
+
+# Keep below the top-level keys: TOML assigns every key after a table header
+# to that table.
+[extend]
+useDefault = true

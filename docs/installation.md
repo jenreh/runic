@@ -32,6 +32,9 @@ uv add "runic-py[neptune]"
 # Amazon Neptune Analytics  (HTTPS via boto3)
 uv add "runic-py[neptune-analytics]"
 
+# RelateDB  (uses the Neo4j Bolt driver)
+uv add "runic-py[relatedb]"
+
 # All backends at once
 uv add "runic-py[all]"
 ```
@@ -47,6 +50,7 @@ uv add "runic-py[all]"
 | `age` | `psycopg[binary]` | Apache AGE (PostgreSQL) |
 | `neptune` | `neo4j` (Bolt) + `botocore` | Amazon Neptune Database |
 | `neptune-analytics` | `boto3` | Amazon Neptune Analytics |
+| `relatedb` | `neo4j` (Bolt) | RelateDB |
 | `all` | all of the above | every supported backend |
 
 Verify the installation:
@@ -94,7 +98,8 @@ docker run -p 7687:7687 memgraph/memgraph
 ## ArcadeDB
 
 ArcadeDB also exposes a Bolt endpoint. The `arcadedb` extra installs the
-Neo4j driver:
+Neo4j driver. `GeoLocation` fields need ArcadeDB 26.10.1 or later (see
+[Upgrading to 0.8.0](./upgrading.md)):
 
 ```bash
 docker run -p 2480:2480 -p 2424:2424 -p 7687:7687 arcadedata/arcadedb
@@ -108,6 +113,26 @@ Apache AGE is a PostgreSQL extension. The `age` extra installs
 ```bash
 docker run -p 5432:5432 -e POSTGRES_PASSWORD=postgres apache/age
 ```
+
+## RelateDB
+
+RelateDB publishes no server image. Install the
+[`relate` binary](https://relatedb.ai/docs/get-started/install/) and serve a
+store over Bolt:
+
+```bash
+relate serve --database ./graph --bolt 7687
+```
+
+The server prints the token for user `relate` on first start. A runic checkout
+can also build a throwaway in-memory server, without authentication, published on
+`localhost:7689`:
+
+```bash
+docker compose -f docker-compose.test.yml up -d --wait relatedb
+```
+
+See [Supported Drivers](./ogm/drivers.md#relatedb) for the limits.
 
 ## Amazon Neptune
 

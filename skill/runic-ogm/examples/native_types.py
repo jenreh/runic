@@ -1,11 +1,9 @@
 """Native FalkorDB types: Vector, GeoLocation, interned strings, auto-converters.
 
-Vector (vecf32), GeoLocation (point), and Field(interned=True) (intern) are
-FalkorDB-specific wrappers. datetime and Enum fields get their converters
-assigned automatically — no converter= argument required.
-
-NOTE: the Vector/GeoLocation/intern wrappers apply only on FalkorDB; other
-backends store the raw value.
+Vector (vecf32) and Field(interned=True) (intern) are FalkorDB-specific
+wrappers. GeoLocation (point) also applies on Neo4j, Memgraph, ArcadeDB
+(26.10.1+) and RelateDB; AGE and Neptune store a map. datetime and Enum fields
+get their converters assigned automatically — no converter= argument required.
 
 Run against embedded FalkorDB (no server needed):
     uv run python skill/runic/examples/native_types.py

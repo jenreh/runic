@@ -20,13 +20,13 @@ Define your models once, run them on any backend.**
 Runic maps Python classes to graph nodes and edges. You declare typed `Node` and `Edge` models
 and get change tracking, lazy and eager relationships, a composable query API, and schema
 migrations — on top of a pluggable driver layer that runs the same model code on FalkorDB,
-Neo4j, Memgraph, ArcadeDB, Apache AGE, and Amazon Neptune (Database and Analytics). A
+Neo4j, Memgraph, ArcadeDB, Apache AGE, Amazon Neptune (Database and Analytics), and RelateDB. A
 built-in [Graph-RAG SDK](#graph-rag) layers
 document ingestion and cited, knowledge-graph-grounded question answering on top of the OGM.
 
 ## Why Runic
 
-- **Backend-agnostic.** One model definition runs on seven backends. Switching from FalkorDB to
+- **Backend-agnostic.** One model definition runs on eight backends. Switching from FalkorDB to
   Neo4j means changing the arguments to `create_driver()`; your models, queries, and application
   code don't change.
 - **Typed models, no metaclass magic.** `Node` and `Edge` are plain classes with typed `Field`
@@ -80,14 +80,14 @@ class Article(Node, labels=["Article"]):
     id: str = Field(primary_key=True)
     title: str = Field(
         index_type="FULLTEXT"
-    )  # fulltext search: FalkorDB/Neo4j/Memgraph
+    )  # fulltext search: FalkorDB/Neo4j/Memgraph/RelateDB
     category: str = Field(
         interned=True
     )  # intern() dedup — FalkorDB only, no-op elsewhere
     status: Status = Status.DRAFT  # EnumConverter auto-assigned
     published_at: datetime | None = None  # DatetimeConverter auto-assigned
-    embedding: Vector | None = None  # KNN via vecf32() on FalkorDB; Neo4j/Memgraph
-    #   need a pre-created VECTOR INDEX
+    embedding: Vector | None = None  # KNN via vecf32() on FalkorDB; Neo4j/Memgraph/
+    #   RelateDB need a pre-created VECTOR INDEX
     origin: GeoLocation | None = None  # point(); updates unsupported on ArcadeDB
 
 
@@ -320,6 +320,9 @@ uv add "runic-py[graphrag,falkordb]"   # Graph-RAG extras + a backend driver
 
 ## Installation
 
+Coming from 0.7.0? Read [Upgrading to 0.8.0](https://runic.rehpoehler.de/en/latest/upgrading)
+for the breaking changes.
+
 Install the core package plus the extra for your backend. The core has **no graph-driver
 dependency** — you only pull in what you use.
 
@@ -332,6 +335,7 @@ dependency** — you only pull in what you use.
 | Apache AGE | `age` | `psycopg[binary]` |
 | Amazon Neptune Database | `neptune` | `neo4j` (Bolt) + `botocore` |
 | Amazon Neptune Analytics | `neptune-analytics` | `boto3` |
+| RelateDB | `relatedb` | `neo4j` (Bolt) |
 | All backends | `all` | all of the above |
 | Graph-RAG | `graphrag` | `pydantic-ai`, `pymupdf` (combine with a backend) |
 
@@ -343,6 +347,7 @@ uv add "runic-py[arcadedb]"   # ArcadeDB (Bolt)
 uv add "runic-py[age]"        # Apache AGE (PostgreSQL extension)
 uv add "runic-py[neptune]"    # Amazon Neptune Database (Bolt + IAM auth)
 uv add "runic-py[neptune-analytics]"   # Amazon Neptune Analytics (HTTPS)
+uv add "runic-py[relatedb]"   # RelateDB (Bolt)
 uv add "runic-py[all]"        # everything
 uv add "runic-py[graphrag,falkordb]"   # Graph-RAG SDK + a backend driver
 ```

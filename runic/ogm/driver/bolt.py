@@ -7,6 +7,8 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from runic.ogm.driver import GraphDialect
 
     # A (username, password) tuple, a prebuilt neo4j Auth token, or a neo4j
@@ -40,6 +42,22 @@ def _warn_if_insecure(uri: str) -> None:
             "supports it.",
             parts.hostname,
         )
+
+
+def resolve_bolt_uri(uri: str, *, encrypted: bool) -> str:
+    """Return *uri* with the scheme *encrypted* asks for, warning if insecure.
+
+    The neo4j Python driver >= 5 has no ``encrypted=`` argument: TLS is
+    controlled by the URI scheme alone.
+    """
+    if encrypted and uri.startswith("bolt://"):
+        uri = uri.replace("bolt://", "bolt+s://", 1)
+    elif not encrypted and uri.startswith(("bolt+s://", "bolt+ssc://")):
+        uri = uri.replace("bolt+s://", "bolt://", 1).replace(
+            "bolt+ssc://", "bolt://", 1
+        )
+    _warn_if_insecure(uri)
+    return uri
 
 
 class BoltNode:
@@ -132,21 +150,17 @@ class BoltDriver:
         dialect: GraphDialect,
         *,
         encrypted: bool = True,
+        driver_config: Mapping[str, Any] | None = None,
     ) -> None:
         import neo4j
 
-        # NOTE: neo4j Python driver >= 5 removed the `encrypted=` kwarg; TLS is controlled by the URI scheme.
-        if encrypted and uri.startswith("bolt://"):
-            uri = uri.replace("bolt://", "bolt+s://", 1)
-        elif not encrypted and uri.startswith(("bolt+s://", "bolt+ssc://")):
-            uri = uri.replace("bolt+s://", "bolt://", 1).replace(
-                "bolt+ssc://", "bolt://", 1
-            )
-
-        _warn_if_insecure(uri)
+        uri = resolve_bolt_uri(uri, encrypted=encrypted)
         self._uri = uri
         self._auth = auth
-        self._neo4j_driver = neo4j.GraphDatabase.driver(uri, auth=auth)
+        self._driver_config = dict(driver_config or {})
+        self._neo4j_driver = neo4j.GraphDatabase.driver(
+            uri, auth=auth, **self._driver_config
+        )
         self._database = database
         self._dialect = dialect
         # Active transaction state (None when outside a transaction)
@@ -264,6 +278,58 @@ class BoltDriver:
         *,
         dialect: GraphDialect,
         encrypted: bool = True,
+        driver_config: Mapping[str, Any] | None = None,
     ) -> BoltDriver:
         uri = f"bolt://{host}:{port}"
-        return cls(uri, (username, password), database, dialect, encrypted=encrypted)
+        return cls(
+            uri,
+            (username, password),
+            database,
+            dialect,
+            encrypted=encrypted,
+            driver_config=driver_config,
+        )
+
+
+class AsyncBoltDriver:
+    """Async Bolt driver satisfying :class:`~runic.ogm.driver.AsyncGraphDriver`.
+
+    Every :meth:`execute` opens its own Bolt session and auto-commits:
+    :class:`~runic.ogm.session.async_session.AsyncSession` has no transaction
+    handling, so statements of one session are not atomic together.
+    """
+
+    def __init__(
+        self,
+        uri: str,
+        auth: BoltAuth,
+        database: str | None,
+        dialect: GraphDialect,
+        *,
+        encrypted: bool = True,
+        driver_config: Mapping[str, Any] | None = None,
+    ) -> None:
+        import neo4j
+
+        self._neo4j_driver = neo4j.AsyncGraphDatabase.driver(
+            resolve_bolt_uri(uri, encrypted=encrypted),
+            auth=auth,
+            **dict(driver_config or {}),
+        )
+        self._database = database
+        self._dialect = dialect
+
+    @property
+    def dialect(self) -> GraphDialect:
+        return self._dialect
+
+    async def execute(self, cypher: str, params: dict[str, Any]) -> BoltResult:
+        async with self._neo4j_driver.session(database=self._database) as session:
+            result = await session.run(cypher, params)  # ty: ignore[invalid-argument-type]
+            columns = list(result.keys())
+            rows = [list(record.values()) async for record in result]
+        log.debug("AsyncBoltDriver executed; %d row(s)", len(rows))
+        return BoltResult(rows, columns)
+
+    async def close(self) -> None:
+        await self._neo4j_driver.close()

@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from runic.ogm.schema.index_manager import IndexSpec, extract_declared_specs
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 log = logging.getLogger(__name__)
 
@@ -20,6 +23,26 @@ def _resolve_adapter(adapter_or_graph: Any) -> Any:
 
         return FalkorDBIndexAdapter(adapter_or_graph)
     return adapter_or_graph
+
+
+def fulltext_targets(
+    adapter: Any, label: str, props: Iterable[str], existing: set[IndexSpec]
+) -> list[str]:
+    """Return the properties to pass to ``create_fulltext_index`` for *label*.
+
+    Empty when *existing* already covers all of *props*.  An additive backend
+    rejects a property it has already indexed, so it gets only the missing ones;
+    the others define one index per label and need every property.
+    """
+    declared = set(props)
+    indexed = {
+        s.property for s in existing if s.label == label and s.index_type == "FULLTEXT"
+    }
+    missing = declared - indexed
+    if not missing:
+        return []
+    additive = getattr(adapter, "fulltext_index_is_additive", False)
+    return sorted(missing if additive else declared)
 
 
 @dataclass
@@ -108,6 +131,8 @@ class IndexManager:
     **Fulltext batching** — Neo4j and Memgraph use a single named fulltext index per
     label covering all search fields.  ``create_indexes()`` collapses all FULLTEXT specs
     for the same label into one ``create_fulltext_index(label, prop1, prop2, ...)`` call.
+    An adapter that sets ``fulltext_index_is_additive`` (FalkorDB) receives only the
+    properties that are not indexed yet.
 
     Example::
 
@@ -135,8 +160,8 @@ class IndexManager:
         FULLTEXT specs sharing a label are batched into a single
         ``create_fulltext_index(label, *props)`` call.
 
-        When *if_not_exists* is ``True`` (default), existing non-FULLTEXT specs are
-        skipped.  FULLTEXT creation is always attempted — adapters must handle idempotency.
+        When *if_not_exists* is ``True`` (default), existing specs are skipped.  A
+        label's FULLTEXT call is skipped only when every property is already indexed.
         """
         from runic.ogm.core.models import Edge, Node
 
@@ -161,17 +186,12 @@ class IndexManager:
                 non_ft.append(spec)
 
         for lbl, props in sorted(ft_by_label.items()):
-            existing_ft = {
-                s.property
-                for s in existing
-                if s.label == lbl and s.index_type == "FULLTEXT"
-            }
-            new_props = [p for p in props if p not in existing_ft]
-            if not new_props:
+            targets = fulltext_targets(self._adapter, lbl, props, existing)
+            if not targets:
                 log.debug("All fulltext props already exist for %s, skipping", lbl)
                 continue
-            log.debug("Creating fulltext index on %s covering %s", lbl, props)
-            self._adapter.create_fulltext_index(lbl, *props)
+            log.debug("Creating fulltext index on %s covering %s", lbl, targets)
+            self._adapter.create_fulltext_index(lbl, *targets)
 
         for spec in sorted(non_ft, key=lambda s: (s.label, s.property, s.index_type)):
             if spec in existing:

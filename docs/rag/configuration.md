@@ -45,7 +45,7 @@ Every field below maps to a `RUNIC_RAG_<FIELD>` variable (the two credential exc
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `RUNIC_RAG_BACKEND` | Graph backend: `falkordb`, `neo4j`, `memgraph`, `arcadedb`, `age`, `neptune`, or `neptune_analytics` | `falkordb` |
+| `RUNIC_RAG_BACKEND` | Graph backend: `falkordb`, `neo4j`, `memgraph`, `arcadedb`, `age`, `neptune`, `neptune_analytics`, or `relatedb` | `falkordb` |
 | `RUNIC_RAG_FALKORDB_HOST` | FalkorDB host | `localhost` |
 | `RUNIC_RAG_FALKORDB_PORT` | FalkorDB port | `6379` |
 | `RUNIC_RAG_FALKORDB_GRAPH` | FalkorDB graph name | `runic_rag` |
@@ -53,9 +53,13 @@ Every field below maps to a `RUNIC_RAG_<FIELD>` variable (the two credential exc
 | `RUNIC_RAG_NEO4J_USERNAME` | Neo4j username | `None` |
 | `RUNIC_RAG_NEO4J_PASSWORD` | Neo4j password | `None` |
 | `RUNIC_RAG_NEO4J_DATABASE` | Neo4j database | `neo4j` |
+| `RUNIC_RAG_RELATEDB_URI` | RelateDB Bolt URI; `bolt+s://` only behind a TLS proxy | `bolt://localhost:7687` |
+| `RUNIC_RAG_RELATEDB_USERNAME` | RelateDB user | `relate` |
+| `RUNIC_RAG_RELATEDB_PASSWORD` | RelateDB password or token | `None` |
+| `RUNIC_RAG_RELATEDB_DATABASE` | RelateDB namespace | `neo4j` |
 
 ::: info
-`memgraph`, `arcadedb`, `age`, `neptune`, and `neptune_analytics` carry their own `RUNIC_RAG_<BACKEND>_*` connection variables (host/port/database/username/password; `_GRAPH` for AGE; `_ENDPOINT`/`_REGION`/`_USE_IAM_AUTH` for Neptune; `_GRAPH_ID`/`_REGION` for Neptune Analytics). See `runic/rag/config.py` for the full list; FalkorDB and Neo4j are the primary, natively-accelerated backends.
+`memgraph`, `arcadedb`, `age`, `neptune`, and `neptune_analytics` carry their own `RUNIC_RAG_<BACKEND>_*` connection variables (host/port/database/username/password; `_GRAPH` for AGE; `_ENDPOINT`/`_REGION`/`_USE_IAM_AUTH` for Neptune; `_GRAPH_ID`/`_REGION` for Neptune Analytics). See `runic/rag/config.py` for the full list; FalkorDB, Neo4j and RelateDB are the natively-accelerated backends.
 :::
 
 ### Chunking
@@ -130,7 +134,7 @@ OLLAMA_BASE_URL=http://localhost:11434/v1
 
 ## Switching backends
 
-`RUNIC_RAG_BACKEND` selects the graph store. FalkorDB (the default) and Neo4j are the primary backends and use native vector + fulltext procedures; `memgraph`, `arcadedb`, `age`, `neptune`, and `neptune_analytics` are also valid and fall back to a portable brute-force vector/fulltext path that works everywhere. The driverless path builds the driver for you from `settings.backend`:
+`RUNIC_RAG_BACKEND` selects the graph store. FalkorDB (the default) and Neo4j use native vector + fulltext procedures and `relatedb` its `SEARCH` clause; `memgraph`, `arcadedb`, `age`, `neptune`, and `neptune_analytics` are also valid and fall back to a portable brute-force vector/fulltext path that works everywhere. The driverless path builds the driver for you from `settings.backend`:
 
 ```python
 from runic.rag import GraphRAG, RagSettings
@@ -148,6 +152,8 @@ rag = GraphRAG.with_defaults(
     )
 )
 ```
+
+With `relatedb`, a query is reduced to plain words before the fulltext search, so punctuation cannot be read as RelateDB search operators. Vector indexes take at most 4096 dimensions.
 
 When you need control over the connection — a custom pool, an existing handle, or driver kwargs the facade does not set for you — construct the driver yourself with `create_driver` from `runic.ogm` and pass it in:
 
@@ -276,8 +282,8 @@ RUNIC_RAG_CACHE_DIR=.cache/runic-rag
 
 ## Security notes
 
-- **Secrets are `SecretStr`.** `openai_api_key` and the Neo4j, Memgraph, ArcadeDB and AGE passwords are masked in `repr()` and `model_dump()`. Read one with `settings.openai_api_key.get_secret_value()`, or `reveal_secret(settings.neo4j_password)` from `runic.rag.config`, which returns `""` when it is unset. Keep real values in `.env` or your secret store, never in code.
-- **Use TLS outside local development.** Memgraph and ArcadeDB connect without TLS by default, and runic logs a warning for any cleartext `bolt://` connection to a non-loopback host. `bolt+ssc://` skips certificate verification and always warns.
+- **Secrets are `SecretStr`.** `openai_api_key` and the Neo4j, Memgraph, ArcadeDB, AGE and RelateDB passwords are masked in `repr()` and `model_dump()`. Read one with `settings.openai_api_key.get_secret_value()`, or `reveal_secret(settings.neo4j_password)` from `runic.rag.config`, which returns `""` when it is unset. Keep real values in `.env` or your secret store, never in code.
+- **Use TLS outside local development.** Memgraph, ArcadeDB and RelateDB connect without TLS by default, and runic logs a warning for any cleartext `bolt://` connection to a non-loopback host. `bolt+ssc://` skips certificate verification and always warns.
 - **Ingested documents are untrusted input.** The answer prompt wraps retrieved text in a `<context>` block and tells the model to treat it as data, but a poisoned document can still skew an answer. Ingest only sources you trust, and review answers that drive actions.
 - **The content cache trusts its directory.** `cache_dir` holds cached LLM results as JSON. Keep it writable only by the account that runs ingestion.
 

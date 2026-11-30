@@ -123,7 +123,7 @@ convention.
 | `datetime` | — (ISO-8601 string) | `datetime` | `DatetimeConverter` auto-applied; keep tz-aware |
 | `Enum` / `StrEnum` subclass | — (stored value) | enum member | `EnumConverter` auto-applied |
 | `Vector` (a `list` subclass) | `vecf32($v)` | `Vector` | embeddings; **FalkorDB-only** |
-| `GeoLocation(latitude, longitude)` | `point($v)` | `GeoLocation` | geo coords; **FalkorDB-only** |
+| `GeoLocation(latitude, longitude)` | `point($v)` | `GeoLocation` | geo coords; map on AGE and Neptune; ArcadeDB needs 26.10.1+ |
 | `str` + `Field(interned=True)` | `intern($v)` | `str` | dedups repeated strings; **FalkorDB-only** |
 
 Auto-converters are assigned only when `converter=` is not set and the field is
@@ -351,12 +351,15 @@ create_driver("age",      host="localhost", port=5432, database="postgres",
 create_driver("neptune",  endpoint="….neptune.amazonaws.com",
               region="eu-central-1")                # Bolt + SigV4 IAM auth
 create_driver("neptune_analytics", graph_id="g-…")  # HTTPS via boto3
+create_driver("relatedb", host="localhost", port=7687, username="relate",
+              password="…")                            # plaintext bolt
 ```
 
 - All drivers expose `.close()`. Pass the driver to `Session(driver)`.
 - Embedded FalkorDB for tests: `FalkorDBDriver(FalkorDB(protocol=2).select_graph("app"))`.
 - Async FalkorDB: `AsyncFalkorDBDriver(async_graph_handle)`.
-- `intern`/`vecf32`/`point` (Vector/GeoLocation/interned) are **FalkorDB-only** native wrappers; other backends store the raw value. Fulltext and vector search work on FalkorDB, Neo4j¹, and Memgraph¹ but not on ArcadeDB, AGE, or Neptune Database; Neptune Analytics has native vector KNN.
+- Async RelateDB: `runic.ogm.driver.relatedb.create_async_relatedb_driver()`; each statement auto-commits.
+- `intern`/`vecf32` (interned/Vector) are **FalkorDB-only** native wrappers; other backends store the raw value. `point` (GeoLocation) applies on all but AGE and Neptune. Fulltext and vector search work on FalkorDB, Neo4j¹, Memgraph¹, and RelateDB¹ but not on ArcadeDB, AGE, or Neptune Database; Neptune Analytics has native vector KNN.
   ¹ Requires pre-created named indexes and (Memgraph) MAGE modules.
 - Full backend capability matrix in [cookbook.md](cookbook.md#multi-backend).
 

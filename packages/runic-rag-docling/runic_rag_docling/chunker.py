@@ -70,7 +70,7 @@ class DoclingChunker:
         if self._hybrid is not None:
             return self._hybrid
         try:
-            from docling.chunking import (  # ty: ignore[unresolved-import]
+            from docling.chunking import (  # ty: ignore[import-not-found]
                 HybridChunker,
             )
         except ImportError as exc:  # pragma: no cover - exercised via fake patch

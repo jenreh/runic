@@ -45,6 +45,9 @@ class FalkorDBAdapter(GraphAdapter):
     operations (constraint DDL via Redis commands, snapshot copy/delete).
     """
 
+    fulltext_index_is_additive: bool = True
+    """Creating a fulltext index extends the label's index, property by property."""
+
     def __init__(self, db: Any, graph: Any) -> None:
         self._db = db
         self._graph = graph
@@ -227,21 +230,20 @@ class FalkorDBAdapter(GraphAdapter):
         language: str | None = None,
         stopwords: list[str] | None = None,
     ) -> None:
-        props_str = ", ".join(escape_string(p) for p in props)
-        if language or stopwords:
-            map_parts = [f"label: {escape_string(label)}"]
-            if language:
-                map_parts.append(f"language: {escape_string(language)}")
-            if stopwords:
-                sw = "[" + ", ".join(escape_string(w) for w in stopwords) + "]"
-                map_parts.append(f"stopwords: {sw}")
-            map_literal = "{" + ", ".join(map_parts) + "}"
-            query = f"CALL db.idx.fulltext.createNodeIndex({map_literal}, {props_str})"
-        else:
-            query = (
-                "CALL db.idx.fulltext.createNodeIndex("
-                f"{escape_string(label)}, {props_str})"
-            )
+        # DDL rather than db.idx.fulltext.createNodeIndex: newer FalkorDB
+        # engines no longer accept property arguments on that procedure.
+        props_str = ", ".join(f"n.{escape_identifier(p)}" for p in props)
+        query = (
+            f"CREATE FULLTEXT INDEX FOR (n:{escape_identifier(label)}) ON ({props_str})"
+        )
+        options: list[str] = []
+        if language:
+            options.append(f"language: {escape_string(language)}")
+        if stopwords:
+            words = ", ".join(escape_string(w) for w in stopwords)
+            options.append(f"stopwords: [{words}]")
+        if options:
+            query += f" OPTIONS {{{', '.join(options)}}}"
         log.info("creating fulltext index on %s %s", label, list(props))
         self._driver.execute(query, {})
 
@@ -494,6 +496,8 @@ class FalkorDBIndexAdapter:
     compat for existing ``IndexManager(graph)`` call sites.  Prefer passing a
     :class:`FalkorDBAdapter` (from ``runic.migrate.adapters``) instead.
     """
+
+    fulltext_index_is_additive: bool = True
 
     def __init__(self, graph: Any) -> None:
         self._graph = graph

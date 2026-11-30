@@ -177,7 +177,7 @@ class CrossEncoderReranker:
         if self._model is not None:
             return self._model
         try:
-            from sentence_transformers import (  # ty: ignore[unresolved-import]
+            from sentence_transformers import (  # ty: ignore[import-not-found]
                 CrossEncoder,
             )
         except ImportError as exc:  # pragma: no cover - exercised via fake patch

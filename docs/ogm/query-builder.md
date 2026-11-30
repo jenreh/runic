@@ -550,6 +550,9 @@ n: int = session.count(select(User).where(User.active == True))
 # RETURN count(*) AS _count
 ```
 
+`count()` ignores `order_by()`, `skip()` and `limit()`, so a statement written
+for a page of results also counts all of them.
+
 ### Grouped aggregation
 
 Project the grouping key alongside the aggregate — a handle for the whole
@@ -782,6 +785,19 @@ select(u).where(u.name == "Alice")
 A handle is worth creating whenever a variable is referenced more than once —
 `u.name` reads like the Cypher and survives renames. The split to remember:
 **`alias()` names graph variables, `.as_()` names result columns.**
+
+### Aliases are checked, not quoted
+
+A Cypher variable cannot be backtick-quoted the way a property name can, so
+runic refuses a name the backend cannot parse. `build()` raises a `ValueError`
+that names the backend. The check ignores letter case.
+
+| Backend | Refused as a variable |
+| --- | --- |
+| every backend | `true`, `false` |
+| FalkorDB | also `case`, `distinct`, `not` |
+| RelateDB | also `all`, `distinct`, `not` |
+| Apache AGE | also many keywords, such as `count`, `end`, `order`, `where` |
 
 ---
 
@@ -1032,13 +1048,13 @@ statement via session.execute().
 The check happens when the statement is compiled for a session, not when it is
 built, because a `select()` statement does not know its backend yet.
 
-| Construct | FalkorDB | Neo4j | Memgraph | ArcadeDB | AGE | Neptune DB | Neptune Analytics |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Relationship alternation `[:A\|B]` | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ |
-| Undirected `MERGE` | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `CALL … YIELD` | ✓ | ✓ | ✓ | ✗ | ✗ | ✗ | ✓ |
-| Fulltext search | ✓ | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ |
-| Vector search | ✓ | ✓ | ✓ | ✓ | ✗ | ✗ | ✓ |
+| Construct | FalkorDB | Neo4j | Memgraph | ArcadeDB | AGE | Neptune DB | Neptune Analytics | RelateDB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Relationship alternation `[:A\|B]` | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ |
+| Undirected `MERGE` | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `CALL … YIELD` | ✓ | ✓ | ✓ | ✗ | ✗ | ✗ | ✓ | ✓ |
+| Fulltext search | ✓ | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ |
+| Vector search | ✓ | ✓ | ✓ | ✓ | ✗ | ✗ | ✓ | ✓ |
 
 ---
 
@@ -1247,6 +1263,7 @@ The backend procedure invoked depends on which driver you are using:
 | Apache AGE | Not supported; use PostgreSQL `tsvector`/`tsquery` via raw SQL |
 | Neptune Database | Not supported; use the Amazon OpenSearch integration |
 | Neptune Analytics | Not supported |
+| RelateDB | `MATCH (n:Label) SEARCH n IN (FULLTEXT INDEX Label FOR $query LIMIT 2147483647) SCORE AS score` |
 
 Every backend that supports it yields `score` alongside the node, and the
 builder binds it to `__score` in a `WITH` stage — that is what makes
@@ -1312,12 +1329,16 @@ underlying procedure is backend-specific:
 | Apache AGE | Not supported; use `pgvector` via raw SQL |
 | Neptune Database | Not supported — vector search is a Neptune Analytics feature |
 | Neptune Analytics | `CALL neptune.algo.vectors.topK.byEmbedding({embedding: $vec, topK: $k, vertexFilter: …}) YIELD node AS n, score` |
+| RelateDB | `MATCH (n:Label) SEARCH n IN (VECTOR INDEX Label_field FOR $vec LIMIT $k) SCORE AS score` |
 
-All four are **index-backed procedure calls**, not scans. FalkorDB rejects the
+All of them are **index-backed searches**, not scans. FalkorDB rejects the
 `<->` distance operator in a `RETURN`, so a search never compiles to an inline
 expression on any backend. Whatever the procedure yields — a similarity on
 Neo4j, a distance elsewhere — the builder normalises it to `__score`, where
 lower is always closer.
+
+RelateDB's `SEARCH` clause promises no order, so there runic ranks fulltext hits
+in the `WITH` stage.
 
 A vector index on the target field must exist. Runic's
 `IndexManager` can create it, or you can
@@ -1351,9 +1372,18 @@ RETURN n
 ORDER BY __score ASC
 ```
 
-Results are ordered by ascending distance (closest first). You can override
-the ordering with `.order_by()` after the call — but be aware that this
-changes the `ORDER BY` clause, which may return non-nearest results.
+Results are ordered by ascending distance (closest first). Terms added with
+`.order_by()` follow it as tie-breakers.
+
+An aggregate or `distinct()` projection leaves `__score` out of scope after the
+`RETURN`, so unless `score()` is one of the returned columns, runic ranks in the
+`WITH` stage instead. `collect()` then still gathers the closest first:
+
+```text
+WITH n, score AS __score
+ORDER BY __score ASC
+RETURN collect(n.`id`) AS `ids`
+```
 
 ::: info
 Vector index creation requires a `dimension` parameter not stored in

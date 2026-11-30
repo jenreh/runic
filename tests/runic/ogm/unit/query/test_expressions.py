@@ -71,12 +71,12 @@ class TestFieldDescriptorOperators:
 
     def test_ne_scalar(self) -> None:
         expr = ExprPerson.name != "Bob"
-        assert expr.op == "<>"  # ty: ignore[unresolved-attribute]
-        assert expr.value == "Bob"  # ty: ignore[unresolved-attribute]
+        assert expr.op == "<>"  # ty: ignore[missing-attribute]
+        assert expr.value == "Bob"  # ty: ignore[missing-attribute]
 
     def test_ne_none_produces_is_not_null(self) -> None:
         expr = ExprPerson.deleted_at != None  # noqa: E711
-        assert expr.op == "IS NOT NULL"  # ty: ignore[unresolved-attribute]
+        assert expr.op == "IS NOT NULL"  # ty: ignore[missing-attribute]
 
     def test_gt(self) -> None:
         expr = ExprPerson.age > 18  # ty: ignore[unsupported-operator]
@@ -96,44 +96,44 @@ class TestFieldDescriptorOperators:
         assert expr.op == "<="
 
     def test_contains(self) -> None:
-        expr = ExprPerson.name.contains("ali")  # ty: ignore[unresolved-attribute]
+        expr = ExprPerson.name.contains("ali")  # ty: ignore[missing-attribute]
         assert expr.op == "CONTAINS"
         assert expr.value == "ali"
 
     def test_startswith(self) -> None:
         expr = ExprPerson.name.startswith("A")
-        assert expr.op == "STARTS WITH"  # ty: ignore[unresolved-attribute]
+        assert expr.op == "STARTS WITH"  # ty: ignore[missing-attribute]
 
     def test_endswith(self) -> None:
         expr = ExprPerson.name.endswith("e")
-        assert expr.op == "ENDS WITH"  # ty: ignore[unresolved-attribute]
+        assert expr.op == "ENDS WITH"  # ty: ignore[missing-attribute]
 
     def test_matches_regex(self) -> None:
-        expr = ExprPerson.name.matches(r".*lic.*")  # ty: ignore[unresolved-attribute]
+        expr = ExprPerson.name.matches(r".*lic.*")  # ty: ignore[missing-attribute]
         assert expr.op == "=~"
 
     def test_is_null(self) -> None:
-        expr = ExprPerson.deleted_at.is_null()  # ty: ignore[unresolved-attribute]
+        expr = ExprPerson.deleted_at.is_null()  # ty: ignore[missing-attribute]
         assert expr.op == "IS NULL"
         assert expr.value is None
 
     def test_is_not_null(self) -> None:
-        expr = ExprPerson.deleted_at.is_not_null()  # ty: ignore[unresolved-attribute]
+        expr = ExprPerson.deleted_at.is_not_null()  # ty: ignore[missing-attribute]
         assert expr.op == "IS NOT NULL"
 
     def test_in(self) -> None:
-        expr = ExprPerson.name.in_(["Alice", "Bob"])  # ty: ignore[unresolved-attribute]
+        expr = ExprPerson.name.in_(["Alice", "Bob"])  # ty: ignore[missing-attribute]
         assert expr.op == "IN"
         assert expr.value == ["Alice", "Bob"]
 
     def test_not_in(self) -> None:
-        expr = ExprPerson.name.not_in_(["spam"])  # ty: ignore[unresolved-attribute]
+        expr = ExprPerson.name.not_in_(["spam"])  # ty: ignore[missing-attribute]
         assert expr.op == "IN"
         assert expr.negate is True
 
     def test_descriptor_owner_is_correct(self) -> None:
-        assert ExprPerson.name._owner is ExprPerson  # ty: ignore[unresolved-attribute]
-        assert ExprPost.status._owner is ExprPost  # ty: ignore[unresolved-attribute]
+        assert ExprPerson.name._owner is ExprPerson  # ty: ignore[missing-attribute]
+        assert ExprPost.status._owner is ExprPost  # ty: ignore[missing-attribute]
 
     def test_descriptor_remains_hashable(self) -> None:
         s: set = {ExprPerson.name, ExprPerson.age}
@@ -170,7 +170,7 @@ class TestBooleanComposition:
         b = ExprPerson.name == "Bob"
         c = ExprPerson.name == "Carol"
         compound = (a | b) | c
-        assert len(compound.operands) == 3  # ty: ignore[unresolved-attribute]
+        assert len(compound.operands) == 3  # ty: ignore[missing-attribute]
 
     def test_not_wraps_filter(self) -> None:
         negated = ~(ExprPerson.active == True)  # noqa: E712  # ty: ignore[deprecated]
@@ -179,10 +179,10 @@ class TestBooleanComposition:
 
     def test_with_alias_returns_copy(self) -> None:
         expr = ExprPerson.name == "Alice"
-        expr2 = expr.with_alias("u")  # ty: ignore[unresolved-attribute]
+        expr2 = expr.with_alias("u")  # ty: ignore[missing-attribute]
         assert expr2.alias == "u"
         assert (
-            expr.alias is None  # ty: ignore[unresolved-attribute]
+            expr.alias is None  # ty: ignore[missing-attribute]
         )  # original unchanged
 
 

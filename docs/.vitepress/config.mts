@@ -221,6 +221,7 @@ export default defineConfigWithTheme<ThemeConfig>({
           text: 'Getting Started',
           items: [
             { text: 'Installation', link: '/installation' },
+            { text: 'Upgrading to 0.8.0', link: '/upgrading' },
           ],
         },
       ],

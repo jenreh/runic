@@ -284,27 +284,12 @@ class AsyncSession(_SessionBase):
         stmt:
             An unbound :class:`~runic.ogm.query.builder.QueryBuilder`.
         """
-        from runic.ogm.query.expressions import count as _count_fn
-
         self._require_query_builder(stmt, "count")
         # Can't call sync stmt.count() (uses sync _session.execute); replicate its logic async.
-        old_limit = stmt._limit_val  # noqa: SLF001
-        old_returning = stmt._returning  # noqa: SLF001
-        old_return = stmt._return_aliases  # noqa: SLF001
-        old_project = stmt._project_fields  # noqa: SLF001
-        stmt._returning = []  # noqa: SLF001
-        stmt._return_aliases = None  # noqa: SLF001
-        stmt._project_fields = [_count_fn("*").as_("_count")]  # noqa: SLF001
-        try:
-            with stmt._bound_to(self) as bound:  # noqa: SLF001
-                cypher, merged = self._build_and_bind(bound, params)
-                result = await self._run_query(cypher, merged)
-                return int(result.rows[0][0]) if result.rows else 0
-        finally:
-            stmt._limit_val = old_limit  # noqa: SLF001
-            stmt._returning = old_returning  # noqa: SLF001
-            stmt._return_aliases = old_return  # noqa: SLF001
-            stmt._project_fields = old_project  # noqa: SLF001
+        with stmt._as_count(), stmt._bound_to(self) as bound:  # noqa: SLF001
+            cypher, merged = self._build_and_bind(bound, params)
+            result = await self._run_query(cypher, merged)
+            return int(result.rows[0][0]) if result.rows else 0
 
     # ------------------------------------------------------------------
     # Query builder entry points
@@ -326,6 +311,43 @@ class AsyncSession(_SessionBase):
         from runic.ogm.query.specialised import AsyncQueryBuilder
 
         return AsyncQueryBuilder(self, cls, name)
+
+    def fulltext_search(
+        self,
+        cls: type[Any],
+        *,
+        query: str,
+        fields: list[str] | None = None,
+    ) -> Any:
+        """Async :meth:`~runic.ogm.session.session.Session.fulltext_search`.
+
+        Same builder, with awaitable terminals::
+
+            posts = await session.fulltext_search(Post, query="graph").all()
+        """
+        from runic.ogm.query.specialised import AsyncFulltextQueryBuilder
+
+        return AsyncFulltextQueryBuilder(self, cls, query=query, fields=fields)
+
+    def vector_search(
+        self,
+        cls: type[Any],
+        *,
+        field: Any,
+        vector: list[float],
+        k: int = 10,
+    ) -> Any:
+        """Async :meth:`~runic.ogm.session.session.Session.vector_search`.
+
+        Same builder, with awaitable terminals::
+
+            docs = await session.vector_search(
+                Document, field=Document.embedding, vector=my_vec, k=5
+            ).all()
+        """
+        from runic.ogm.query.specialised import AsyncVectorQueryBuilder
+
+        return AsyncVectorQueryBuilder(self, cls, field=field, vector=vector, k=k)
 
     # ------------------------------------------------------------------
     # Lifecycle

@@ -562,7 +562,11 @@ def migration_test_cmd(
 
     token = secrets.token_hex(4)
     ephemeral_name = f"{source_graph_name}__test_{rev_id}_{token}"
-    ephemeral_adapter = base_adapter.fork(ephemeral_name)
+    try:
+        ephemeral_adapter = base_adapter.fork(ephemeral_name)
+    except NotImplementedError as exc:
+        typer.echo(f"Error: runic test is not available: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
 
     ctx = Runic(ephemeral_adapter, script_location)
 

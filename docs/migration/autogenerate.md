@@ -151,9 +151,9 @@ Autogenerate compares canonical keys for each schema object type:
 | Object type    | Key                                                              |
 |----------------|------------------------------------------------------------------|
 | Range index    | entity type, label, property                                     |
-| Fulltext index | label, properties (tuple)                                        |
-| Vector index   | label, property                                                  |
-| Constraint     | kind (UNIQUE/MANDATORY), entity, label, properties (tuple)       |
+| Fulltext index | entity type, label, properties (tuple)                           |
+| Vector index   | entity type, label, property, filter properties                  |
+| Constraint     | kind, entity, label, properties (tuple), property type for TYPE  |
 
 Drop order in the generated `upgrade` follows the dependency rule:
 constraints first, then indexes.  Create order is the reverse: indexes
@@ -167,7 +167,8 @@ See [limitations](./limitations.md) for a full list.  Key gaps:
 * **Renames** — a renamed property or label appears as `drop + create`,
   which would delete and recreate the index but would not rename data.
 * **Property type changes** — FalkorDB does not expose property type
-  information via `db.indexes()`; runic cannot diff on type.
+  information via `db.indexes()`; runic cannot diff on type. On RelateDB a
+  `TypeConstraint` is compared, so changing its type is detected.
 * **Node/relationship data** — only schema objects (indexes and constraints)
   are compared.
 * **Index options drift** — changes to HNSW parameters (`m`,
@@ -204,3 +205,25 @@ relationship.
 
 Declares a mandatory (existence) constraint on one or more properties of a
 node or relationship.
+
+### `KeyConstraint` and `TypeConstraint`
+
+RelateDB only: a key (existence plus uniqueness) over one or more properties,
+and a property type restriction such as
+`TypeConstraint("NODE", "User", ["age"], "INTEGER")`. Spellings are normalised,
+so `int` matches the `INTEGER` the server reports.
+
+## RelateDB introspection
+
+`runic baseline`, `check` and autogenerate work against RelateDB. Indexes owned
+by a constraint, the two lookup indexes and runic's version label are left out.
+runic skips the following with a warning, and neither recreates nor drops them:
+
+* `TEXT` and `POINT` indexes
+* composite range indexes and indexes covering several labels
+* a second fulltext index on the same label
+* vector indexes without a declared dimension
+* constraints that belong to a graph type
+
+Custom fulltext analyzers and vector quantization settings are not preserved; a
+warning names the index.

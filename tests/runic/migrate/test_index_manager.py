@@ -2,6 +2,14 @@
 
 from __future__ import annotations
 
+import pytest
+
+from runic.migrate.adapters.age import AGEAdapter
+from runic.migrate.adapters.arcadedb import ArcadeDBAdapter
+from runic.migrate.adapters.falkordb import FalkorDBAdapter, FalkorDBIndexAdapter
+from runic.migrate.adapters.memgraph import MemgraphAdapter
+from runic.migrate.adapters.neo4j import Neo4jAdapter
+from runic.migrate.adapters.relatedb import RelateDBAdapter
 from runic.migrate.schema import IndexManager
 from runic.ogm.core.descriptors import Field, Relation
 from runic.ogm.core.models import Edge, Node
@@ -54,6 +62,7 @@ class _MockAdapter:
         self.drop_vector_index = MagicMock()
         self.create_constraint = MagicMock()
         self.drop_constraint = MagicMock()
+        self.fulltext_index_is_additive = False
         self._existing: set[IndexSpec] = set()
 
     def get_existing_specs(self) -> set[IndexSpec]:
@@ -242,6 +251,48 @@ class TestIndexManagerWithGenericAdapter:
         adapter._existing = {IndexSpec("FTEnt2", "bio", "FULLTEXT")}
         manager.create_indexes(FTEntity2)
         adapter.create_fulltext_index.assert_not_called()
+
+    def test_fulltext_additive_adapter_gets_only_missing_props(self) -> None:
+        class FTAdditive(Node, labels=["FTAdditive"]):
+            id: str = Field()
+            title: str = Field(index_type="FULLTEXT")
+            body: str = Field(index_type="FULLTEXT")
+
+        manager, adapter = self._make_manager()
+        adapter.fulltext_index_is_additive = True
+        adapter._existing = {IndexSpec("FTAdditive", "title", "FULLTEXT")}
+        manager.create_indexes(FTAdditive)
+        adapter.create_fulltext_index.assert_called_once_with("FTAdditive", "body")
+
+    def test_fulltext_whole_index_adapter_gets_every_prop(self) -> None:
+        class FTWhole(Node, labels=["FTWhole"]):
+            id: str = Field()
+            title: str = Field(index_type="FULLTEXT")
+            body: str = Field(index_type="FULLTEXT")
+
+        manager, adapter = self._make_manager()
+        adapter._existing = {IndexSpec("FTWhole", "title", "FULLTEXT")}
+        manager.create_indexes(FTWhole)
+        adapter.create_fulltext_index.assert_called_once_with(
+            "FTWhole", "body", "title"
+        )
+
+    @pytest.mark.parametrize(
+        ("adapter_cls", "additive"),
+        [
+            (FalkorDBAdapter, True),
+            (FalkorDBIndexAdapter, True),
+            (Neo4jAdapter, False),
+            (MemgraphAdapter, False),
+            (ArcadeDBAdapter, False),
+            (RelateDBAdapter, False),
+            (AGEAdapter, False),
+        ],
+    )
+    def test_only_falkordb_extends_a_fulltext_index(
+        self, adapter_cls: type, additive: bool
+    ) -> None:
+        assert getattr(adapter_cls, "fulltext_index_is_additive", False) is additive
 
     def test_range_skipped_when_already_existing(self) -> None:
         class RangeExist(Node, labels=["RangeExist"]):

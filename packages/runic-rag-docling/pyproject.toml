@@ -29,13 +29,13 @@ Repository = "https://github.com/jenreh/runic"
 
 [dependency-groups]
 dev = [
-    "bump-my-version==1.8.1",
+    "bump-my-version==1.8.4",
     "pytest>=9.2.0",
-    "pytest-httpserver>=1.2.0",
+    "pytest-httpserver>=1.2.1",
     "httpx>=0.28.1",
-    "ruff>=0.17.3",
+    "ruff>=0.17.6",
     "setuptools>=84.2.1",
-    "ty>=0.0.95",
+    "ty>=0.0.115",
 ]
 
 [tool.bumpversion]
@@ -191,7 +191,7 @@ docstring-code-line-length = "dynamic"
 python-version = "3.14"
 
 [tool.ty.rules]
-# The lazy ``# ty: ignore[unresolved-import]`` directives on optional imports
+# The lazy ``# ty: ignore[import-not-found]`` directives on optional imports
 # (docling, docling-core, httpx) are intentional: they keep the gate clean when
 # those packages are absent. When a dev env *does* have one installed (e.g.
 # httpx via the dev group), ty would otherwise flag the directive as unused —

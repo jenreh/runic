@@ -40,6 +40,19 @@ class SMPlain(Node, labels=["SMPlain"]):
     value: str = Field()
 
 
+class SMArticleV1(Node, labels=["SMArticle"], primary_label="SMArticle"):
+    id: str = Field()
+    title: str = Field(index_type="FULLTEXT")
+
+
+class SMArticleV2(Node, labels=["SMArticle"], primary_label="SMArticle"):
+    """The same label after the model gained a second searchable field."""
+
+    id: str = Field()
+    title: str = Field(index_type="FULLTEXT")
+    body: str = Field(index_type="FULLTEXT")
+
+
 class _IntNoIdx(Node, labels=["IntNoIdx"]):
     """Node with no indexed fields — used to assert create_indexes is a no-op."""
 
@@ -404,3 +417,20 @@ def test_adapter_get_schema_diff_shows_missing(falkordb_adapter: Any) -> None:
     diff = schema.get_schema_diff([SMAdapterPerson])
     assert "MISSING" in diff
     assert "score" in diff
+
+
+@_integration
+@pytest.mark.parametrize("fixture_name", ["falkordb_adapter", "graph"])
+def test_create_indexes_adds_prop_to_existing_fulltext_index(
+    request: pytest.FixtureRequest, fixture_name: str
+) -> None:
+    manager = IndexManager(request.getfixturevalue(fixture_name))
+    manager.create_indexes(SMArticleV1)
+
+    manager.create_indexes(SMArticleV2)
+
+    existing = manager._adapter.get_existing_specs()  # noqa: SLF001
+    assert {
+        IndexSpec("SMArticle", "title", "FULLTEXT"),
+        IndexSpec("SMArticle", "body", "FULLTEXT"),
+    } <= existing

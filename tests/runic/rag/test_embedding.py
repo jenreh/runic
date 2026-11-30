@@ -147,10 +147,12 @@ def test_vectors_are_floats(cls: type) -> None:
 
 @pytest.mark.parametrize("cls", [OpenAIEmbedder, OllamaEmbedder])
 def test_provider_error_wrapped_as_rag_error(cls: type) -> None:
+    from httpx2 import Request
     from openai import APIError
 
     embedder, fake = _make(cls)
-    fake.error = APIError("boom", request=None, body=None)  # ty: ignore[invalid-argument-type]
+    request = Request("POST", "https://api.openai.invalid/v1/embeddings")
+    fake.error = APIError("boom", request=request, body=None)
     with pytest.raises(RagError, match="Embedding request failed"):
         embedder.embed("x")
 

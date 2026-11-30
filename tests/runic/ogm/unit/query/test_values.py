@@ -231,13 +231,13 @@ class TestCase:
 
 class TestAliasing:
     def test_as_wraps_in_an_aliased_expression(self) -> None:
-        aliased = Message.id.as_("identifier")  # ty: ignore[unresolved-attribute]
+        aliased = Message.id.as_("identifier")  # ty: ignore[missing-attribute]
         assert isinstance(aliased, AliasedExpr)
         assert aliased.result_name == "identifier"
 
     def test_alias_must_be_an_identifier(self) -> None:
         with pytest.raises(ValueError, match="result alias"):
-            Message.id.as_("id, count(*)")  # ty: ignore[unresolved-attribute]
+            Message.id.as_("id, count(*)")  # ty: ignore[missing-attribute]
 
 
 # ---------------------------------------------------------------------------
@@ -284,12 +284,12 @@ class TestFieldToFieldComparison:
 class TestReverseMembership:
     def test_any_of_asks_the_list_containment_question(self) -> None:
         cypher, _ = _build(
-            select(Message).where(Message.refs.any_of(param("token")))  # ty: ignore[unresolved-attribute]
+            select(Message).where(Message.refs.any_of(param("token")))  # ty: ignore[missing-attribute]
         )
         assert "$token IN n.`refs`" in cypher
 
     def test_in_asks_the_opposite_question(self) -> None:
-        cypher, _ = _build(select(Message).where(Message.id.in_(["a", "b"])))  # ty: ignore[unresolved-attribute]
+        cypher, _ = _build(select(Message).where(Message.id.in_(["a", "b"])))  # ty: ignore[missing-attribute]
         assert "n.`id` IN $p0" in cypher
 
 

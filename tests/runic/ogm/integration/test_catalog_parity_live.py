@@ -50,14 +50,20 @@ _SEARCH_INDEX_DDL: dict[str, tuple[str, ...]] = {
         "CREATE FULLTEXT INDEX Message IF NOT EXISTS "
         "FOR (m:Message) ON EACH [m.subject, m.body_clean]",
     ),
+    "relatedb": (
+        "CREATE VECTOR INDEX Message_embedding IF NOT EXISTS "
+        "FOR (m:Message) ON (m.embedding) "
+        "OPTIONS {indexConfig: {`vector.dimensions`: 4, "
+        "`vector.similarity_function`: 'cosine'}}",
+        "CREATE FULLTEXT INDEX Message IF NOT EXISTS "
+        "FOR (m:Message) ON EACH [m.subject, m.body_clean]",
+    ),
     "memgraph": (
         "CREATE VECTOR INDEX Message_embedding ON :Message(embedding) "
         "WITH CONFIG {'dimension': 4, 'capacity': 100, 'metric': 'cos'}",
         "CREATE TEXT INDEX Message ON :Message",
     ),
-    "falkordb": (
-        "CALL db.idx.fulltext.createNodeIndex('Message', 'subject', 'body_clean')",
-    ),
+    "falkordb": ("CREATE FULLTEXT INDEX FOR (m:Message) ON (m.subject, m.body_clean)",),
 }
 
 

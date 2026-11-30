@@ -37,21 +37,21 @@ class TestArcadeDBDialectGeneratedIdsWhere:
 
 
 class TestArcadeDBDialectCypherFnForField:
-    def test_returns_none_always(self) -> None:
+    def test_other_fields_are_not_wrapped(self) -> None:
         fi = MagicMock()
         assert _ARCADE_DIALECT.cypher_fn_for_field(fi) is None
 
-    def test_geo_field_returns_none(self) -> None:
+    def test_geo_field_is_wrapped_in_point(self) -> None:
         from runic.ogm.core.types import GeoLocationConverter
 
         fi = MagicMock()
         fi.field.converter = GeoLocationConverter()
-        assert _ARCADE_DIALECT.cypher_fn_for_field(fi) is None
+        assert _ARCADE_DIALECT.cypher_fn_for_field(fi) == "point"
 
 
 class TestArcadeDBDialectSupportsGeoUpdate:
-    def test_supports_geo_update_false(self) -> None:
-        assert ArcadeDBDialect.supports_geo_update is False
+    def test_supports_geo_update(self) -> None:
+        assert ArcadeDBDialect.supports_geo_update is True
 
 
 class TestArcadeDBDialectFulltextCallRaises:
