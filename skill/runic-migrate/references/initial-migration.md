@@ -24,7 +24,8 @@ graph up to speed instantly, without writing a migration:
 
 ```python
 # scripts/bootstrap_schema.py — run once per dev environment, not in production
-from runic.migrate import SchemaManager, create_adapter
+from runic.migrate import SchemaManager
+from runic.migrate.adapters import create_adapter
 from myapp.models import User, Post, Article, KnowsEdge
 
 adapter = create_adapter(
@@ -169,7 +170,8 @@ validation.
 ## IndexManager vs SchemaManager — quick reference
 
 ```python
-from runic.migrate import IndexManager, SchemaManager, create_adapter
+from runic.migrate import IndexManager, SchemaManager
+from runic.migrate.adapters import create_adapter
 
 adapter = create_adapter("falkordb", url="...", graph_name="...")
 

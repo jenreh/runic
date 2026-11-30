@@ -162,6 +162,10 @@ def _make_memgraph(graph_name: str) -> tuple[Any, Callable[[], None]]:
     def cleanup() -> None:
         with contextlib.suppress(Exception):
             driver.execute("MATCH (n) DETACH DELETE n", {})
+        # Deleted nodes stay in Memgraph's vector index until garbage
+        # collection runs; a later search would yield them and fail on access.
+        with contextlib.suppress(Exception):
+            driver.execute("FREE MEMORY", {})
 
     return driver, cleanup
 

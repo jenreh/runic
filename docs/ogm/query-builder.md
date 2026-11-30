@@ -1340,6 +1340,12 @@ lower is always closer.
 RelateDB's `SEARCH` clause promises no order, so there runic ranks fulltext hits
 in the `WITH` stage.
 
+Memgraph keeps deleted nodes in its vector index until its storage garbage
+collector runs (every 30 seconds by default). A search in that window can
+yield a deleted node, and reading one of its properties fails with
+"Trying to get a property from a deleted object". After a bulk delete, run
+`FREE MEMORY` to collect them at once.
+
 A vector index on the target field must exist. Runic's
 `IndexManager` can create it, or you can
 use a migration op.

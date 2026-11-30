@@ -228,7 +228,8 @@ for initial development / CI bootstrapping, and write explicit `op.*` migration
 scripts for version-controlled production schema changes.
 
 ```python
-from runic.migrate import IndexManager, SchemaManager, create_adapter
+from runic.migrate import IndexManager, SchemaManager
+from runic.migrate.adapters import create_adapter
 
 adapter = create_adapter(
     "falkordb",

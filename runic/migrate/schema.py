@@ -136,7 +136,8 @@ class IndexManager:
 
     Example::
 
-        from runic.migrate import IndexManager, create_adapter
+        from runic.migrate import IndexManager
+        from runic.migrate.adapters import create_adapter
 
         adapter = create_adapter(
             "neo4j", host="localhost", database="neo4j", password="secret"
@@ -252,7 +253,8 @@ class SchemaManager:
 
     Example::
 
-        from runic.migrate import SchemaManager, create_adapter
+        from runic.migrate import SchemaManager
+        from runic.migrate.adapters import create_adapter
 
         adapter = create_adapter(
             "neo4j", host="localhost", database="neo4j", password="secret"
