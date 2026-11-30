@@ -2102,7 +2102,7 @@ wheels = [
 
 [[package]]
 name = "runic-py"
-version = "0.7.0"
+version = "0.8.0"
 source = { editable = "../../" }
 dependencies = [
     { name = "mako" },
@@ -2124,8 +2124,8 @@ requires-dist = [
     { name = "boto3", marker = "extra == 'neptune-analytics'", specifier = ">=1.34,<2.0" },
     { name = "botocore", marker = "extra == 'all'", specifier = ">=1.34,<2.0" },
     { name = "botocore", marker = "extra == 'neptune'", specifier = ">=1.34,<2.0" },
-    { name = "falkordb", marker = "extra == 'all'", specifier = ">=1.6.0,<2.0.0" },
-    { name = "falkordb", marker = "extra == 'falkordb'", specifier = ">=1.6.0,<2.0.0" },
+    { name = "falkordb", marker = "extra == 'all'", specifier = ">=1.8.2,<2.0.0" },
+    { name = "falkordb", marker = "extra == 'falkordb'", specifier = ">=1.8.2,<2.0.0" },
     { name = "mako", specifier = ">=1.4.1,<2.0.0" },
     { name = "neo4j", marker = "extra == 'all'", specifier = ">=6.2.0,<7.0.0" },
     { name = "neo4j", marker = "extra == 'arcadedb'", specifier = ">=6.2.0,<7.0.0" },
@@ -2136,7 +2136,7 @@ requires-dist = [
     { name = "pillow", specifier = ">=13.0.0,<14.0.0" },
     { name = "psycopg", marker = "extra == 'age'", specifier = ">=3.3.4,<4.0.0" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'age-binary'", specifier = ">=3.3.4,<4.0.0" },
-    { name = "psycopg", extras = ["binary"], marker = "extra == 'all'", specifier = ">=3.3.0,<4.0.0" },
+    { name = "psycopg", extras = ["binary"], marker = "extra == 'all'", specifier = ">=3.3.4,<4.0.0" },
     { name = "pydantic-ai-slim", extras = ["openai"], marker = "extra == 'graphrag'", specifier = ">=2.64.0" },
     { name = "pydantic-settings", marker = "extra == 'graphrag'", specifier = ">=2.16.2" },
     { name = "pymupdf", marker = "extra == 'graphrag'", specifier = ">=2.0" },

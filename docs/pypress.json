@@ -1,3 +1,128 @@
 {
-  "title": "runic"
+  "title": "runic",
+  "styles": ["style.css"],
+  "markdown": {
+    "lineNumbers": true,
+    "tableWrapper": {"before": "<div class=\"table-scroll\">", "after": "</div>"}
+  },
+  "themeConfig": {
+    "logo": "/runic.svg",
+    "nav": [
+      {"text": "Home", "link": "/"},
+      {"text": "Installation", "link": "/installation"},
+      {
+        "text": "OGM",
+        "items": [
+          {"text": "Quickstart", "link": "/ogm/quickstart"},
+          {"text": "Define your models", "link": "/ogm/concepts"},
+          {"text": "Relationships", "link": "/ogm/relationships"},
+          {"text": "Query Builder", "link": "/ogm/query-builder"},
+          {"text": "Statement Catalogues", "link": "/ogm/statements"},
+          {"text": "Read and write data", "link": "/ogm/session"},
+          {"text": "Async Guide", "link": "/ogm/async"},
+          {"text": "Test your OGM code", "link": "/ogm/testing"},
+          {"text": "Supported Drivers", "link": "/ogm/drivers"},
+          {"text": "API Reference", "link": "/ogm/api"}
+        ]
+      },
+      {
+        "text": "Migration",
+        "items": [
+          {"text": "Quickstart", "link": "/migration/quickstart"},
+          {"text": "OGM and Migrations", "link": "/migration/integration"},
+          {"text": "CLI Reference", "link": "/migration/cli-reference"},
+          {"text": "Schema Management", "link": "/migration/schema"},
+          {"text": "Operations Reference", "link": "/migration/operations-reference"},
+          {"text": "Autogenerate", "link": "/migration/autogenerate"},
+          {"text": "Branching & Merging", "link": "/migration/branching"},
+          {"text": "Testing Migrations", "link": "/migration/testing"},
+          {"text": "Limitations", "link": "/migration/limitations"},
+          {"text": "API Reference", "link": "/migration/api"}
+        ]
+      },
+      {
+        "text": "Graph-RAG",
+        "items": [
+          {"text": "What is Graph-RAG?", "link": "/rag/concepts"},
+          {"text": "Quickstart", "link": "/rag/quickstart"},
+          {"text": "Ingesting documents", "link": "/rag/ingestion"},
+          {"text": "Retrieval & answers", "link": "/rag/retrieval"},
+          {"text": "Designing & optimizing ontologies", "link": "/rag/ontologies"},
+          {"text": "Evaluating quality", "link": "/rag/evaluation"},
+          {"text": "Configuration & deployment", "link": "/rag/configuration"},
+          {"text": "Writing custom ports", "link": "/rag/custom-ports"},
+          {"text": "Document parsing with Docling", "link": "/rag/docling"},
+          {"text": "API Reference", "link": "/rag/api"}
+        ]
+      }
+    ],
+    "sidebar": {
+      "/ogm/": [
+        {
+          "text": "OGM",
+          "items": [
+            {"text": "Quickstart", "link": "/ogm/quickstart"},
+            {"text": "Define your models", "link": "/ogm/concepts"},
+            {"text": "Relationships", "link": "/ogm/relationships"},
+            {"text": "Query Builder", "link": "/ogm/query-builder"},
+            {"text": "Statement Catalogues", "link": "/ogm/statements"},
+            {"text": "Read and write data", "link": "/ogm/session"},
+            {"text": "Async Guide", "link": "/ogm/async"},
+            {"text": "Test your OGM code", "link": "/ogm/testing"},
+            {"text": "Supported Drivers", "link": "/ogm/drivers"},
+            {"text": "API Reference", "link": "/ogm/api"}
+          ]
+        }
+      ],
+      "/migration/": [
+        {
+          "text": "Migration",
+          "items": [
+            {"text": "Quickstart", "link": "/migration/quickstart"},
+            {"text": "OGM and Migrations", "link": "/migration/integration"},
+            {"text": "CLI Reference", "link": "/migration/cli-reference"},
+            {"text": "Schema Management", "link": "/migration/schema"},
+            {"text": "Operations Reference", "link": "/migration/operations-reference"},
+            {"text": "Autogenerate", "link": "/migration/autogenerate"},
+            {"text": "Branching & Merging", "link": "/migration/branching"},
+            {"text": "Testing Migrations", "link": "/migration/testing"},
+            {"text": "Limitations", "link": "/migration/limitations"},
+            {"text": "API Reference", "link": "/migration/api"}
+          ]
+        }
+      ],
+      "/rag/": [
+        {
+          "text": "Graph-RAG",
+          "link": "/rag/",
+          "items": [
+            {"text": "What is Graph-RAG?", "link": "/rag/concepts"},
+            {"text": "Quickstart", "link": "/rag/quickstart"},
+            {"text": "Ingesting documents", "link": "/rag/ingestion"},
+            {"text": "Retrieval & answers", "link": "/rag/retrieval"},
+            {"text": "Designing & optimizing ontologies", "link": "/rag/ontologies"},
+            {"text": "Evaluating quality", "link": "/rag/evaluation"},
+            {"text": "Configuration & deployment", "link": "/rag/configuration"},
+            {"text": "Writing custom ports", "link": "/rag/custom-ports"},
+            {"text": "Document parsing with Docling", "link": "/rag/docling"},
+            {"text": "API Reference", "link": "/rag/api"}
+          ]
+        }
+      ],
+      "/": [
+        {
+          "text": "Getting Started",
+          "items": [
+            {"text": "Installation", "link": "/installation"},
+            {"text": "Upgrading to 0.8.0", "link": "/upgrading"}
+          ]
+        }
+      ]
+    },
+    "socialLinks": [{"icon": "github", "link": "https://github.com/jenreh/runic"}],
+    "footer": {
+      "message": "runic — Python graph OGM, schema migrations and Graph-RAG for Cypher graph databases. · <a href=\"/impressum\">Impressum</a><img src=\"/badges/ai-generated-black.svg\" alt=\"AI generated\" class=\"footer-ai-badge footer-ai-badge-light\"><img src=\"/badges/ai-generated-white.svg\" alt=\"AI generated\" class=\"footer-ai-badge footer-ai-badge-dark\">",
+      "copyright": "Copyright © 2026"
+    }
+  }
 }

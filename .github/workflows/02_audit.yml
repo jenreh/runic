@@ -32,7 +32,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7.1.0
         with:
-          python-version-file: "pyproject.toml"
+          python-version-file: ".python-version"
 
       - name: Audit runic
         run: uv audit --frozen --preview-features audit-command
@@ -40,7 +40,7 @@ jobs:
       - name: Set up Python (runic-rag-docling)
         uses: actions/setup-python@v7.1.0
         with:
-          python-version-file: "packages/runic-rag-docling/pyproject.toml"
+          python-version-file: "packages/runic-rag-docling/.python-version"
 
       # The 'local'/'server' extras pull docling + torch and their transitive
       # advisories; they are conflicting extras and are not part of the gate.

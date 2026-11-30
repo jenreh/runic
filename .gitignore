@@ -133,3 +133,4 @@ BusinessMagazin.pdf
 # Local env files
 .env.test
 .env.example
+.pypress

@@ -29,7 +29,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7.1.0
         with:
-          python-version-file: "pyproject.toml"
+          python-version-file: ".python-version"
 
       - name: Install dependencies
         run: uv sync
@@ -61,7 +61,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7.1.0
         with:
-          python-version-file: "pyproject.toml"
+          python-version-file: ".python-version"
 
       - name: Install dependencies
         run: uv sync --all-extras
@@ -91,7 +91,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7.1.0
         with:
-          python-version-file: "packages/runic-rag-docling/pyproject.toml"
+          python-version-file: "packages/runic-rag-docling/.python-version"
 
       # No --all-extras here: 'local' and 'server' are declared as conflicting
       # extras (see the package's [tool.uv] block) and cannot be installed
