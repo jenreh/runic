@@ -27,6 +27,11 @@ runic now reads PDF files with pypdfium2.
   pypdfium2, runic sees a changed text, replaces the old chunks and asks the model
   again.
 
+## After 0.9.1: no Pillow
+
+The core package no longer installs Pillow. runic never imported it. If your own code
+imports `PIL`, add `pillow` to your dependencies.
+
 ## A changed text replaces the old one
 
 Until now, a second `ingest_text()` with the same `source` and another text added its
