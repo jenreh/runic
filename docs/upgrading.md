@@ -27,6 +27,11 @@ runic now reads PDF files with pypdfium2.
   pypdfium2, runic sees a changed text, replaces the old chunks and asks the model
   again.
 
+## After 0.9.1: Apache License 2.0
+
+runic is now released under the Apache License 2.0. Releases up to and including 0.9.1
+stay under the MIT License.
+
 ## After 0.9.1: no Pillow
 
 The core package no longer installs Pillow. runic never imported it. If your own code

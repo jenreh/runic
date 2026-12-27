@@ -4,11 +4,11 @@ version = "0.3.0"
 description = "Optional Docling adapters implementing the runic.rag DocumentParser/DocumentChunker ports."
 readme = "README.md"
 requires-python = ">=3.14"
-license = { text = "MIT" }
+license = "Apache-2.0"
+license-files = ["LICENSE.md"]
 authors = [{ name = "Jens Rehpoehler" }]
 classifiers = [
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
     "Topic :: Database",
@@ -80,7 +80,7 @@ packages = ["runic_rag_docling"]
 # Ship only the source package and metadata; never the local virtualenv
 # (``.venv.mac``), caches, or build artefacts, which break ``uv build`` with
 # "external symlinks are not allowed".
-include = ["/runic_rag_docling", "/README.md", "/pyproject.toml"]
+include = ["/runic_rag_docling", "/README.md", "/LICENSE.md", "/pyproject.toml"]
 exclude = [".venv*"]
 
 [tool.pytest.ini_options]

@@ -9,7 +9,7 @@ Define your models once, run them on any backend.**
 ![Version](https://img.shields.io/badge/version-0.9.1-blue)
 [![PyPI](https://img.shields.io/pypi/v/runic-py.svg)](https://pypi.org/project/runic-py/)
 [![Python](https://img.shields.io/badge/python-3.14%2B-orange)](https://www.python.org)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE.md)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE.md)
 
 [Why Runic](#why-runic) • [The OGM](#the-ogm) • [Migrations](#migrations) • [Graph-RAG](#graph-rag) • [Installation](#installation) • [Docs](https://runic.rehpoehler.de)
 
@@ -381,7 +381,8 @@ complete API reference live at the **[Runic Documentation](https://runic.rehpoeh
 
 ## License
 
-Released under the [MIT License](LICENSE.md).
+Released under the [Apache License 2.0](LICENSE.md). Releases up to and including 0.9.1
+were published under the MIT License.
 
 ## Disclaimer
 

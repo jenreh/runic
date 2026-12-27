@@ -4,12 +4,12 @@ version = "0.9.1"
 description = "Graph schema migrations and OGM for Cypher-based graph databases."
 readme = "README.md"
 requires-python = ">=3.14"
-license = { text = "MIT" }
+license = "Apache-2.0"
+license-files = ["LICENSE.md"]
 authors = [{ name = "Jens Rehpöhler" }]
 keywords = []
 classifiers = [
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
     "Topic :: Database",
@@ -106,6 +106,7 @@ packages = ["runic"]
 include = [
     "/runic",
     "/README.md",
+    "/LICENSE.md",
     "/pyproject.toml",
 ]
 exclude = [
