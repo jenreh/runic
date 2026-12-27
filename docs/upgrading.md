@@ -1,12 +1,12 @@
 ---
-title: Upgrading to runic 0.8.0
-description: Breaking changes in runic 0.8.0 for ArcadeDB and FalkorDB users, and how to migrate stored GeoLocation data.
+title: Upgrading runic
+description: Breaking changes in runic 0.9.0 for Graph-RAG users and in 0.8.0 for ArcadeDB and FalkorDB users.
 ---
 
-# Upgrading to the version after 0.8.0
+# Upgrading to 0.9.0
 
-This part is about changes that are not released yet. They only affect `runic.rag`,
-except the last one.
+This part lists what can behave differently when you move from 0.8.0 to 0.9.0. The
+changes only affect `runic.rag`, except the last one.
 
 | If you use | Check |
 | --- | --- |
