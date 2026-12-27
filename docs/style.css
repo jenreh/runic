@@ -302,3 +302,12 @@
   height: auto;
   margin: 24px auto;
 }
+
+/* ── Diagrams follow the theme toggle, not only the system setting ── */
+.vp-doc img[src$=".svg"] {
+  color-scheme: light;
+}
+
+.dark .vp-doc img[src$=".svg"] {
+  color-scheme: dark;
+}

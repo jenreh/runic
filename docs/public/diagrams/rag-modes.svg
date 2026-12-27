@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1376 640" width="1376" height="640" role="img" aria-labelledby="title desc" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <title id="title">What each retrieval mode adds</title>
+  <desc id="desc">Every mode searches the passages. passages adds nothing else, local adds nearby entities, hybrid fuses three searches and list returns complete lists with an ontology file. auto, the default, picks for you.</desc>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      [fill="#ffffff"] { fill: #12151c; }
+      [fill="#f8fafc"] { fill: #191e29; }
+      [fill="#eef1f6"] { fill: #222938; }
+      [fill="#111827"] { fill: #e8ebf4; }
+      [fill="#dbe7fb"] { fill: #26344f; }
+      [fill="#a9c4f0"] { fill: #3f5c9c; }
+      [fill="#b7a7e6"] { fill: #5d4c99; }
+      [fill="#86d0d0"] { fill: #2c7676; }
+      [fill="#1f3550"] { fill: #e8ebf4; }
+      [fill="#2f4a7c"] { fill: #a9c1f2; }
+      [stroke="#c3cad5"] { stroke: #353d4f; }
+      [stroke="#b9c1ce"] { stroke: #3d475c; }
+      [stroke="#2f4a7c"] { stroke: #a9c1f2; }
+    }
+  </style>
+  <rect width="1376" height="640" rx="16" fill="#ffffff"/>
+  <rect x="38" y="30" width="1300" height="580" rx="22" fill="#f8fafc" stroke="#c3cad5" stroke-width="1.5"/>
+  <text x="68" y="74" font-size="28" fill="#111827" font-weight="700" text-anchor="start" xml:space="preserve">QUERY MODES</text>
+  <text x="68" y="108" font-size="21" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">rag.query(q, mode="...")</text>
+  <rect x="69" y="135" width="1238" height="70" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <text x="688" y="178" font-size="22" fill="#111827" font-weight="700" text-anchor="middle" xml:space="preserve">Every mode first searches the passages, by meaning and by words.</text>
+  <rect x="69.0" y="225" width="293.0" height="310" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <g transform="translate(215.5 280) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M-26 -36h34l18 18v54h-52z" fill="#dbe7fb"/><path d="M8 -36v18h18" fill="#a9c4f0"/><path d="M-14 -4h28M-14 10h28M-14 24h18"/></g>
+  <text x="215.5" y="357" font-size="24" fill="#111827" font-weight="700" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" xml:space="preserve">passages</text>
+  <text x="215.5" y="397" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">nothing else</text>
+  <text x="215.5" y="488" font-size="19" fill="#2f4a7c" font-weight="700" text-anchor="middle" xml:space="preserve">no extra</text>
+  <text x="215.5" y="513" font-size="19" fill="#2f4a7c" font-weight="700" text-anchor="middle" xml:space="preserve">model call</text>
+  <rect x="384.0" y="225" width="293.0" height="310" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <g transform="translate(530.5 280) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M-22 18L0 -22L24 14zM-22 18h0"/><circle cx="0" cy="-22" r="13" fill="#b7a7e6"/><circle cx="-24" cy="20" r="13" fill="#a9c4f0"/><circle cx="24" cy="16" r="13" fill="#86d0d0"/></g>
+  <text x="530.5" y="357" font-size="24" fill="#111827" font-weight="700" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" xml:space="preserve">local</text>
+  <text x="530.5" y="397" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">entities near the</text>
+  <text x="530.5" y="425" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">question and their</text>
+  <text x="530.5" y="453" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">neighbours</text>
+  <text x="530.5" y="488" font-size="19" fill="#2f4a7c" font-weight="700" text-anchor="middle" xml:space="preserve">1 embedding</text>
+  <rect x="699.0" y="225" width="293.0" height="310" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <g transform="translate(845.5 280) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M-14 30v-56M-26 -14l12-14l12 14M16 -30v56M4 14l12 14l12-14" stroke-width="6"/></g>
+  <text x="845.5" y="357" font-size="24" fill="#111827" font-weight="700" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" xml:space="preserve">hybrid</text>
+  <text x="845.5" y="397" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">vector, fulltext</text>
+  <text x="845.5" y="425" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">and theme search,</text>
+  <text x="845.5" y="453" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">fused with RRF</text>
+  <text x="845.5" y="488" font-size="19" fill="#2f4a7c" font-weight="700" text-anchor="middle" xml:space="preserve">1 extra</text>
+  <text x="845.5" y="513" font-size="19" fill="#2f4a7c" font-weight="700" text-anchor="middle" xml:space="preserve">LLM call</text>
+  <rect x="1014.0" y="225" width="293.0" height="310" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <g transform="translate(1160.5 280) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><rect x="-30" y="-36" width="60" height="72" rx="5" fill="#dbe7fb"/><path d="M-6 -18h22M-6 0h22M-6 18h22"/><circle cx="-18" cy="-18" r="4" fill="#1f3550"/><circle cx="-18" cy="0" r="4" fill="#1f3550"/><circle cx="-18" cy="18" r="4" fill="#1f3550"/></g>
+  <text x="1160.5" y="357" font-size="24" fill="#111827" font-weight="700" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" xml:space="preserve">list</text>
+  <text x="1160.5" y="397" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">a complete list</text>
+  <text x="1160.5" y="425" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">or a count</text>
+  <text x="1160.5" y="488" font-size="19" fill="#2f4a7c" font-weight="700" text-anchor="middle" xml:space="preserve">needs an</text>
+  <text x="1160.5" y="513" font-size="19" fill="#2f4a7c" font-weight="700" text-anchor="middle" xml:space="preserve">ontology file</text>
+  <text x="688" y="580" font-size="22" fill="#111827" text-anchor="middle" xml:space="preserve">mode="auto" (the default) chooses for each question.</text>
+</svg>

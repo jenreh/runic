@@ -10,11 +10,7 @@ deployment.
 
 A branch is created whenever two revisions share the same `down_revision`:
 
-```text
-              ┌── c1d2e3f4 (add vector index)
-3f9a12c1 ──────┤
-              └── 7b3d9e2f (add fulltext index)
-```
+![Revision 3f9a12c1 has two children, c1d2e3f4 and 7b3d9e2f, so there are two heads](../public/diagrams/migration-branches.svg)
 
 This happens when:
 
@@ -106,10 +102,7 @@ def downgrade(op) -> None:
 
 After the merge revision there is a single head again:
 
-```text
-3f9a12c1 ──┬── 7b3d9e2f ──┐
-           └── c1d2e3f4 ──┴── fa2b3c4d  (head)
-```
+![The merge revision fa2b3c4d joins both branches into one head](../public/diagrams/migration-merge.svg)
 
 ## Applying across a merge
 

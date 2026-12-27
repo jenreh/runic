@@ -43,6 +43,8 @@ Because the builder goes through the same mapper and identity map, you can mix
 builder queries and direct `session.get()` calls freely within the same
 session.
 
+![Each builder call adds one Cypher clause and values are sent as parameters](../public/diagrams/query-to-cypher.svg)
+
 To see the Cypher the builder *would* emit without executing it, call
 `QueryBuilder.build()` — this works on an unbound statement (no session required):
 

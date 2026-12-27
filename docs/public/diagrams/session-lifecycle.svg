@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1376 650" width="1376" height="650" role="img" aria-labelledby="title desc" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <title id="title">States of an object in a session</title>
+  <desc id="desc">A new object is transient, add makes it pending and flush makes it persistent. Objects read from the graph are persistent at once. delete marks an object, and the next flush removes it. expunge and close detach an object without touching the graph.</desc>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      [fill="#ffffff"] { fill: #12151c; }
+      [fill="#f8fafc"] { fill: #191e29; }
+      [fill="#eef1f6"] { fill: #222938; }
+      [fill="#111827"] { fill: #e8ebf4; }
+      [fill="#dbe7fb"] { fill: #26344f; }
+      [fill="#a9c4f0"] { fill: #3f5c9c; }
+      [fill="#b7a7e6"] { fill: #5d4c99; }
+      [fill="#86d0d0"] { fill: #2c7676; }
+      [stroke="#c3cad5"] { stroke: #353d4f; }
+      [stroke="#2f4a7c"] { stroke: #a9c1f2; }
+      [stroke="#1f3550"] { stroke: #aab6d2; }
+      marker path[fill="#1f3550"] { fill: #aab6d2; }
+    }
+  </style>
+  <defs><marker id="a1f3550" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f3550"/></marker></defs>
+  <rect width="1376" height="650" rx="16" fill="#ffffff"/>
+  <rect x="38" y="30" width="1300" height="590" rx="22" fill="#f8fafc" stroke="#c3cad5" stroke-width="1.5"/>
+  <text x="68" y="74" font-size="28" fill="#111827" font-weight="700" text-anchor="start" xml:space="preserve">OBJECT STATES</text>
+  <text x="68" y="108" font-size="21" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">with Session(driver) as session:</text>
+  <g transform="translate(850 115) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M-30 -24v48c0 7 13 13 30 13s30-6 30-13v-48" fill="#b7a7e6"/><ellipse cx="0" cy="-24" rx="30" ry="12" fill="#a9c4f0"/><path d="M-14 4L2 -2L16 10L-4 22zM-4 22L2 -2"/><circle cx="-14" cy="4" r="5" fill="#fff"/><circle cx="2" cy="-2" r="5" fill="#fff"/><circle cx="16" cy="10" r="5" fill="#fff"/><circle cx="-4" cy="22" r="5" fill="#fff"/></g>
+  <text x="850" y="188" font-size="23" fill="#111827" font-weight="700" text-anchor="middle" xml:space="preserve"></text>
+  <text x="905" y="123" font-size="23" fill="#111827" font-weight="700" text-anchor="start" xml:space="preserve">GRAPH</text>
+  <g transform="translate(170 300) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><rect x="-38" y="-30" width="76" height="60" rx="8" fill="#dbe7fb"/><path d="M-12 -12l-14 12l14 12M12 -12l14 12l-14 12M5 -16l-10 32"/></g>
+  <text x="170" y="373" font-size="23" fill="#111827" font-weight="700" text-anchor="middle" xml:space="preserve">TRANSIENT</text>
+  <text x="170" y="402" font-size="19" fill="#111827" text-anchor="middle" xml:space="preserve">a plain Python</text>
+  <text x="170" y="427" font-size="19" fill="#111827" text-anchor="middle" xml:space="preserve">object</text>
+  <g transform="translate(500 300) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><circle r="31" fill="#dbe7fb"/><path d="M0 -18V0l14 10"/></g>
+  <text x="500" y="373" font-size="23" fill="#111827" font-weight="700" text-anchor="middle" xml:space="preserve">PENDING</text>
+  <text x="500" y="402" font-size="19" fill="#111827" text-anchor="middle" xml:space="preserve">waits for</text>
+  <text x="500" y="427" font-size="19" fill="#111827" text-anchor="middle" xml:space="preserve">CREATE</text>
+  <g transform="translate(850 300) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M-22 18L0 -22L24 14zM-22 18h0"/><circle cx="0" cy="-22" r="13" fill="#b7a7e6"/><circle cx="-24" cy="20" r="13" fill="#a9c4f0"/><circle cx="24" cy="16" r="13" fill="#86d0d0"/></g>
+  <text x="850" y="373" font-size="23" fill="#111827" font-weight="700" text-anchor="middle" xml:space="preserve">PERSISTENT</text>
+  <text x="850" y="402" font-size="19" fill="#111827" text-anchor="middle" xml:space="preserve">field changes</text>
+  <text x="850" y="427" font-size="19" fill="#111827" text-anchor="middle" xml:space="preserve">are tracked</text>
+  <g transform="translate(1190 300) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M-24 -20h48l-5 54h-38z" fill="#b7a7e6"/><path d="M-30 -20h60M-10 -20v-10h20v10M-8 -6v26M8 -6v26"/></g>
+  <text x="1190" y="373" font-size="23" fill="#111827" font-weight="700" text-anchor="middle" xml:space="preserve">DELETED</text>
+  <text x="1190" y="402" font-size="19" fill="#111827" text-anchor="middle" xml:space="preserve">waits for</text>
+  <text x="1190" y="427" font-size="19" fill="#111827" text-anchor="middle" xml:space="preserve">DETACH DELETE</text>
+  <path d="M850 166V250" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+  <text x="868" y="213" font-size="20" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">get(), scalars()</text>
+  <path d="M225 300H450" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+  <text x="337.5" y="284" font-size="20" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" xml:space="preserve">add()</text>
+  <path d="M550 300H795" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+  <text x="672.5" y="284" font-size="20" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" xml:space="preserve">flush()</text>
+  <path d="M905 300H1140" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+  <text x="1022.5" y="284" font-size="20" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" xml:space="preserve">delete()</text>
+  <g transform="translate(850 505) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><circle r="31" fill="#eef1f6" stroke-dasharray="7 7"/><path d="M-14 0h28"/></g>
+  <text x="850" y="578" font-size="23" fill="#111827" font-weight="700" text-anchor="middle" xml:space="preserve">DETACHED</text>
+  <text x="850" y="607" font-size="19" fill="#111827" text-anchor="middle" xml:space="preserve">not tracked</text>
+  <path d="M850 434V460" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+  <text x="868" y="455" font-size="20" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">expunge(), close()</text>
+  <text x="69" y="505" font-size="20" fill="#111827" text-anchor="start" xml:space="preserve">commit() = flush() + end</text>
+  <text x="69" y="532" font-size="20" fill="#111827" text-anchor="start" xml:space="preserve">of the transaction.</text>
+  <text x="69" y="559" font-size="20" fill="#111827" text-anchor="start" xml:space="preserve">relate() and unrelate()</text>
+  <text x="69" y="586" font-size="20" fill="#111827" text-anchor="start" xml:space="preserve">write at once.</text>
+</svg>

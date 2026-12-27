@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1376 600" width="1376" height="600" role="img" aria-labelledby="title desc" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <title id="title">How models become a graph</title>
+  <desc id="desc">A Node class becomes a node label and its fields become properties. A Relation on the class describes an edge type. session.add writes a node and session.relate writes the edge.</desc>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      [fill="#ffffff"] { fill: #12151c; }
+      [fill="#f8fafc"] { fill: #191e29; }
+      [fill="#eef1f6"] { fill: #222938; }
+      [fill="#111827"] { fill: #e8ebf4; }
+      [fill="#dbe7fb"] { fill: #26344f; }
+      [fill="#a9c4f0"] { fill: #3f5c9c; }
+      [fill="#b7a7e6"] { fill: #5d4c99; }
+      [fill="#86d0d0"] { fill: #2c7676; }
+      [stroke="#c3cad5"] { stroke: #353d4f; }
+      [stroke="#b9c1ce"] { stroke: #3d475c; }
+      [stroke="#2f4a7c"] { stroke: #a9c1f2; }
+      [stroke="#1f3550"] { stroke: #aab6d2; }
+      marker path[fill="#1f3550"] { fill: #aab6d2; }
+    }
+  </style>
+  <defs><marker id="a1f3550" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f3550"/></marker></defs>
+  <rect width="1376" height="600" rx="16" fill="#ffffff"/>
+  <rect x="38" y="30" width="560" height="540" rx="22" fill="#f8fafc" stroke="#c3cad5" stroke-width="1.5"/>
+  <text x="68" y="74" font-size="28" fill="#111827" font-weight="700" text-anchor="start" xml:space="preserve">PYTHON CLASSES</text>
+  <text x="68" y="108" font-size="21" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">class ...(Node, labels=[...])</text>
+  <rect x="778" y="30" width="560" height="540" rx="22" fill="#f8fafc" stroke="#c3cad5" stroke-width="1.5"/>
+  <text x="808" y="74" font-size="28" fill="#111827" font-weight="700" text-anchor="start" xml:space="preserve">THE GRAPH</text>
+  <text x="808" y="108" font-size="21" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">nodes, properties, edges</text>
+  <rect x="69" y="135" width="498" height="180" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <g transform="translate(135 197) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><rect x="-38" y="-30" width="76" height="60" rx="8" fill="#dbe7fb"/><path d="M-12 -12l-14 12l14 12M12 -12l14 12l-14 12M5 -16l-10 32"/></g>
+  <text x="200" y="180" font-size="23" fill="#111827" font-weight="700" text-anchor="start" xml:space="preserve">class Person(Node)</text>
+  <text x="200" y="219" font-size="19" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">name: str</text>
+  <text x="200" y="249" font-size="19" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">company = Relation(</text>
+  <text x="200" y="279" font-size="19" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">  relationship="WORKS_FOR")</text>
+  <rect x="69" y="400" width="498" height="130" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <g transform="translate(135 462) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><rect x="-38" y="-30" width="76" height="60" rx="8" fill="#dbe7fb"/><path d="M-12 -12l-14 12l14 12M12 -12l14 12l-14 12M5 -16l-10 32"/></g>
+  <text x="200" y="445" font-size="23" fill="#111827" font-weight="700" text-anchor="start" xml:space="preserve">class Company(Node)</text>
+  <text x="200" y="484" font-size="19" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">name: str</text>
+  <rect x="880" y="165" width="356" height="120" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <g transform="translate(945 225) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M-22 18L0 -22L24 14zM-22 18h0"/><circle cx="0" cy="-22" r="13" fill="#b7a7e6"/><circle cx="-24" cy="20" r="13" fill="#a9c4f0"/><circle cx="24" cy="16" r="13" fill="#86d0d0"/></g>
+  <text x="1010" y="217" font-size="25" fill="#111827" font-weight="700" text-anchor="start" xml:space="preserve">:Person</text>
+  <text x="1010" y="253" font-size="19" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">name: "Alice"</text>
+  <rect x="880" y="405" width="356" height="120" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <g transform="translate(945 465) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M-22 18L0 -22L24 14zM-22 18h0"/><circle cx="0" cy="-22" r="13" fill="#b7a7e6"/><circle cx="-24" cy="20" r="13" fill="#a9c4f0"/><circle cx="24" cy="16" r="13" fill="#86d0d0"/></g>
+  <text x="1010" y="457" font-size="25" fill="#111827" font-weight="700" text-anchor="start" xml:space="preserve">:Company</text>
+  <text x="1010" y="493" font-size="19" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">name: "Acme"</text>
+  <path d="M567 225H880" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+  <text x="688" y="211" font-size="20" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" xml:space="preserve">session.add()</text>
+  <path d="M567 465H880" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+  <text x="688" y="451" font-size="20" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" xml:space="preserve">session.add()</text>
+  <path d="M1058 285V405" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+  <text x="1076" y="340" font-size="20" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">:WORKS_FOR</text>
+  <text x="1076" y="368" font-size="18" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">session.relate()</text>
+</svg>

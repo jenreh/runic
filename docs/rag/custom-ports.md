@@ -17,6 +17,10 @@ a stage you call the constructor directly with your own port in its place.
 
 ---
 
+![ingest and query call the SDK services, which depend on ports that adapters implement on top of runic.ogm](../public/diagrams/ports-architecture.svg)
+
+The picture shows the main ports only. The sections below cover the others, such as the document ports.
+
 ## The eleven ports
 
 All ports live in `runic.rag.ports` and are exported from `runic.rag`. Each is

@@ -9,6 +9,8 @@ other supported backend — see [drivers](./drivers.md) and [installation](./ins
 
 ---
 
+![Node classes become labelled nodes, session.add writes them and session.relate writes the WORKS_FOR edge](../public/diagrams/ogm-model-to-graph.svg)
+
 ## Installation
 
 ```bash

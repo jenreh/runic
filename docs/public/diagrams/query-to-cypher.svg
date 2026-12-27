@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1376 640" width="1376" height="640" role="img" aria-labelledby="title desc" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <title id="title">Each builder call and its Cypher</title>
+  <desc id="desc">Each call of the query builder adds one Cypher clause in the order written: select, where, traverse, return_target, order_by and limit. Values are sent as parameters.</desc>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      [fill="#ffffff"] { fill: #12151c; }
+      [fill="#f8fafc"] { fill: #191e29; }
+      [fill="#eef1f6"] { fill: #222938; }
+      [fill="#111827"] { fill: #e8ebf4; }
+      [stroke="#c3cad5"] { stroke: #353d4f; }
+      [stroke="#b9c1ce"] { stroke: #3d475c; }
+      [stroke="#1f3550"] { stroke: #aab6d2; }
+      marker path[fill="#1f3550"] { fill: #aab6d2; }
+    }
+  </style>
+  <defs><marker id="a1f3550" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f3550"/></marker></defs>
+  <rect width="1376" height="640" rx="16" fill="#ffffff"/>
+  <rect x="38" y="30" width="565" height="530" rx="22" fill="#f8fafc" stroke="#c3cad5" stroke-width="1.5"/>
+  <text x="68" y="74" font-size="28" fill="#111827" font-weight="700" text-anchor="start" xml:space="preserve">YOU WRITE</text>
+  <text x="68" y="108" font-size="21" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">stmt = (select(p)...)</text>
+  <rect x="773" y="30" width="565" height="530" rx="22" fill="#f8fafc" stroke="#c3cad5" stroke-width="1.5"/>
+  <text x="803" y="74" font-size="28" fill="#111827" font-weight="700" text-anchor="start" xml:space="preserve">RUNIC SENDS</text>
+  <text x="803" y="108" font-size="21" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">Cypher + parameters</text>
+  <rect x="69" y="135" width="503" height="52" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <text x="90" y="169" font-size="21" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">select(p)</text>
+  <rect x="804" y="135" width="503" height="52" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <text x="825" y="169" font-size="21" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">MATCH (p:Person)</text>
+  <path d="M572 161H804" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+  <rect x="69" y="203" width="503" height="52" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <text x="90" y="237" font-size="21" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">.where(p.id == "alice")</text>
+  <rect x="804" y="203" width="503" height="52" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <text x="825" y="237" font-size="21" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">WHERE p.`id` = $p0</text>
+  <path d="M572 229H804" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+  <rect x="69" y="271" width="503" height="52" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <text x="90" y="305" font-size="21" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">.traverse(Person.friends, to=f)</text>
+  <rect x="804" y="271" width="503" height="52" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <text x="825" y="305" font-size="21" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">MATCH (p)-[:FRIENDS]-&gt;(f:Person)</text>
+  <path d="M572 297H804" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+  <rect x="69" y="339" width="503" height="52" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <text x="90" y="373" font-size="21" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">.return_target(f)</text>
+  <rect x="804" y="339" width="503" height="52" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <text x="825" y="373" font-size="21" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">RETURN f</text>
+  <path d="M572 365H804" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+  <rect x="69" y="407" width="503" height="52" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <text x="90" y="441" font-size="21" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">.order_by(f.name)</text>
+  <rect x="804" y="407" width="503" height="52" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <text x="825" y="441" font-size="21" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">ORDER BY f.`name` ASC</text>
+  <path d="M572 433H804" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+  <rect x="69" y="475" width="503" height="52" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <text x="90" y="509" font-size="21" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">.limit(10)</text>
+  <rect x="804" y="475" width="503" height="52" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <text x="825" y="509" font-size="21" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">LIMIT 10</text>
+  <path d="M572 501H804" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+  <text x="688" y="607" font-size="22" fill="#111827" text-anchor="middle" xml:space="preserve">Values never go into the query text: "alice" is sent as parameter $p0.</text>
+</svg>

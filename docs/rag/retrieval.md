@@ -82,6 +82,8 @@ entities, and every relation comes from one of the found passages.
 Each mode adds different entities and relations to the passages. They trade precision
 and cost against recall, in increasing breadth.
 
+![Every mode searches the passages; local, hybrid and list add different things, auto chooses](../public/diagrams/rag-modes.svg)
+
 **`passages`** adds nothing else. It needs no model call before the answer, so it is
 the cheapest mode and fits simple questions.
 

@@ -7,6 +7,8 @@ connection kwargs for any other supported backend (see [installation](../install
 Prerequisites: runic installed ([installation](../installation)) and a graph database
 reachable — e.g. FalkorDB at `falkor://localhost:6379`.
 
+![init, revision, preview, upgrade and downgrade, and what each step changes](../public/diagrams/migration-workflow.svg)
+
 ## Step 1 — Initialise the migration directory
 
 Run `runic init` from your project root.  It creates a small directory

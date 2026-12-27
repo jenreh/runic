@@ -13,6 +13,10 @@ Session lifecycle, mutations, flush, commit, and rollback in a single runnable f
 `session.execute()` for raw write queries; custom repository methods; offset pagination.
 :::
 
+## Object states
+
+![An object goes from transient to pending with add, to persistent with flush and to deleted with delete](../public/diagrams/session-lifecycle.svg)
+
 ## Opening a session
 
 `Session` accepts a `GraphDriver` (or

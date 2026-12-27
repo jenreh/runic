@@ -21,9 +21,7 @@ from runic.ogm import Node, Edge, Field, Relation, Session, select, alias, param
 runic separates *what you declare*, *what builds Cypher*, and *what talks to a
 database*. Each layer only knows the one below it.
 
-<img class="diagram" src="/diagrams/runic-ogm-architecture.svg" alt="runic.ogm architecture: models and metadata feed statements, executed by the session through the mapper, driver and dialect onto five backends">
-
-<!-- Source: docs/diagrams/runic-ogm-architecture.drawio — regenerate with docs/diagrams/regenerate.sh -->
+![Models and metadata feed statements, which the session runs through the mapper, driver and dialect on eight backends](../public/diagrams/runic-ogm-architecture.svg)
 
 `Repository` sits beside the session as a typed read helper for one model.
 `IndexManager` / `SchemaManager` (from `runic.migrate`) live outside the read

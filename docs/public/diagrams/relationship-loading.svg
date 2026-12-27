@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1376 620" width="1376" height="620" role="img" aria-labelledby="title desc" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <title id="title">Lazy and eager loading</title>
+  <desc id="desc">With lazy loading, get runs one query and the first access to the relationship runs a second one. With fetch, one query loads both and the access needs no query.</desc>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      [fill="#ffffff"] { fill: #12151c; }
+      [fill="#f8fafc"] { fill: #191e29; }
+      [fill="#111827"] { fill: #e8ebf4; }
+      [fill="#dbe7fb"] { fill: #26344f; }
+      [fill="#b7a7e6"] { fill: #5d4c99; }
+      [fill="#86d0d0"] { fill: #2c7676; }
+      [stroke="#c3cad5"] { stroke: #353d4f; }
+      [stroke="#2f4a7c"] { stroke: #a9c1f2; }
+      [stroke="#1f3550"] { stroke: #aab6d2; }
+      marker path[fill="#1f3550"] { fill: #aab6d2; }
+    }
+  </style>
+  <defs><marker id="a1f3550" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f3550"/></marker></defs>
+  <rect width="1376" height="620" rx="16" fill="#ffffff"/>
+  <rect x="38" y="30" width="640" height="460" rx="22" fill="#f8fafc" stroke="#c3cad5" stroke-width="1.5"/>
+  <text x="68" y="74" font-size="28" fill="#111827" font-weight="700" text-anchor="start" xml:space="preserve">LAZY (DEFAULT): 2 QUERIES</text>
+  <text x="68" y="108" font-size="21" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">session.get(Person, "alice")</text>
+  <rect x="698" y="30" width="640" height="460" rx="22" fill="#f8fafc" stroke="#c3cad5" stroke-width="1.5"/>
+  <text x="728" y="74" font-size="28" fill="#111827" font-weight="700" text-anchor="start" xml:space="preserve">EAGER: 1 QUERY</text>
+  <text x="728" y="108" font-size="21" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">session.get(Person, "alice", fetch=["company"])</text>
+  <g transform="translate(190 190) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><circle cx="-8" cy="-8" r="25" fill="#b7a7e6"/><path d="M11 11l23 23" stroke-width="9"/></g>
+  <text x="190" y="263" font-size="23" fill="#111827" font-weight="700" text-anchor="middle" xml:space="preserve">QUERY 1</text>
+  <text x="190" y="292" font-size="19" fill="#111827" text-anchor="middle" xml:space="preserve">MATCH the person</text>
+  <g transform="translate(526 190) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><circle cx="-8" cy="-8" r="25" fill="#b7a7e6"/><path d="M11 11l23 23" stroke-width="9"/></g>
+  <text x="526" y="263" font-size="23" fill="#111827" font-weight="700" text-anchor="middle" xml:space="preserve">QUERY 2</text>
+  <text x="526" y="292" font-size="19" fill="#111827" text-anchor="middle" xml:space="preserve">OPTIONAL MATCH</text>
+  <text x="526" y="317" font-size="19" fill="#111827" text-anchor="middle" xml:space="preserve">the company</text>
+  <path d="M245 190H470" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+  <text x="358" y="174" font-size="19" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" xml:space="preserve">person.company</text>
+  <g transform="translate(850 190) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><circle cx="-8" cy="-8" r="25" fill="#b7a7e6"/><path d="M11 11l23 23" stroke-width="9"/></g>
+  <text x="850" y="263" font-size="23" fill="#111827" font-weight="700" text-anchor="middle" xml:space="preserve">QUERY 1</text>
+  <text x="850" y="292" font-size="19" fill="#111827" text-anchor="middle" xml:space="preserve">MATCH +</text>
+  <text x="850" y="317" font-size="19" fill="#111827" text-anchor="middle" xml:space="preserve">OPTIONAL MATCH</text>
+  <g transform="translate(1186 190) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><rect x="-30" y="-36" width="54" height="68" rx="5" fill="#dbe7fb"/><path d="M-18 -18h30M-18 -4h30M-18 10h16"/><circle cx="20" cy="22" r="17" fill="#86d0d0"/><path d="M12 22l6 6l11-12"/></g>
+  <text x="1186" y="263" font-size="23" fill="#111827" font-weight="700" text-anchor="middle" xml:space="preserve">LOADED</text>
+  <text x="1186" y="292" font-size="19" fill="#111827" text-anchor="middle" xml:space="preserve">no query needed</text>
+  <path d="M905 190H1130" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+  <text x="1018" y="174" font-size="19" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" xml:space="preserve">person.company</text>
+  <text x="358" y="455" font-size="21" fill="#111827" text-anchor="middle" xml:space="preserve">Pay only when you access it.</text>
+  <text x="1018" y="455" font-size="21" fill="#111827" text-anchor="middle" xml:space="preserve">Use it when you know you need it.</text>
+  <rect x="38" y="512" width="1300" height="76" rx="22" fill="#f8fafc" stroke="#c3cad5" stroke-width="1.5"/>
+  <text x="688" y="558" font-size="22" fill="#111827" font-weight="700" text-anchor="middle" xml:space="preserve">AsyncSession has no lazy loading: access raises LazyLoadError, so pass fetch=[...].</text>
+</svg>

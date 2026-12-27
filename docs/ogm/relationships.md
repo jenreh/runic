@@ -169,6 +169,8 @@ transparent.  The behaviour is controlled by
 
 ---
 
+![Lazy loading takes two queries, eager loading with fetch takes one](../public/diagrams/relationship-loading.svg)
+
 ## Lazy loading (default)
 
 Relationship fields are **not** loaded when the entity is fetched.

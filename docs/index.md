@@ -167,6 +167,8 @@ uv add "runic-py[falkordb]"     # or: pip install "runic-py[falkordb]"
 runic requires Python 3.14+, is Apache-2.0-licensed, and is published on PyPI as
 [`runic-py`](https://pypi.org/project/runic-py/).
 
+![runic.ogm, runic.migrate and runic.rag sit in your Python application and reach seven graph databases through drivers and adapters](./public/diagrams/runic-overview.svg)
+
 ## Graph OGM — map Python classes to nodes and edges
 
 Map classes to nodes, write a relationship, then traverse it with the

@@ -120,7 +120,7 @@ can swap — batteries included, nothing welded shut (see
 
 The pipeline has two lanes — one to **build** the graph, one to **query** it:
 
-![architecture](../public/ingest_query.png)
+![Ingestion builds the graph from text, and a query retrieves from it and returns a cited answer](../public/diagrams/ingest-query.svg)
 
 Every question also searches the passages directly and shows the text around the best
 hits. So a simple question gets its answer from the text, and the graph adds the

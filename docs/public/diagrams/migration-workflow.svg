@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1376 520" width="1376" height="520" role="img" aria-labelledby="title desc" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <title id="title">The migration workflow</title>
+  <desc id="desc">init creates the environment, revision adds a script that you edit, upgrade with preview only prints, upgrade applies the script and records the revision in the graph, and downgrade reverses it.</desc>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      [fill="#ffffff"] { fill: #12151c; }
+      [fill="#f8fafc"] { fill: #191e29; }
+      [fill="#eef1f6"] { fill: #222938; }
+      [fill="#111827"] { fill: #e8ebf4; }
+      [fill="#dbe7fb"] { fill: #26344f; }
+      [fill="#a9c4f0"] { fill: #3f5c9c; }
+      [fill="#b7a7e6"] { fill: #5d4c99; }
+      [fill="#86d0d0"] { fill: #2c7676; }
+      [stroke="#c3cad5"] { stroke: #353d4f; }
+      [stroke="#b9c1ce"] { stroke: #3d475c; }
+      [stroke="#2f4a7c"] { stroke: #a9c1f2; }
+      [stroke="#1f3550"] { stroke: #aab6d2; }
+      marker path[fill="#1f3550"] { fill: #aab6d2; }
+    }
+  </style>
+  <defs><marker id="a1f3550" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f3550"/></marker></defs>
+  <rect width="1376" height="520" rx="16" fill="#ffffff"/>
+  <rect x="38" y="30" width="1300" height="460" rx="22" fill="#f8fafc" stroke="#c3cad5" stroke-width="1.5"/>
+  <text x="68" y="74" font-size="28" fill="#111827" font-weight="700" text-anchor="start" xml:space="preserve">MIGRATE</text>
+  <text x="68" y="108" font-size="21" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">runic &lt;command&gt;</text>
+  <rect x="69.0" y="140" width="231.6" height="320" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <g transform="translate(184.8 195) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M-36 -26h26l8 10h38v44h-72z" fill="#a9c4f0"/></g>
+  <text x="184.8" y="268" font-size="23" fill="#111827" font-weight="700" text-anchor="middle" xml:space="preserve">1. INIT</text>
+  <text x="184.8" y="308" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">creates env.py</text>
+  <text x="184.8" y="336" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">and versions/</text>
+  <text x="184.8" y="430" font-size="18" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" xml:space="preserve">init</text>
+  <rect x="320.6" y="140" width="231.6" height="320" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <g transform="translate(436.40000000000003 195) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M-26 -36h34l18 18v54h-52z" fill="#dbe7fb"/><path d="M8 -36v18h18" fill="#a9c4f0"/><path d="M-14 -4h28M-14 10h28M-14 24h18"/></g>
+  <text x="436.40000000000003" y="268" font-size="23" fill="#111827" font-weight="700" text-anchor="middle" xml:space="preserve">2. REVISION</text>
+  <text x="436.40000000000003" y="308" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">adds a script; you</text>
+  <text x="436.40000000000003" y="336" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">write upgrade()</text>
+  <text x="436.40000000000003" y="364" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">and downgrade()</text>
+  <text x="436.40000000000003" y="430" font-size="18" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" xml:space="preserve">revision -m "..."</text>
+  <rect x="572.2" y="140" width="231.6" height="320" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <g transform="translate(688.0 195) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M-36 0q36-38 72 0q-36 38-72 0z" fill="#dbe7fb"/><circle r="11" fill="#b7a7e6"/></g>
+  <text x="688.0" y="268" font-size="23" fill="#111827" font-weight="700" text-anchor="middle" xml:space="preserve">3. PREVIEW</text>
+  <text x="688.0" y="308" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">prints the</text>
+  <text x="688.0" y="336" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">operations,</text>
+  <text x="688.0" y="364" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">changes nothing</text>
+  <text x="688.0" y="404" font-size="18" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" xml:space="preserve">upgrade</text>
+  <text x="688.0" y="430" font-size="18" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" xml:space="preserve">--preview</text>
+  <rect x="823.8" y="140" width="231.6" height="320" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <g transform="translate(939.5999999999999 195) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><circle r="31" fill="#86d0d0"/><path d="M0 16v-30M-12 -4L0 -16L12 -4" stroke-width="5"/></g>
+  <text x="939.5999999999999" y="268" font-size="23" fill="#111827" font-weight="700" text-anchor="middle" xml:space="preserve">4. UPGRADE</text>
+  <text x="939.5999999999999" y="308" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">runs upgrade() and</text>
+  <text x="939.5999999999999" y="336" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">records the revision</text>
+  <text x="939.5999999999999" y="364" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">in the graph</text>
+  <text x="939.5999999999999" y="430" font-size="18" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" xml:space="preserve">upgrade</text>
+  <rect x="1075.4" y="140" width="231.6" height="320" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <g transform="translate(1191.2 195) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><circle r="31" fill="#b7a7e6"/><path d="M0 -16v30M-12 4L0 16L12 4" stroke-width="5"/></g>
+  <text x="1191.2" y="268" font-size="23" fill="#111827" font-weight="700" text-anchor="middle" xml:space="preserve">5. DOWNGRADE</text>
+  <text x="1191.2" y="308" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">runs downgrade()</text>
+  <text x="1191.2" y="336" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">and moves the</text>
+  <text x="1191.2" y="364" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">record back</text>
+  <text x="1191.2" y="430" font-size="18" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" xml:space="preserve">downgrade base</text>
+  <path d="M236.8 195H384.40000000000003" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+  <path d="M488.40000000000003 195H636.0" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+  <path d="M740.0 195H887.5999999999999" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+  <path d="M991.5999999999999 195H1139.2" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+</svg>

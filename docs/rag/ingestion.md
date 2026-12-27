@@ -19,7 +19,7 @@ PDF page ranges, and the cost/performance knobs that keep large runs affordable.
 pipeline. Stages 1–3 fan out and are cached/budgeted; stage 4 commits
 everything in a single writer transaction.
 
-![ingest](../public/ingest.png)
+![Text is chunked, extracted, resolved and written to the knowledge graph](../public/diagrams/ingest.svg)
 
 1. **Chunk.** The text is split into overlapping paragraphs
    (`chunk_size` / `chunk_overlap`). Each chunk keeps its `source` tag and a
@@ -45,6 +45,8 @@ Every document also gets the nodes `ContentDocument`, `ContentSection` and, if i
 pages, `ContentPage`. Every `Chunk` belongs to them and leads to the next one through
 `NEXT_CHUNK`. A search uses these edges to show the text around a hit. See
 [What is stored](./ontology-file.md#what-is-stored) for all nodes and edges.
+
+![A document has sections, pages and chunks, chunks mention entities and entities relate to each other](../public/diagrams/rag-graph-model.svg)
 
 The `MENTIONS` edge is the provenance backbone: it records which chunk (and
 therefore which `source`) mentioned each entity, so an answer can cite the

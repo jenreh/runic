@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1376 380" width="1376" height="380" role="img" aria-labelledby="title desc" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <title id="title">Two heads after branching</title>
+  <desc id="desc">Two revisions share the down_revision 3f9a12c1, so the history has two heads: c1d2e3f4 and 7b3d9e2f.</desc>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      [fill="#ffffff"] { fill: #12151c; }
+      [fill="#f8fafc"] { fill: #191e29; }
+      [fill="#eef1f6"] { fill: #222938; }
+      [fill="#111827"] { fill: #e8ebf4; }
+      [fill="#dbe7fb"] { fill: #26344f; }
+      [fill="#a9c4f0"] { fill: #3f5c9c; }
+      [stroke="#c3cad5"] { stroke: #353d4f; }
+      [stroke="#b9c1ce"] { stroke: #3d475c; }
+      [stroke="#2f4a7c"] { stroke: #a9c1f2; }
+      [stroke="#1f3550"] { stroke: #aab6d2; }
+      marker path[fill="#1f3550"] { fill: #aab6d2; }
+    }
+  </style>
+  <defs><marker id="a1f3550" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f3550"/></marker></defs>
+  <rect width="1376" height="380" rx="16" fill="#ffffff"/>
+  <rect x="38" y="30" width="1300" height="320" rx="22" fill="#f8fafc" stroke="#c3cad5" stroke-width="1.5"/>
+  <text x="68" y="74" font-size="28" fill="#111827" font-weight="700" text-anchor="start" xml:space="preserve">BRANCH: TWO HEADS</text>
+  <text x="68" y="108" font-size="21" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">runic heads</text>
+  <rect x="160" y="180" width="300" height="86" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <g transform="translate(208 223) scale(0.75)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M-26 -36h34l18 18v54h-52z" fill="#dbe7fb"/><path d="M8 -36v18h18" fill="#a9c4f0"/><path d="M-14 -4h28M-14 10h28M-14 24h18"/></g>
+  <text x="252" y="218" font-size="22" fill="#111827" font-weight="700" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">3f9a12c1</text>
+  <text x="252" y="246" font-size="19" fill="#111827" text-anchor="start" xml:space="preserve">email index</text>
+  <rect x="800" y="115" width="300" height="86" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <g transform="translate(848 158) scale(0.75)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M-26 -36h34l18 18v54h-52z" fill="#dbe7fb"/><path d="M8 -36v18h18" fill="#a9c4f0"/><path d="M-14 -4h28M-14 10h28M-14 24h18"/></g>
+  <text x="892" y="153" font-size="22" fill="#111827" font-weight="700" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">c1d2e3f4</text>
+  <text x="892" y="181" font-size="19" fill="#111827" text-anchor="start" xml:space="preserve">vector index · head</text>
+  <rect x="800" y="235" width="300" height="86" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <g transform="translate(848 278) scale(0.75)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M-26 -36h34l18 18v54h-52z" fill="#dbe7fb"/><path d="M8 -36v18h18" fill="#a9c4f0"/><path d="M-14 -4h28M-14 10h28M-14 24h18"/></g>
+  <text x="892" y="273" font-size="22" fill="#111827" font-weight="700" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">7b3d9e2f</text>
+  <text x="892" y="301" font-size="19" fill="#111827" text-anchor="start" xml:space="preserve">fulltext index · head</text>
+  <path d="M460 223H630V158H800" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+  <path d="M460 223H630V278H800" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+</svg>
