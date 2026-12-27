@@ -502,8 +502,14 @@ class IngestionService:
         return by_text
 
     def _embed_cache_key(self, text: str) -> str:
-        """The ContentCache key for the embedding of *text* (model-scoped)."""
-        return f"embed|{self._settings.embedding_model}|{text}"
+        """The ContentCache key for the embedding of *text*.
+
+        Scoped by model and document prefix, because both change the vector.
+        """
+        prefix = self._settings.embedding_document_prefix
+        model = self._settings.embedding_model
+        scope = f"{model}|{prefix}" if prefix else model
+        return f"embed|{scope}|{text}"
 
     # ── Stage 3+4: resolve canonical keys, then write one unit of work ──────────
 

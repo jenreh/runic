@@ -247,6 +247,27 @@ def test_ingest_caches_and_parallelizes(
     assert extractor.calls == calls_after_first
 
 
+def test_a_new_document_prefix_is_not_served_from_the_cache(
+    rag_settings: RagSettings, tmp_path: object
+) -> None:
+    embedder = _CountingEmbedder(rag_settings.embedding_dim)
+    for prefix in ("", "passage: ", "passage: "):
+        settings = rag_settings.model_copy(
+            update={"cache_dir": str(tmp_path), "embedding_document_prefix": prefix}
+        )
+        service = IngestionService(
+            store=cast("GraphStore", _FakeStore()),
+            chunker=cast("Chunker", _make_chunker([])),
+            extractor=cast("Extractor", _CountingExtractor(_content_extractor())),
+            embedder=embedder,
+            resolver=TwoStageResolver(settings),
+            settings=settings,
+        )
+        service.embed_texts(["Alice"])
+
+    assert embedder.batch_calls == 2
+
+
 def _ceil_div(numerator: int, denominator: int) -> int:
     """Smallest integer >= numerator / denominator (denominator > 0)."""
     return -(-numerator // denominator)
