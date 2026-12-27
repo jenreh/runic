@@ -11,6 +11,8 @@ tests are deterministic regardless of any ambient ``.env`` / ``OPENAI_API_KEY``.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from pydantic import SecretStr
 
@@ -50,3 +52,14 @@ def test_build_embedder_openai_still_requires_key() -> None:
 
     with pytest.raises(ConfigError):
         GraphRAG._build_embedder(settings)
+
+
+def test_the_settings_can_name_the_ontology_file(
+    rag_settings: RagSettings,
+) -> None:
+    """So the command line works with typed graphs too."""
+    path = Path(__file__).parent / "data" / "pump-station.ontology.yaml"
+    settings = rag_settings.model_copy(update={"ontology_file": str(path)})
+    rag = GraphRAG.with_defaults(object(), settings=settings)
+    assert rag.ontology.spec is not None
+    assert rag.ontology.spec.id == "pump-station"

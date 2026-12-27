@@ -365,7 +365,7 @@ Phase 0 + 1 als ein erstes Inkrement schneiden: Paketgerüst, Ports, OGM-Modelle
 
 ## Anhang A — Architecture Decision Records (ADRs)
 
-Begründung aller substanziellen Entscheidungen dieses Dokuments. Format: Nygard-/MADR-Stil (Status, Kontext, Entscheidung, verworfene Alternativen, Konsequenzen). Datum durchgängig 2026-06-21, Decider: `jenreh`, Status `Accepted` sofern nicht anders vermerkt.
+Begründung aller substanziellen Entscheidungen dieses Dokuments. Format: Nygard-/MADR-Stil (Status, Kontext, Entscheidung, verworfene Alternativen, Konsequenzen). Datum 2026-06-21 für ADR-001 bis ADR-018 und 2026-12-26 für ADR-019 bis ADR-025, Decider: `jenreh`, Status `Accepted` sofern nicht anders vermerkt. ADR-019 bis ADR-025 haben den Status `Proposed`, bis der Branch `feature/rag-ontology-graph` übernommen ist.
 
 | ADR | Entscheidung | Betrifft |
 |---|---|---|
@@ -387,6 +387,13 @@ Begründung aller substanziellen Entscheidungen dieses Dokuments. Format: Nygard
 | 016 | Kostenkontrolle: `BudgetGuard` + Lazy-Summaries + Cache | §9.5 |
 | 017 | Retrieval: Dual-Level + Hybrid + RRF-Reranking | §6 (Phase 2) |
 | 018 | N+1-Vermeidung als verbindliche Designregel | §9.6 |
+| 019 | Ontologie-Datei mit eigenem Kantentyp je Relation (ersetzt 006 und 007, wenn eine Datei da ist) | §5 |
+| 020 | Inhaltsschicht aus Dokument, Abschnitt, Seite und Textstelle | §5 |
+| 021 | Textstellen werden in jedem Modus direkt gesucht (ergänzt 017) | §6 (Phase 2) |
+| 022 | Fragenplan und Listen aus dem Graphen | §6 (Phase 2) |
+| 023 | Tabellen ohne Modell | §6 |
+| 024 | Korrekturen in einer eigenen Datei | §5 |
+| 025 | Generator für Klassen, Migration und Pipeline | §5 |
 
 ---
 
@@ -640,3 +647,95 @@ Begründung aller substanziellen Entscheidungen dieses Dokuments. Format: Nygard
 **Konsequenzen:**
 - (+) Vorhersagbare Query-Last; reines Performancethema, kein Korrektheitsrisiko.
 - (−) Entwickler müssen die benötigten Relationen pro Read explizit deklarieren.
+
+### ADR-019: Ontologie-Datei mit eigenem Kantentyp je Relation
+
+**Kontext:** Mit freien Relationen (ADR-006, ADR-007) erfindet ein kleines Modell viele Namen für dieselbe Beziehung. Fragen nach bestimmten Beziehungen, genauen Werten oder vollständigen Listen lassen sich damit nicht beantworten.
+
+**Entscheidung:** Eine YAML-Datei nennt Typen, Attribute, Relationen und erlaubte Typpaare. Mit dieser Datei bekommt jede Relation einen eigenen Kantentyp. Das Modell darf nur Namen aus der Datei verwenden, und Code prüft jeden Fakt vor dem Schreiben. Was nicht geschrieben wird, steht mit Grund im Bericht. Ohne Datei gelten ADR-006 und ADR-007 weiter.
+
+**Alternativen:**
+- *Relationstyp weiter als Property*: verworfen, weil Cypher-Abfragen und Traversierungen dann nicht nach dem Kantentyp filtern können.
+- *Freie Relationen später zusammenfassen*: verworfen, weil ein kleines Modell dabei verschiedene Beziehungen vermischt.
+
+**Konsequenzen:**
+- (+) Abfragen sind lesbar, und die Typen der Kanten sind geprüft.
+- (−) Eine neue Relation braucht eine neue Version der Datei und eine neue Ingestion.
+
+### ADR-020: Inhaltsschicht aus Dokument, Abschnitt, Seite und Textstelle
+
+**Kontext:** Bisher kannte der Graph nur Textstellen mit einer Quelle. Der Text um einen Treffer war nicht erreichbar.
+
+**Entscheidung:** Jede Ingestion schreibt `ContentDocument`, `ContentSection`, `ContentPage` und die Kette `NEXT_CHUNK`. Jede Entität führt über `MENTIONS` mit Zitat zu ihren Textstellen, und jede Relation nennt die Textstellen, aus denen sie stammt. Ist der Text einer Quelle geändert, ersetzt er den alten.
+
+**Alternativen:**
+- *Abschnitt und Seite nur als Property*: verworfen, weil eine Suche dann nicht vom Treffer zum ganzen Abschnitt gehen kann.
+
+**Konsequenzen:**
+- (+) Jeder Fakt lässt sich bis zur Seite zurückverfolgen. `find_gaps()` prüft das.
+- (−) Der Graph hat mehr Knoten. Bestehende Graphen brauchen eine neue Ingestion.
+
+### ADR-021: Textstellen werden in jedem Modus direkt gesucht
+
+**Kontext:** Bisher kamen die Textstellen nur über gefundene Entitäten in den Kontext. Einfache Fragen scheiterten, wenn die Extraktion die Entität nicht gefunden hatte.
+
+**Entscheidung:** Jeder Modus sucht die Textstellen nach Bedeutung und nach Wörtern und fügt beide Ergebnisse mit RRF zusammen. Die Nachbarn der besten Treffer und die passenden Fakten kommen dazu. Die Wortsuche zählt selbst, wie selten ein Wort ist, weil die Bewertung der Volltextsuche von FalkorDB zwischen zwei Läufen schwankt.
+
+**Alternativen:**
+- *Nur ein neuer Modus für Textstellen*: verworfen, weil dann der Aufrufer wissen müsste, welche Frage einfach ist.
+
+**Konsequenzen:**
+- (+) Einfache Fragen brauchen keinen vollständigen Graphen.
+- (−) Der Kontext ist länger, und Antworten können sich gegenüber 0.8.0 ändern.
+
+### ADR-022: Fragenplan und Listen aus dem Graphen
+
+**Kontext:** Eine Suche liefert die besten Treffer, aber nicht alle. Ein Modell vergisst beim Lesen langer Texte Einträge und zählt falsch.
+
+**Entscheidung:** Mit einer Ontologie-Datei wählt das Modell zuerst aus festen Listen, ob nach einem Fakt, einer Liste oder einer Anzahl gefragt ist, und welche Typen und Relationen passen. Bei Listen sammelt Code alle Entitäten, vergleicht genaue Werte und zählt. Das Modell wählt nur passende Zeilen, fasst Schreibweisen zusammen und prüft die fertige Liste. Zweifelhafte Einträge werden nicht gelöscht, sondern getrennt gezeigt. Fragt jemand nach passenden Dokumenten, liest das Modell die besten Textstellen jedes Dokuments.
+
+**Alternativen:**
+- *Das Modell schreibt Cypher*: verworfen, weil kleine Modelle dabei oft falsche Abfragen schreiben und die Abfrage geprüft werden müsste.
+
+**Konsequenzen:**
+- (+) Die genannte Anzahl ist immer die Länge der Liste.
+- (−) Eine Liste braucht mehrere Modellaufrufe.
+
+### ADR-023: Tabellen ohne Modell
+
+**Kontext:** Große Tabellen sind für kleine Modelle zu lang. Werte rutschen in die falsche Spalte.
+
+**Entscheidung:** Eine zweite YAML-Datei sagt, was jede Spalte bedeutet. Code liest die Zeilen. Werte unter einem leeren oder doppelten Spaltenkopf stehen im Bericht und nicht im Graphen.
+
+**Alternativen:**
+- *Das Modell ordnet die Spalten bei jeder Ingestion zu*: verworfen, weil das Ergebnis dann zwischen zwei Läufen wechseln kann.
+
+**Konsequenzen:**
+- (+) 5.000 Zeilen brauchen keinen Modellaufruf.
+- (−) Jemand muss die Zuordnung einmal schreiben.
+
+### ADR-024: Korrekturen in einer eigenen Datei
+
+**Kontext:** Eine neue Ingestion überschreibt Änderungen, die eine Person direkt im Graphen gemacht hat.
+
+**Entscheidung:** Korrekturen stehen Zeile für Zeile in einer JSONL-Datei. Sie werden nach jeder Ingestion angewendet und nennen Typen und Relationen mit ihrer `id`. Widerspricht ein neuer Wert im Dokument einer Korrektur, gilt der Wert der Person, und der Bericht stellt eine Frage.
+
+**Alternativen:**
+- *Korrigierte Knoten sperren*: verworfen, weil dann niemand mehr sieht, was die Person geändert hat und warum.
+
+**Konsequenzen:**
+- (+) Korrekturen lassen sich versionieren und zurücknehmen.
+- (−) Die Datei muss nach jeder Ingestion angewendet werden.
+
+### ADR-025: Generator für Klassen, Migration und Pipeline
+
+**Kontext:** `Ontology.from_file()` erzeugt die Klassen zur Laufzeit. Editor und Typprüfung kennen sie dann nicht, und die Indizes haben keine Migration.
+
+**Entscheidung:** `python -m runic.rag generate` schreibt aus der Datei ein Python-Paket mit Klassen, Migration und Pipeline. Eigener Code steht in `custom.py` und wird nie überschrieben. `--check` meldet in der CI ein veraltetes Paket.
+
+**Alternativen:**
+- *Nur Klassen zur Laufzeit*: bleibt möglich, reicht aber für eigene Abfragen mit Typprüfung nicht aus.
+
+**Konsequenzen:**
+- (+) Eigener Code kann mit typisierten Klassen abfragen.
+- (−) Nach jeder Änderung der Datei muss der Generator laufen.

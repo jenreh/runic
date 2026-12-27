@@ -1,13 +1,15 @@
 """pydantic-ai model and agent construction for runic.rag.
 
-Builds an OpenAI-compatible chat model and an :class:`~pydantic_ai.Agent` from
-:class:`~runic.rag.config.RagSettings`. Two providers are supported:
+Builds a chat model and an :class:`~pydantic_ai.Agent` from
+:class:`~runic.rag.config.RagSettings`. Three providers are supported:
 
 * ``openai`` (default) — uses ``OPENAI_API_KEY`` and the optional
   ``openai_base_url``.
 * ``ollama`` — an OpenAI-compatible endpoint reached via
   :class:`~pydantic_ai.providers.openai.OpenAIProvider` configured with
   ``ollama_base_url`` (default ``http://localhost:11434/v1``).
+* ``anthropic`` — uses ``ANTHROPIC_API_KEY`` and needs the ``anthropic`` package,
+  which the extra ``graphrag-anthropic`` installs.
 
 Verified against pydantic-ai-slim v1.107: ``OpenAIChatModel`` and
 ``OpenAIProvider`` live at the import paths used below.
@@ -16,7 +18,7 @@ Verified against pydantic-ai-slim v1.107: ``OpenAIChatModel`` and
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pydantic_ai import Agent
 from pydantic_ai.models.openai import OpenAIChatModel
@@ -24,6 +26,9 @@ from pydantic_ai.providers.openai import OpenAIProvider
 
 from runic.rag.config import RagSettings
 from runic.rag.exceptions import ConfigError
+
+if TYPE_CHECKING:
+    from pydantic_ai.models import Model
 
 log = logging.getLogger(__name__)
 
@@ -49,10 +54,30 @@ def _build_provider(settings: RagSettings) -> OpenAIProvider:
     )
 
 
-def build_chat_model(settings: RagSettings) -> OpenAIChatModel:
-    """Construct an :class:`OpenAIChatModel` from *settings*."""
-    provider = _build_provider(settings)
-    model = OpenAIChatModel(settings.llm_model, provider=provider)
+def _build_anthropic_model(settings: RagSettings) -> Model:
+    """Return a Claude model; the import is lazy because the package is optional."""
+    if not settings.anthropic_api_key:
+        raise ConfigError(
+            "ANTHROPIC_API_KEY is required when llm_provider='anthropic'."
+        )
+    try:
+        from pydantic_ai.models.anthropic import AnthropicModel
+        from pydantic_ai.providers.anthropic import AnthropicProvider
+    except ImportError as exc:
+        raise ConfigError(
+            "llm_provider='anthropic' needs the anthropic package: "
+            "pip install 'runic-py[graphrag,graphrag-anthropic]'"
+        ) from exc
+    provider = AnthropicProvider(api_key=settings.anthropic_api_key.get_secret_value())
+    return AnthropicModel(settings.llm_model, provider=provider)
+
+
+def build_chat_model(settings: RagSettings) -> Model:
+    """Construct the chat model that *settings* names."""
+    if settings.llm_provider == "anthropic":
+        model: Model = _build_anthropic_model(settings)
+    else:
+        model = OpenAIChatModel(settings.llm_model, provider=_build_provider(settings))
     log.debug(
         "Built chat model %s via provider=%s", settings.llm_model, settings.llm_provider
     )

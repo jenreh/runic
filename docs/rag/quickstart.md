@@ -122,7 +122,8 @@ for citation in answer.citations:
 chunks it relied on as `citations` — each `Citation` exposes `source` and `text`
 (and a `chunk_id`). The retrieval mode defaults to `auto`, a cheap heuristic that
 picks a focused `local` walk for short, entity-pointed questions and a broader
-`hybrid` search otherwise. See [retrieval & answers](./retrieval.md) for the
+`hybrid` search otherwise. With an [ontology file](./ontology-file.md), the model
+chooses instead, and it also recognizes questions for a list or a count. See [retrieval & answers](./retrieval.md) for the
 modes and how evidence is gathered.
 
 ---

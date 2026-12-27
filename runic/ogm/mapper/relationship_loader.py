@@ -38,7 +38,7 @@ class RelationshipLoader:
         pk_val = self._mapper.get_pk_value(entity)
         generated = self._mapper.is_generated_pk(cls)
 
-        _, target_label = self._resolve_target(fi)
+        _, target_label = self._resolve_target(fi, cls)
         rel_pattern = self._rel_pattern("n", fi, "related", target_label)
 
         if generated:
@@ -55,12 +55,13 @@ class RelationshipLoader:
         self,
         result: Any,
         fi: FieldInfo,
+        owner: type,
     ) -> Any:
-        """Decode a lazy-load result into an entity or list of entities."""
+        """Decode what a relation of *owner* leads to, one entity or a list."""
         if not result.rows:
             return [] if fi.is_collection else None
 
-        target_cls, _ = self._resolve_target(fi)
+        target_cls, _ = self._resolve_target(fi, owner)
 
         if fi.is_collection:
             return [
@@ -173,7 +174,7 @@ class RelationshipLoader:
 
         for i, (field_name, fi) in enumerate(fetch_meta):
             collected: list[Any] = row[i + 1] or []
-            target_cls, _ = self._resolve_target(fi)
+            target_cls, _ = self._resolve_target(fi, type(entity))
 
             if fi.is_collection:
                 decoded_list = [
@@ -223,7 +224,7 @@ class RelationshipLoader:
                 continue
 
             alias = f"_r{i}_{field_name}"
-            _, target_label = self._resolve_target(fi)
+            _, target_label = self._resolve_target(fi, node_meta.cls)
             rel_pattern = self._rel_pattern("n", fi, alias, target_label)
 
             optional_clauses.append(f"OPTIONAL MATCH {rel_pattern}")
@@ -234,14 +235,17 @@ class RelationshipLoader:
 
         return optional_clauses, return_cols, fetch_meta
 
-    def _resolve_target(self, fi: FieldInfo) -> tuple[type | None, str]:
-        """Return ``(target_cls, primary_label)`` for a relationship FieldInfo."""
+    def _resolve_target(self, fi: FieldInfo, owner: type) -> tuple[type | None, str]:
+        """Return ``(target_cls, primary_label)`` for a relation of *owner*."""
         raw = fi.field.target
         target_cls: type | None = (
-            self._meta.resolve_target(raw) if isinstance(raw, str) else raw
+            self._meta.resolve_target(raw, fi.field.owner)
+            if isinstance(raw, str)
+            else raw
         )
 
         if target_cls is not None:
+            target_cls = self._meta.own_version(target_cls, owner)
             node_meta = self._meta.get_node_meta(target_cls)
             label = node_meta.primary_label if node_meta else target_cls.__name__
         else:

@@ -878,13 +878,15 @@ class QueryBuilder(_TerminalMixin, _WriteMixin, _CypherCompiler[T]):  # noqa: UP
         # Resolve target class and label
         raw_target = fd.target
         target_cls = (
-            self._meta.resolve_target(raw_target)
+            self._meta.resolve_target(raw_target, fd.owner)
             if isinstance(raw_target, str)
             else raw_target
         )
         if target_cls is None:
             target_label = str(raw_target) if raw_target else "Node"
         else:
+            source_cls = self._alias_map.get(source_alias)
+            target_cls = self._meta.own_version(target_cls, source_cls)
             node_meta = self._meta.get_node_meta(target_cls)
             target_label = node_meta.primary_label if node_meta else target_cls.__name__
 
@@ -937,7 +939,7 @@ class QueryBuilder(_TerminalMixin, _WriteMixin, _CypherCompiler[T]):  # noqa: UP
         if edge_alias is not None:
             edge_cls = fd.edge_model
             if isinstance(edge_cls, str):
-                edge_cls = self._meta.resolve_target(edge_cls)
+                edge_cls = self._meta.resolve_target(edge_cls, fd.owner)
             if edge_cls is not None:
                 self._set_alias(edge_alias, edge_cls)
 

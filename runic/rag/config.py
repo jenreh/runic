@@ -1,9 +1,9 @@
 """Configuration for runic.rag via pydantic-settings.
 
 All ``RUNIC_RAG_*`` environment variables map onto :class:`RagSettings`
-field names (env_prefix ``RUNIC_RAG_``). ``OPENAI_API_KEY`` and
-``OLLAMA_BASE_URL`` are read UNPREFIXED so they match the conventions of the
-underlying OpenAI / Ollama clients (the ``RUNIC_RAG_``-prefixed form and direct
+field names (env_prefix ``RUNIC_RAG_``). ``OPENAI_API_KEY``,
+``ANTHROPIC_API_KEY`` and ``OLLAMA_BASE_URL`` are read UNPREFIXED so they match
+the conventions of the underlying OpenAI / Anthropic / Ollama clients (the ``RUNIC_RAG_``-prefixed form and direct
 keyword init are also accepted via ``populate_by_name``). Defaults mirror
 ``.env.example`` exactly.
 """
@@ -11,10 +11,10 @@ keyword init are also accepted via ``populate_by_name``). Defaults mirror
 from __future__ import annotations
 
 import logging
-from typing import Literal
+from typing import Literal, Self
 
 from dotenv import load_dotenv
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 log = logging.getLogger(__name__)
@@ -24,6 +24,9 @@ __all__ = [
     "load_settings",
     "reveal_secret",
 ]
+
+
+_ANTHROPIC_MODEL = "claude-haiku-5-5"
 
 
 class RagSettings(BaseSettings):
@@ -44,7 +47,8 @@ class RagSettings(BaseSettings):
     )
 
     # ── LLM provider ────────────────────────────────────────────────────────
-    llm_provider: Literal["openai", "ollama"] = "openai"
+    # The default model belongs to OpenAI; Anthropic has its own default.
+    llm_provider: Literal["openai", "ollama", "anthropic"] = "openai"
     llm_model: str = "gpt-5.4-nano"
 
     # ── Embeddings ──────────────────────────────────────────────────────────
@@ -59,6 +63,9 @@ class RagSettings(BaseSettings):
         default=None, validation_alias="OPENAI_API_KEY"
     )
     openai_base_url: str | None = None
+    anthropic_api_key: SecretStr | None = Field(
+        default=None, validation_alias="ANTHROPIC_API_KEY"
+    )
     ollama_base_url: str | None = Field(
         default=None, validation_alias="OLLAMA_BASE_URL"
     )
@@ -117,6 +124,10 @@ class RagSettings(BaseSettings):
     neptune_analytics_graph_id: str | None = None
     neptune_analytics_region: str | None = None
 
+    # ── Ontology ────────────────────────────────────────────────────────────
+    # The ontology file (YAML) of the project; None → the built-in types.
+    ontology_file: str | None = None
+
     # ── Chunking ────────────────────────────────────────────────────────────
     chunk_size: int = 1200
     chunk_overlap: int = 200
@@ -140,6 +151,32 @@ class RagSettings(BaseSettings):
     # ── Retrieval ───────────────────────────────────────────────────────────
     max_hops: int = 2
     top_k: int = 10
+    # Passages given to the model; None → 20 with an ontology file, else top_k.
+    top_passages: int | None = None
+    # Hits that every document gets first when the question names none of them.
+    passages_per_document: int = 1
+    # The best hits that are shown together with their neighbours.
+    context_hits: int = 3
+    context_before: int = 1
+    context_after: int = 1
+    context_page: bool = False
+    context_section: bool = False
+    # Relations given to the model.
+    max_facts: int = 60
+    # Things or documents that the model reads at most for a complete list.
+    max_listed: int = 400
+    # Let the model choose the relations and the kind of a question in the mode
+    # ``auto``. It needs an ontology file and one more model call.
+    plan_questions: bool = True
+
+    @model_validator(mode="after")
+    def _default_model(self) -> Self:
+        """Use a Claude model when only the provider was changed."""
+        if self.llm_provider == "anthropic" and "llm_model" not in (
+            self.model_fields_set
+        ):
+            self.llm_model = _ANTHROPIC_MODEL
+        return self
 
 
 def reveal_secret(secret: SecretStr | None) -> str:

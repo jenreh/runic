@@ -1,0 +1,314 @@
+"""Reads of the content layer: passages, their neighbours and their facts.
+
+:class:`PassageReads` is the part of the graph store that searches the passages
+(``Chunk`` nodes) directly and walks from a hit to what belongs to it, e.g. the
+passage before and after it, its page, its section and the relations that were
+read in it.
+
+Every word of a question is looked up on its own.  No sign can then change the
+meaning of the query, any word may match, and the document frequency of each
+word is known, so a rare word counts more than a common one.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections import defaultdict
+from typing import TYPE_CHECKING, Any
+
+from runic.cypher import property_ref
+from runic.rag._dialects import _cosine, _Dialect, _is_index_missing
+from runic.rag.domain import ChunkHit, RelationHit
+from runic.rag.text import content_words, rarity
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+
+log = logging.getLogger(__name__)
+
+__all__ = ["RELATION_COLUMNS", "PassageReads", "passage_filter", "relation_hit"]
+
+# What a relation ``(a)-[r]->(b)`` is shown with.  Every column has an alias,
+# because Apache AGE names the columns of the result after it.
+RELATION_COLUMNS = (
+    "a.canonical_key AS sk, a.name AS sn, a.type AS st, "
+    "coalesce(r.rel_type, type(r)) AS rel, coalesce(r.description, '') AS description, "
+    "b.canonical_key AS tk, b.name AS tn, b.type AS tt, b.value AS tv, "
+    "r.documents AS documents"
+)
+
+# A filter is applied after the index search, so the search must go wider.  If too
+# few hits are left even then, all passages of the filter are compared.
+_FILTER_FACTOR = 8
+
+_NEIGHBOURS = {
+    "before": "MATCH (c:Chunk)<-[:NEXT_CHUNK*1..{n}]-(o:Chunk)",
+    "after": "MATCH (c:Chunk)-[:NEXT_CHUNK*1..{n}]->(o:Chunk)",
+    "page": "MATCH (c:Chunk)<-[:HAS_CHUNK]-(:ContentPage)-[:HAS_CHUNK]->(o:Chunk)",
+    "section": (
+        "MATCH (c:Chunk)<-[:HAS_CHUNK]-(:ContentSection)-[:HAS_CHUNK]->(o:Chunk)"
+    ),
+}
+
+
+def relation_hit(row: Sequence[Any]) -> RelationHit:
+    """Build a hit from a row with :data:`RELATION_COLUMNS`."""
+    return RelationHit(
+        source_key=str(row[0]),
+        source_name=str(row[1] or ""),
+        source_type=str(row[2] or ""),
+        rel_type=str(row[3] or ""),
+        description=str(row[4] or ""),
+        target_key=str(row[5]),
+        target_name=str(row[6] or ""),
+        target_type=str(row[7] or ""),
+        target_value=str(row[8] or ""),
+        documents=list(dict.fromkeys(str(d) for d in row[9] or [])),
+    )
+
+
+def passage_filter(
+    variable: str, only: Mapping[str, Any] | None
+) -> tuple[str, dict[str, Any]]:
+    """Build the WHERE clause and the parameters for a filter on passage fields."""
+    if not only:
+        return "", {}
+    tests = [
+        f"{property_ref(variable, name)} = $only_{number}"
+        for number, name in enumerate(only)
+    ]
+    params = {f"only_{number}": value for number, value in enumerate(only.values())}
+    return " WHERE " + " AND ".join(tests), params
+
+
+class PassageReads:
+    """Passage search and graph context, mixed into the graph store."""
+
+    _driver: Any
+    _dialect: _Dialect | None
+
+    # ── Search ──────────────────────────────────────────────────────────────
+
+    def passages_by_words(
+        self, words: Sequence[str], *, k: int, only: Mapping[str, Any] | None = None
+    ) -> dict[str, str]:
+        """Return the *k* passages that hold the rarest *words*, as id → text.
+
+        The text starts with the section path, because a heading often holds the
+        word that the passage itself leaves out.
+        """
+        if not words:
+            return {}
+        if self._dialect is None or self._dialect.fulltext_proc is None:
+            return self._scan_words(words, k, only)
+        try:
+            return self._index_words(words, k, only)
+        except Exception as exc:  # noqa: BLE001 - classify before degrading
+            if not _is_index_missing(exc):
+                raise
+            log.warning(
+                "Fulltext index for Chunk missing; reading all passages instead "
+                "(did you call bootstrap_schema?): %s",
+                exc,
+            )
+            return self._scan_words(words, k, only)
+
+    def _index_words(
+        self, words: Sequence[str], k: int, only: Mapping[str, Any] | None
+    ) -> dict[str, str]:
+        dialect = self._dialect
+        assert dialect is not None  # narrowed by the caller  # noqa: S101
+        total = self._driver.execute("MATCH (c:Chunk) RETURN count(c) AS n", {})
+        count = int(total.rows[0][0]) if total.rows else 0
+        proc = dialect.fulltext_proc("Chunk")
+        where, params = passage_filter("node", only)
+        if "$k" in proc:
+            params["k"] = max(1, count)
+        weights: dict[str, float] = defaultdict(float)
+        for word in words:
+            result = self._driver.execute(
+                f"{proc}{where} RETURN node.id AS id", {**params, "q": word}
+            )
+            found = {str(row[0]) for row in result.rows if row[0] is not None}
+            for key in found:
+                weights[key] += rarity(max(count, len(found)), len(found))
+        best = sorted(weights, key=lambda key: (-weights[key], key))[:k]
+        result = self._driver.execute(
+            "MATCH (c:Chunk) WHERE c.id IN $ids "
+            "RETURN c.id AS id, c.section_path AS section, c.text AS text",
+            {"ids": best},
+        )
+        return {str(row[0]): f"{row[1] or ''}\n{row[2] or ''}" for row in result.rows}
+
+    def _scan_words(
+        self, words: Sequence[str], k: int, only: Mapping[str, Any] | None
+    ) -> dict[str, str]:
+        """Read all passages and compare the words in Python (every backend)."""
+        where, params = passage_filter("c", only)
+        result = self._driver.execute(
+            f"MATCH (c:Chunk){where} "
+            "RETURN c.id AS id, c.section_path AS section, c.text AS text",
+            params,
+        )
+        texts = {str(row[0]): f"{row[1] or ''}\n{row[2] or ''}" for row in result.rows}
+        asked = set(words)
+        holds = {key: asked & set(content_words(text)) for key, text in texts.items()}
+        holders = {
+            word: sum(word in found for found in holds.values()) for word in asked
+        }
+        weights = {
+            key: sum(rarity(len(texts), holders[word]) for word in sorted(found))
+            for key, found in holds.items()
+            if found
+        }
+        best = sorted(weights, key=lambda key: (-weights[key], key))[:k]
+        return {key: texts[key] for key in best}
+
+    def passages_by_vector(
+        self,
+        query_vec: Sequence[float],
+        *,
+        k: int,
+        only: Mapping[str, Any] | None = None,
+    ) -> list[str]:
+        """Return the ids of the *k* passages closest in meaning, best first."""
+        if self._dialect is None or not self._dialect.native_vector:
+            return self._scan_vectors(query_vec, k, only)
+        where, params = passage_filter("node", only)
+        wide = k * _FILTER_FACTOR if only else k
+        proc = self._dialect.vector_proc("Chunk", "embedding", wide)
+        params["q"] = list(query_vec)
+        if "$k" in proc:
+            params["k"] = wide
+        try:
+            result = self._driver.execute(
+                f"{proc}{where} RETURN node.id AS id, score AS score", params
+            )
+        except Exception as exc:  # noqa: BLE001 - classify before degrading
+            if not _is_index_missing(exc):
+                raise
+            log.warning(
+                "Vector index for Chunk missing; comparing all passages instead "
+                "(did you call bootstrap_schema?): %s",
+                exc,
+            )
+            return self._scan_vectors(query_vec, k, only)
+        normalize = self._dialect.normalize
+        scored = [(-normalize(row[1]), str(row[0])) for row in result.rows if row[0]]
+        if only and len(scored) < k:
+            # Closer passages of other documents took the places in the index search.
+            return self._scan_vectors(query_vec, k, only)
+        return [key for _, key in sorted(scored)][:k]
+
+    def _scan_vectors(
+        self, query_vec: Sequence[float], k: int, only: Mapping[str, Any] | None
+    ) -> list[str]:
+        where, params = passage_filter("c", only)
+        result = self._driver.execute(
+            f"MATCH (c:Chunk){where} RETURN c.id AS id, c.embedding AS embedding",
+            params,
+        )
+        scored = [
+            (-_cosine(query_vec, list(row[1])), str(row[0]))
+            for row in result.rows
+            if row[0] is not None and row[1] is not None
+        ]
+        return [key for _, key in sorted(scored)][:k]
+
+    # ── From a passage to what belongs to it ────────────────────────────────
+
+    def get_passages(self, ids: Sequence[str]) -> list[ChunkHit]:
+        """Read passages by id, in the order of *ids*."""
+        if not ids:
+            return []
+        result = self._driver.execute(
+            "MATCH (c:Chunk) WHERE c.id IN $ids "
+            "RETURN c.id AS id, c.text AS text, c.source AS source, c.seq AS seq, "
+            "c.title AS title, c.section_path AS section, c.page AS page",
+            {"ids": list(ids)},
+        )
+        found = {
+            str(row[0]): ChunkHit(
+                id=str(row[0]),
+                text=str(row[1] or ""),
+                source=str(row[2] or ""),
+                score=1.0,
+                seq=int(row[3] or 0),
+                title=str(row[4] or ""),
+                section=str(row[5] or ""),
+                page=None if row[6] is None else int(row[6]),
+            )
+            for row in result.rows
+        }
+        return [found[key] for key in dict.fromkeys(ids) if key in found]
+
+    def document_titles(self) -> list[str]:
+        """Return the titles of all documents in the graph."""
+        result = self._driver.execute(
+            "MATCH (d:ContentDocument) RETURN DISTINCT d.title AS title", {}
+        )
+        return sorted(str(row[0]) for row in result.rows if row[0])
+
+    def passages_around(
+        self,
+        ids: Sequence[str],
+        *,
+        before: int = 0,
+        after: int = 0,
+        page: bool = False,
+        section: bool = False,
+    ) -> dict[str, list[str]]:
+        """Return each passage together with its neighbours, in reading order."""
+        near: dict[str, set[str]] = {key: {key} for key in ids}
+        steps = {"before": before, "after": after, "page": page, "section": section}
+        for name, wanted in steps.items():
+            if not wanted or not ids:
+                continue
+            pattern = _NEIGHBOURS[name].format(n=int(wanted))
+            result = self._driver.execute(
+                f"{pattern} WHERE c.id IN $ids RETURN c.id AS id, o.id AS other",
+                {"ids": list(ids)},
+            )
+            for key, other in result.rows:
+                near[str(key)].add(str(other))
+        order = {
+            hit.id: (hit.seq, hit.id)
+            for hit in self.get_passages(sorted(set().union(*near.values(), ())))
+        }
+        return {
+            key: sorted((o for o in others if o in order), key=order.__getitem__)
+            for key, others in near.items()
+        }
+
+    def facts_of_passages(
+        self,
+        ids: Sequence[str],
+        *,
+        limit: int,
+        only_here: bool = False,
+        relations: Sequence[str] = (),
+    ) -> list[RelationHit]:
+        """Return relations of the things that *ids* mention.
+
+        Relations that were read in one of the passages come first.  With
+        *only_here* no other relation is returned, e.g. because a filter must
+        not be left through a thing that several documents share.  *relations*
+        names the only relations to return; an empty list allows all.
+        """
+        if not ids or limit < 1:
+            return []
+        read_here = "size([s IN sources WHERE s IN $ids])"
+        where = f"WHERE {read_here} > 0 " if only_here else ""
+        result = self._driver.execute(
+            "MATCH (c:Chunk)-[:MENTIONS]->(a:Entity)-[r]->(b:Entity) "
+            "WHERE c.id IN $ids AND (size($types) = 0 OR type(r) IN $types) "
+            "WITH DISTINCT a, r, b "
+            "WITH a, r, b, coalesce(r.sources, [coalesce(r.source_chunk, '')]) "
+            f"AS sources {where}"
+            f"WITH a, r, b, {read_here} AS here, size(sources) AS weight "
+            f"RETURN {RELATION_COLUMNS}, here AS here, weight AS weight "
+            "ORDER BY here DESC, weight DESC, sk, rel, tk "
+            f"LIMIT {int(limit)}",
+            {"ids": list(ids), "types": list(relations)},
+        )
+        return [relation_hit(row) for row in result.rows]

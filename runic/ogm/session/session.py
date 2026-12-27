@@ -123,7 +123,7 @@ class Session(_SessionBase):
 
         cypher, params = self._rel_loader.build_lazy_load_query(entity, fi)
         result = self._run_query(cypher, params)
-        decoded = self._rel_loader.decode_lazy_result(result, fi)
+        decoded = self._rel_loader.decode_lazy_result(result, fi, cls)
 
         entity.__dict__[field_name] = decoded
         self._inject_session_into(decoded)

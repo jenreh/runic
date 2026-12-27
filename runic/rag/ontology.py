@@ -9,10 +9,15 @@ ready-made classes or built dynamically from type-name strings via the OGM
 from __future__ import annotations
 
 import logging
+from typing import TYPE_CHECKING, Any
 
+from runic.ogm import Field, Node
 from runic.rag.models import (
     Chunk,
     Concept,
+    ContentDocument,
+    ContentPage,
+    ContentSection,
     Entity,
     Event,
     Location,
@@ -21,6 +26,12 @@ from runic.rag.models import (
     Product,
     RelationEdge,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from pathlib import Path
+
+    from runic.rag.ontology_file import Attribute, OntologyFile
 
 log = logging.getLogger(__name__)
 
@@ -65,15 +76,108 @@ def _build_entity_subtype(type_name: str) -> type[Entity]:
     return subtype
 
 
+_PYTHON_TYPES: dict[str, type] = {
+    "text": str,
+    "number": float,
+    "date": str,
+    "yes_no": bool,
+}
+
+# Classes of an ontology file, by the hash of the file, for the same reason.
+_FILE_MODELS: dict[str, tuple[list[type[Entity]], list[type[Node]]]] = {}
+
+
+def _build_file_models(
+    spec: OntologyFile,
+) -> tuple[list[type[Entity]], list[type[Node]]]:
+    """Create (and memoise) the classes for the things and for the content layer.
+
+    The classes of one file share a module name of their own, so a second file
+    with a type of the same name does not get them.
+    """
+    digest = spec.digest()
+    if digest not in _FILE_MODELS:
+        module = f"{__name__}.{spec.id}.{digest[:12]}"
+        shared = spec.metadata_for("thing")
+        things = [
+            _with_fields(
+                Entity,
+                t.name,
+                [*spec.attributes_of(t.name), *shared],
+                labels=spec.labels_of(t.name),
+                indexed={t.key} if t.key else set(),
+                module=module,
+                doc=t.definition,
+            )
+            for t in spec.usable_types()
+        ]
+        content: list[type[Node]] = [
+            _with_fields(
+                base,
+                base.__name__,
+                fields,
+                labels=[base.__name__],
+                indexed={field.name for field in fields},
+                module=module,
+                doc=f"{base.__name__} with the metadata of {spec.id}.",
+            )
+            for base, place in ((ContentDocument, "document"), (Chunk, "passage"))
+            if (fields := spec.metadata_for(place))
+        ]
+        _FILE_MODELS[digest] = (things, content)
+    return _FILE_MODELS[digest]
+
+
+def _with_fields(
+    base: type[Any],
+    name: str,
+    fields: Sequence[Attribute],
+    *,
+    labels: list[str],
+    indexed: set[str],
+    module: str,
+    doc: str,
+) -> type[Any]:
+    """Create a subclass of *base* with an optional field for each attribute."""
+    body: dict[str, Any] = {
+        "__module__": module,
+        "__doc__": doc,
+        "__annotations__": {f.name: _PYTHON_TYPES[f.type] | None for f in fields},
+        **{f.name: Field(default=None, index=f.name in indexed) for f in fields},
+    }
+    return type(name, (base,), body, labels=labels, primary_label=labels[0])
+
+
+# The content layer, which is the same for every ontology except for metadata.
+_CONTENT_MODELS: tuple[type[Node], ...] = (
+    Chunk,
+    ContentDocument,
+    ContentSection,
+    ContentPage,
+)
+
+
 class Ontology:
     """The entity-type vocabulary plus its OGM model classes.
 
-    Construct directly with explicit subclasses, or use :meth:`default` /
-    :meth:`from_types`. The ontology never duplicates a type name; the first
-    model registered for a given subtype label wins.
+    Construct directly with explicit subclasses, or use :meth:`default`,
+    :meth:`from_types` or :meth:`from_file`. The ontology never duplicates a type
+    name; the first model registered for a given subtype label wins.
+
+    ``spec`` is the content of the ontology file.  With it the ingestion writes
+    typed things and relations and checks them against the file.
     """
 
-    def __init__(self, entity_models: list[type[Entity]] | None = None) -> None:
+    def __init__(
+        self,
+        entity_models: list[type[Entity]] | None = None,
+        *,
+        spec: OntologyFile | None = None,
+        content_models: Sequence[type[Node]] = (),
+    ) -> None:
+        self.spec = spec
+        own = {model.__name__: model for model in content_models}
+        self._content_models = [own.get(m.__name__, m) for m in _CONTENT_MODELS]
         self._subtypes: dict[str, type[Entity]] = {}
         for model in entity_models or []:
             self._register(model)
@@ -99,6 +203,31 @@ class Ontology:
             models.append(model)
         return cls(entity_models=models)
 
+    @classmethod
+    def from_file(cls, path: str | Path) -> Ontology:
+        """Build an ontology from the YAML file at *path*."""
+        from runic.rag.ontology_file import load_ontology
+
+        return cls.from_spec(load_ontology(path))
+
+    @classmethod
+    def from_spec(
+        cls,
+        spec: OntologyFile,
+        models: list[type[Entity]] | None = None,
+        *,
+        content_models: Sequence[type[Node]] = (),
+    ) -> Ontology:
+        """Build an ontology from a checked file.
+
+        *models* are the generated classes of the project, and *content_models*
+        its classes for documents and passages with their metadata.  Without
+        *models* all these classes are created here.
+        """
+        if models is None:
+            models, content_models = _build_file_models(spec)
+        return cls(entity_models=models, spec=spec, content_models=content_models)
+
     # ── Introspection ───────────────────────────────────────────────────────
 
     def entity_types(self) -> list[str]:
@@ -116,13 +245,12 @@ class Ontology:
     def schema_models(self) -> list[type]:
         """Return all OGM model classes required to bootstrap this ontology.
 
-        Includes the base :class:`Entity`, every subtype, the :class:`Chunk`
-        node, and the :class:`RelationEdge` — deduplicated, base-first.
+        Includes the base :class:`Entity`, every subtype, the nodes of the
+        content layer, and the :class:`RelationEdge` — deduplicated, base-first.
         """
         models: list[type] = [Entity]
         models.extend(self._subtypes.values())
-        models.append(Chunk)
-        models.append(RelationEdge)
+        models += [*self._content_models, RelationEdge]
         # Dedupe while preserving order.
         seen: set[type] = set()
         result: list[type] = []
@@ -143,12 +271,9 @@ class Ontology:
 
     @staticmethod
     def _subtype_label(model: type[Entity]) -> str:
-        """Derive the subtype name (the non-base label, else the class name)."""
+        """Derive the subtype name (the most special label, else the class name)."""
         labels: list[str] = getattr(model, "_labels", [model.__name__])
-        for label in labels:
-            if label != "Entity":
-                return label
-        return model.__name__
+        return next((la for la in reversed(labels) if la != "Entity"), model.__name__)
 
     def __repr__(self) -> str:
         return f"Ontology(types={self.entity_types()!r})"

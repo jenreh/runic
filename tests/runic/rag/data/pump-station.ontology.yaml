@@ -1,0 +1,49 @@
+# All content is invented.
+format: runic-ontology/1
+id: pump-station
+version: 0.1.0
+main: Equipment
+languages: [en, de]
+
+questions:
+  - {id: q1, priority: must, text: "Which machines stand in a given room?", paths: [[Equipment, LOCATED_IN, Room]]}
+  - {id: q2, priority: must, text: "Which parts are made of a given material?", paths: [[Equipment, PART_OF, Component, MADE_OF, Material]]}
+
+types:
+  - id: t01
+    name: Equipment
+    label: {en: Machine, de: Maschine}
+    definition: A machine with its own tag number.
+    not: A part inside a machine is a Component.
+    examples: [gearbox GB-7]
+    key: tag
+    attributes:
+      - {name: tag, type: text}
+      - {name: max_pressure, type: number, unit: bar}
+      - {name: tested_on, type: date}
+      - {name: outdoor, type: yes_no}
+    status: agreed
+  - id: t02
+    name: Component
+    label: {en: Part, de: Bauteil}
+    definition: A single part that is built into a machine.
+    examples: [coupling guard]
+    within: Equipment
+    status: agreed
+  - {id: t03, name: Material, label: {en: Material, de: Werkstoff}, definition: What a part is made of., examples: [S235JR], status: agreed}
+  - {id: t04, name: Place, label: {en: Place, de: Ort}, definition: A part of a building., abstract: true, status: agreed}
+  - {id: t05, name: Room, parent: Place, label: {en: Room, de: Raum}, definition: A room or hall., examples: [hall 7], status: agreed}
+  - {id: t06, name: Person, label: {en: Person, de: Person}, definition: A named person., status: rejected}
+
+relations:
+  - {id: r01, name: PART_OF, label: {en: is part of, de: ist Teil von}, pairs: [[Component, Equipment], [Equipment, Equipment]], definition: The source is built into the target., status: agreed, attributes: [{name: quantity, type: number}]}
+  - {id: r02, name: LOCATED_IN, label: {en: stands in, de: steht in}, pairs: [[Equipment, Room]], definition: The source is inside the target., status: agreed}
+  - {id: r03, name: MADE_OF, label: {en: is made of, de: besteht aus}, pairs: [[Component, Material], [Equipment, Material]], definition: The material of the source., status: agreed}
+  - {id: r04, name: OWNED_BY, label: {en: is owned by, de: gehört}, pairs: [[Equipment, Room]], definition: Rejected by the customer., status: rejected}
+
+metadata:
+  - {name: customer, type: text, applies_to: [document, passage]}
+  - {name: valid_from, type: date, applies_to: [document]}
+  - {name: cost_center, type: text, applies_to: [thing]}
+
+content: {chunk_size: 400, before: 1, after: 1, language: en}

@@ -148,9 +148,10 @@ class PydanticAISynthesizer:
         lines = ["Entities:"]
         for entity in context.entities:
             detail = f" — {entity.description}" if entity.description else ""
+            values = "".join(f", {k}: {v}" for k, v in entity.attributes.items())
             lines.append(
                 PydanticAISynthesizer._neutralise(
-                    f"- {entity.name} ({entity.type}){detail}"
+                    f"- {entity.name} ({entity.type}){values}{detail}"
                 )
             )
         return "\n".join(lines)
@@ -162,11 +163,19 @@ class PydanticAISynthesizer:
             return ""
         lines = ["Relations:"]
         for relation in context.relations:
+            value = f": {relation.target_value}" if relation.target_value else ""
             detail = f" — {relation.description}" if relation.description else ""
+            read_in = (
+                f" (read in {', '.join(relation.documents)})"
+                if relation.documents
+                else ""
+            )
             lines.append(
                 PydanticAISynthesizer._neutralise(
-                    f"- {relation.source_key} -[{relation.rel_type}]-> "
-                    f"{relation.target_key}{detail}"
+                    f"- {relation.source_name or relation.source_key} "
+                    f"-[{relation.rel_type}]-> "
+                    f"{relation.target_name or relation.target_key}"
+                    f"{value}{detail}{read_in}"
                 )
             )
         return "\n".join(lines)
@@ -178,7 +187,14 @@ class PydanticAISynthesizer:
             return ""
         lines = ["Passages:"]
         for chunk in context.chunks:
-            lines.append(f"[chunk:{chunk.id}] (source: {chunk.source})")
+            page = f"page {chunk.page}" if chunk.page is not None else ""
+            place = ", ".join(filter(None, [chunk.title, chunk.section, page]))
+            lines.append(
+                PydanticAISynthesizer._neutralise(
+                    f"[chunk:{chunk.id}] {f'{place} ' if place else ''}"
+                    f"(source: {chunk.source})"
+                )
+            )
             lines.append(PydanticAISynthesizer._neutralise(chunk.text))
             lines.append("")
         return "\n".join(lines).rstrip()

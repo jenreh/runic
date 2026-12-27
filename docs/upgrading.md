@@ -3,6 +3,63 @@ title: Upgrading to runic 0.8.0
 description: Breaking changes in runic 0.8.0 for ArcadeDB and FalkorDB users, and how to migrate stored GeoLocation data.
 ---
 
+# Upgrading to the version after 0.8.0
+
+This part is about changes that are not released yet. They only affect `runic.rag`,
+except the last one.
+
+| If you use | Check |
+| --- | --- |
+| One `source` for several texts | [Changed text](#a-changed-text-replaces-the-old-one) |
+| An existing graph | [New indexes](#new-indexes-and-the-content-layer) and [names with digits](#names-with-digits-stay-apart) |
+| Tests or costs that depend on the prompt | [More text in the prompt](#passages-are-searched-directly) and [the cache](#the-cache-is-filled-again) |
+| Two model classes with the same labels | [The class of a loaded node](#the-class-of-a-loaded-node) |
+
+## A changed text replaces the old one
+
+Until now, a second `ingest_text()` with the same `source` and another text added its
+chunks to the old ones. Now runic removes the old chunks of this `source` first, and all
+entities and relations that only they support. The same happens if you ingest the same
+text again with another model or prompt, and if the text is empty now. If you ingest a
+document in parts, give every part its own `source`:
+
+```python
+for number, text in pages:
+    rag.ingest_text(text, source=f"manual.pdf, page {number}")
+```
+
+## Passages are searched directly
+
+Every mode now searches the chunks by meaning and by words. The model reads the best
+`top_k` chunks and the neighbours of the best three. Before, it read only chunks of the
+found entities. So answers can change, and a question needs more input tokens. Set
+`RUNIC_RAG_CONTEXT_HITS=0` to leave the neighbours out. See
+[Retrieval & answers](./rag/retrieval.md#passages-in-every-mode).
+
+## New indexes and the content layer
+
+Call `bootstrap_schema()` once, or create a migration for the new indexes. Documents that
+are already in the graph have no `ContentDocument`, so a search cannot show their
+neighbours. Ingest them again to add it.
+
+## The cache is filled again
+
+The cache key now holds the model and the prompt. So the first ingestion after the
+upgrade asks the model again, also for texts that were cached.
+
+## Names with digits stay apart
+
+Names with digits are not joined by similarity any more, e.g. `KX50A` and `KX50AB`.
+Only signs and spaces may differ, as in `pump 21` and `pump-21`. Entities that were joined earlier stay joined until you ingest their documents
+into a new graph.
+
+## The class of a loaded node
+
+If two classes have the same labels, `runic.ogm` now uses the class from the module of
+the queried model. Before, it used the class that was defined last.
+
+---
+
 # Upgrading to 0.8.0
 
 This page lists what can stop working when you move from 0.7.0 to 0.8.0.

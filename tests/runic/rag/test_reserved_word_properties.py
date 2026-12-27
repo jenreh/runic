@@ -19,14 +19,14 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from runic.rag.config import RagSettings
-from runic.rag.store import (
-    GraphStore,
+from runic.rag._dialects import (
     _falkordb_fulltext_proc,
     _falkordb_vector_proc,
     _neo4j_fulltext_proc,
     _neo4j_vector_proc,
 )
+from runic.rag.config import RagSettings
+from runic.rag.store import GraphStore
 from tests._backends import enabled_backends, make_driver, random_graph_name
 
 if TYPE_CHECKING:
