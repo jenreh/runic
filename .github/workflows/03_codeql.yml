@@ -1,0 +1,62 @@
+# CodeQL advanced setup. scripts/github_harden.py turns GitHub's CodeQL default setup
+# off, because GitHub rejects uploads from this workflow while default setup is on.
+# The default branch ruleset blocks merges with new high or critical CodeQL alerts,
+# so every pull request needs these results: do not add a paths filter.
+name: 03 CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "16 9 * * 4"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  # Only cancel superseded pull request runs; every push to main gets analyzed.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # Upload the results to code scanning.
+      security-events: write
+      # Read the workflow run status (needed in private repositories).
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # Python is interpreted, so CodeQL reads the source and needs no build.
+        # `actions` checks the workflows in .github/workflows.
+        language:
+          - actions
+          - python
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          # Tests are not shipped code; skip them to keep the alerts relevant.
+          config: |
+            paths-ignore:
+              - tests
+              - packages/runic-rag-docling/tests
+
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: "/language:${{ matrix.language }}"

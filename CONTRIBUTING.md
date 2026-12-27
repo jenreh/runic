@@ -111,7 +111,7 @@ task format && task lint && task typecheck && task test
 All branches must match one of the allowed patterns:
 
 | Branch type | Pattern | Example |
-|---|---|---|
+| --- | --- | --- |
 | New feature | `feature/<slug>` | `feature/add-node-index-support` |
 | Bug fix | `fix/<ticket-ref-and-slug>` | `fix/3-test` |
 | Hotfix | `hotfix/<slug-or-version>` | `hotfix/fix-cli-exit-code` |

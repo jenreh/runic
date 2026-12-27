@@ -3,7 +3,7 @@
 
 Rulesets and security settings are repository settings, not files, so they have
 to be set through the API once the repository exists. This script does that, and
-running it again is safe. scripts/github_publish.py runs it after the first push.
+running it again is safe.
 
   Repository   delete head branches after merge, merge commits only,
                read-only GITHUB_TOKEN by default, Actions cannot approve PRs
@@ -16,7 +16,7 @@ running it again is safe. scripts/github_publish.py runs it after the first push
                CodeQL, and GitHub rejects its results while default setup is on)
   Rulesets     every .github/rulesets/*.json. The one on the default branch also
                gets the required status checks (--require-check, by default the
-               jobs of .github/workflows/02_security_checks.yml, accepted only
+               jobs of .github/workflows/02_audit.yml, accepted only
                from GitHub Actions) and, when code scanning is available, a
                CodeQL merge gate (high or higher). It replaces classic branch
                protection, which is removed only after the ruleset is in place.
@@ -49,11 +49,10 @@ from typing import Any
 
 RULES_DIR = Path(__file__).resolve().parent.parent / ".github" / "rulesets"
 DEFAULT_BRANCH_MARKER = "~DEFAULT_BRANCH"
-# Job names from .github/workflows/02_security_checks.yml. Rename them together.
+# Job names from .github/workflows/02_audit.yml. Rename them together.
 DEFAULT_CHECKS = (
-    "Scan for committed secrets",
-    "Audit locked dependencies",
-    "Static security analysis",
+    "uv Dependency Audit",
+    "Betterleaks Secret Scan",
 )
 # Required checks must come from GitHub Actions, so no other app (or a token with
 # statuses:write) can satisfy them by posting a status with the same name.
