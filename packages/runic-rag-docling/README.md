@@ -9,16 +9,21 @@ Markdown re-parse. The heavy Docling dependency lives only in this add-on; the
 
 ## Install
 
+Also pick the model provider: `openai` (OpenAI or Ollama) or `anthropic` (Claude).
+For Claude,
+replace `openai` with `anthropic` and set `RUNIC_RAG_LLM_PROVIDER=anthropic` and
+`ANTHROPIC_API_KEY`. `anthropic` includes the OpenAI package, because the embeddings use it.
+
 In-process (default, heavy — pulls torch):
 
 ```bash
-uv add 'runic-rag-docling[local]'
+uv add 'runic-rag-docling[local,openai]'
 ```
 
 Lightweight client against a `docling-serve` instance:
 
 ```bash
-uv add 'runic-rag-docling[server]'
+uv add 'runic-rag-docling[server,openai]'
 ```
 
 ## Usage

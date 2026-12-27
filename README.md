@@ -318,7 +318,7 @@ extractors, or retrievers — and the optional **`runic-rag-docling`** add-on pl
 layout-aware parsing and chunking of PDFs and office documents.
 
 ```bash
-uv add "runic-py[graphrag,falkordb]"   # Graph-RAG extras + a backend driver
+uv add "runic-py[graphrag-openai,falkordb]"   # Graph-RAG extras + a backend driver
 ```
 
 > [!NOTE]
@@ -346,10 +346,10 @@ dependency** — you only pull in what you use.
 | Amazon Neptune Analytics | `neptune-analytics` | `boto3` |
 | RelateDB | `relatedb` | `neo4j` (Bolt) |
 | All backends | `all` | all of the above |
-| Graph-RAG | `graphrag` | `pydantic-ai`, `pypdfium2` (combine with a backend) |
-| PyMuPDF as PDF reader (AGPL) | `graphrag-pymupdf` | `pymupdf` (combine with `graphrag`) |
-| Graph-RAG with Claude | `graphrag-anthropic` | `pydantic-ai` with `anthropic` (combine with `graphrag`) |
-| Graph-RAG with `.xlsx` tables | `graphrag-tables` | `openpyxl` (combine with `graphrag`) |
+| Graph-RAG with OpenAI or Ollama | `graphrag-openai` | `graphrag`, `pydantic-ai` with `openai` (combine with a backend) |
+| PyMuPDF as PDF reader (AGPL) | `graphrag-pymupdf` | `pymupdf` (combine with `graphrag-openai`) |
+| Graph-RAG with Claude | `graphrag-anthropic` | `graphrag-openai`, `pydantic-ai` with `anthropic` (combine with a backend) |
+| Graph-RAG with `.xlsx` tables | `graphrag-tables` | `openpyxl` (combine with `graphrag-openai`) |
 
 ```bash
 uv add "runic-py[falkordb]"   # FalkorDB
@@ -361,7 +361,7 @@ uv add "runic-py[neptune]"    # Amazon Neptune Database (Bolt + IAM auth)
 uv add "runic-py[neptune-analytics]"   # Amazon Neptune Analytics (HTTPS)
 uv add "runic-py[relatedb]"   # RelateDB (Bolt)
 uv add "runic-py[all]"        # everything
-uv add "runic-py[graphrag,falkordb]"   # Graph-RAG SDK + a backend driver
+uv add "runic-py[graphrag-openai,falkordb]"   # Graph-RAG SDK + a backend driver
 ```
 
 > [!NOTE]

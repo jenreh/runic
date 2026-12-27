@@ -10,7 +10,7 @@ Prerequisites
 -------------
 * The Docling extra installed (heavy — pulls torch)::
 
-      uv add 'runic-rag-docling[local]'
+      uv add 'runic-rag-docling[local,openai]'
 
 * A running FalkorDB on ``localhost:6379`` (the default backend)::
 

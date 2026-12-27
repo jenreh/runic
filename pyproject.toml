@@ -36,12 +36,19 @@ all = [
     "boto3>=1.34,<2.0",
 ]
 graphrag = [
-    "pydantic-ai-slim[openai]>=2.84.0",
     "pydantic-settings>=2.16.4",
     "pypdfium2>=4.30.0,<6.0.0",
     "pyyaml>=6.0.2",
 ]
-graphrag-anthropic = ["pydantic-ai-slim[anthropic]>=2.84.0"]
+graphrag-openai = [
+    "runic-py[graphrag]",
+    "pydantic-ai-slim[openai]>=2.84.0",
+]
+# runic.rag needs the openai package for every provider: embeddings use it.
+graphrag-anthropic = [
+    "runic-py[graphrag-openai]",
+    "pydantic-ai-slim[anthropic]>=2.84.0",
+]
 # PyMuPDF is AGPL-3.0 or commercial, so it is never part of another extra.
 graphrag-pymupdf = ["pymupdf>=2.3"]
 graphrag-tables = ["openpyxl>=3.1"]

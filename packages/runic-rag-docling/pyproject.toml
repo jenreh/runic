@@ -20,6 +20,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# The model provider: pick one. ``anthropic`` includes ``openai`` for embeddings.
+openai = ["runic-py[graphrag-openai]"]
+anthropic = ["runic-py[graphrag-anthropic]"]
 local = ["docling>=2.159.2"]
 server = ["httpx>=0.29.0", "docling-core[chunking]>=2.110.0"]
 
@@ -29,6 +32,7 @@ Repository = "https://github.com/jenreh/runic"
 
 [dependency-groups]
 dev = [
+    "runic-py[graphrag-openai]",
     "bump-my-version==1.9.0",
     "pytest>=9.2.0",
     "pytest-httpserver>=1.2.1",

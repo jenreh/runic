@@ -2463,13 +2463,21 @@ falkordb = [
     { name = "falkordb" },
 ]
 graphrag = [
-    { name = "pydantic-ai-slim", extra = ["openai"] },
     { name = "pydantic-settings" },
     { name = "pypdfium2" },
     { name = "pyyaml" },
 ]
 graphrag-anthropic = [
-    { name = "pydantic-ai-slim", extra = ["anthropic"] },
+    { name = "pydantic-ai-slim", extra = ["anthropic", "openai"] },
+    { name = "pydantic-settings" },
+    { name = "pypdfium2" },
+    { name = "pyyaml" },
+]
+graphrag-openai = [
+    { name = "pydantic-ai-slim", extra = ["openai"] },
+    { name = "pydantic-settings" },
+    { name = "pypdfium2" },
+    { name = "pyyaml" },
 ]
 graphrag-pymupdf = [
     { name = "pymupdf" },
@@ -2547,15 +2555,17 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"], marker = "extra == 'age-binary'", specifier = ">=3.3.4,<4.0.0" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'all'", specifier = ">=3.3.4,<4.0.0" },
     { name = "pydantic-ai-slim", extras = ["anthropic"], marker = "extra == 'graphrag-anthropic'", specifier = ">=2.84.0" },
-    { name = "pydantic-ai-slim", extras = ["openai"], marker = "extra == 'graphrag'", specifier = ">=2.84.0" },
+    { name = "pydantic-ai-slim", extras = ["openai"], marker = "extra == 'graphrag-openai'", specifier = ">=2.84.0" },
     { name = "pydantic-settings", marker = "extra == 'graphrag'", specifier = ">=2.16.4" },
     { name = "pymupdf", marker = "extra == 'graphrag-pymupdf'", specifier = ">=2.3" },
     { name = "pypdfium2", marker = "extra == 'graphrag'", specifier = ">=4.30.0,<6.0.0" },
     { name = "pyyaml", marker = "extra == 'graphrag'", specifier = ">=6.0.2" },
+    { name = "runic-py", extras = ["graphrag"], marker = "extra == 'graphrag-openai'" },
+    { name = "runic-py", extras = ["graphrag-openai"], marker = "extra == 'graphrag-anthropic'" },
     { name = "shellingham", specifier = ">=1.5.0,<2.0.0" },
     { name = "typer", specifier = ">=0.26.0,<0.31.0" },
 ]
-provides-extras = ["falkordb", "neo4j", "memgraph", "arcadedb", "age", "age-binary", "all", "graphrag", "graphrag-anthropic", "graphrag-pymupdf", "graphrag-tables", "neptune", "neptune-analytics", "relatedb"]
+provides-extras = ["falkordb", "neo4j", "memgraph", "arcadedb", "age", "age-binary", "all", "graphrag", "graphrag-openai", "graphrag-anthropic", "graphrag-pymupdf", "graphrag-tables", "neptune", "neptune-analytics", "relatedb"]
 
 [package.metadata.requires-dev]
 dev = [

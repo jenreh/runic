@@ -263,7 +263,7 @@ A `PdfReader` reads the text of a PDF page by page. runic ships two:
 Install the second one only if its licence fits your project:
 
 ```bash
-uv add "runic-py[graphrag,graphrag-pymupdf]"
+uv add "runic-py[graphrag-openai,graphrag-pymupdf]"
 export RUNIC_RAG_PDF_BACKEND=pymupdf
 ```
 

@@ -66,7 +66,7 @@ def _build_anthropic_model(settings: RagSettings) -> Model:
     except ImportError as exc:
         raise ConfigError(
             "llm_provider='anthropic' needs the anthropic package: "
-            "pip install 'runic-py[graphrag,graphrag-anthropic]'"
+            "pip install 'runic-py[graphrag-anthropic]'"
         ) from exc
     provider = AnthropicProvider(api_key=settings.anthropic_api_key.get_secret_value())
     return AnthropicModel(settings.llm_model, provider=provider)

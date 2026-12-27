@@ -21,11 +21,20 @@ The `graphrag` extra no longer installs PyMuPDF, which is licensed under the AGP
 runic now reads PDF files with pypdfium2.
 
 - If your own code imports `pymupdf` or `fitz`, add the dependency yourself.
-- To keep PyMuPDF as the reader, install `runic-py[graphrag,graphrag-pymupdf]` and set
+- To keep PyMuPDF as the reader, install `runic-py[graphrag-openai,graphrag-pymupdf]` and set
   `RUNIC_RAG_PDF_BACKEND=pymupdf`.
 - The two libraries do not return exactly the same text. If you ingest a PDF again with
   pypdfium2, runic sees a changed text, replaces the old chunks and asks the model
   again.
+
+## After 0.9.1: the OpenAI package has its own extra
+
+The `graphrag` extra no longer installs the OpenAI client. Install
+`runic-py[graphrag-openai]` in its place, also if you use Ollama. `graphrag-anthropic`
+now includes both `graphrag` and `graphrag-openai`.
+
+`runic-rag-docling` no longer picks a provider. Add its `openai` or `anthropic` extra,
+for example `runic-rag-docling[local,openai]`.
 
 ## After 0.9.1: Apache License 2.0
 

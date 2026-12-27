@@ -251,7 +251,7 @@ answers grounded in cited source chunks — extraction, embedding, storage, and
 hybrid retrieval handled for you:
 
 ```bash
-uv add "runic-py[graphrag,falkordb]"   # Graph-RAG extras + a backend driver
+uv add "runic-py[graphrag-openai,falkordb]"   # Graph-RAG extras + a backend driver
 ```
 
 ```python

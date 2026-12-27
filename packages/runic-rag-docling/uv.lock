@@ -59,6 +59,26 @@ wheels = [
 ]
 
 [[package]]
+name = "anthropic"
+version = "2.25.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "anyio" },
+    { name = "docstring-parser" },
+    { name = "httpx2" },
+    { name = "jiter" },
+    { name = "opentelemetry-api" },
+    { name = "pydantic" },
+    { name = "sniffio" },
+    { name = "truststore", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/31/94/a4b57d2f5cf40b4c63b06320da3e382cd7c663b1ebcbdc572916ee46b5cb/anthropic-2.25.0.tar.gz", hash = "sha256:9e0c638dd9a94676220197762e23d85757c2e176e58100b8a3d46d1e99dcd6b5", size = 2526677, upload-time = "2026-12-22T18:34:01.62Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e6/8a/7ac63290666f8aaa5899d4dee6e89cf8d75076160d3c593a8af5c31b89f7/anthropic-2.25.0-py3-none-any.whl", hash = "sha256:59470fb899e8312fccb0b63314d97787f8b5ac2b2298cf4c8c21afd29a010f2e", size = 3326000, upload-time = "2026-12-22T18:33:59.467Z" },
+]
+
+[[package]]
 name = "anyio"
 version = "4.16.0"
 source = { registry = "https://pypi.org/simple" }
@@ -497,6 +517,15 @@ standard = [
     { name = "torchvision" },
     { name = "typer", version = "0.27.3", source = { registry = "https://pypi.org/simple" } },
     { name = "websockets" },
+]
+
+[[package]]
+name = "docstring-parser"
+version = "0.18.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/e0/4d/f332313098c1de1b2d2ff91cf2674415cc7cddab2ca1b01ae29774bd5fdf/docstring_parser-0.18.0.tar.gz", hash = "sha256:292510982205c12b1248696f44959db3cdd1740237a968ea1e2e7a900eeb2015", size = 29341, upload-time = "2026-04-14T04:09:19.867Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a7/5f/ed01f9a3cdffbd5a008556fc7b2a08ddb1cc6ace7effa7340604b1d16699/docstring_parser-0.18.0-py3-none-any.whl", hash = "sha256:b3fcbed555c47d8479be0796ef7e19c2670d428d72e96da63f3a40122860374b", size = 22484, upload-time = "2026-04-14T04:09:18.638Z" },
 ]
 
 [[package]]
@@ -1676,6 +1705,9 @@ wheels = [
 ]
 
 [package.optional-dependencies]
+anthropic = [
+    { name = "anthropic" },
+]
 openai = [
     { name = "openai" },
     { name = "tiktoken" },
@@ -2266,6 +2298,17 @@ dependencies = [
 
 [package.optional-dependencies]
 graphrag = [
+    { name = "pydantic-settings" },
+    { name = "pypdfium2" },
+    { name = "pyyaml" },
+]
+graphrag-anthropic = [
+    { name = "pydantic-ai-slim", extra = ["anthropic", "openai"] },
+    { name = "pydantic-settings" },
+    { name = "pypdfium2" },
+    { name = "pyyaml" },
+]
+graphrag-openai = [
     { name = "pydantic-ai-slim", extra = ["openai"] },
     { name = "pydantic-settings" },
     { name = "pypdfium2" },
@@ -2292,15 +2335,17 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"], marker = "extra == 'age-binary'", specifier = ">=3.3.4,<4.0.0" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'all'", specifier = ">=3.3.4,<4.0.0" },
     { name = "pydantic-ai-slim", extras = ["anthropic"], marker = "extra == 'graphrag-anthropic'", specifier = ">=2.84.0" },
-    { name = "pydantic-ai-slim", extras = ["openai"], marker = "extra == 'graphrag'", specifier = ">=2.84.0" },
+    { name = "pydantic-ai-slim", extras = ["openai"], marker = "extra == 'graphrag-openai'", specifier = ">=2.84.0" },
     { name = "pydantic-settings", marker = "extra == 'graphrag'", specifier = ">=2.16.4" },
     { name = "pymupdf", marker = "extra == 'graphrag-pymupdf'", specifier = ">=2.3" },
     { name = "pypdfium2", marker = "extra == 'graphrag'", specifier = ">=4.30.0,<6.0.0" },
     { name = "pyyaml", marker = "extra == 'graphrag'", specifier = ">=6.0.2" },
+    { name = "runic-py", extras = ["graphrag"], marker = "extra == 'graphrag-openai'" },
+    { name = "runic-py", extras = ["graphrag-openai"], marker = "extra == 'graphrag-anthropic'" },
     { name = "shellingham", specifier = ">=1.5.0,<2.0.0" },
     { name = "typer", specifier = ">=0.26.0,<0.31.0" },
 ]
-provides-extras = ["falkordb", "neo4j", "memgraph", "arcadedb", "age", "age-binary", "all", "graphrag", "graphrag-anthropic", "graphrag-pymupdf", "graphrag-tables", "neptune", "neptune-analytics", "relatedb"]
+provides-extras = ["falkordb", "neo4j", "memgraph", "arcadedb", "age", "age-binary", "all", "graphrag", "graphrag-openai", "graphrag-anthropic", "graphrag-pymupdf", "graphrag-tables", "neptune", "neptune-analytics", "relatedb"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -2345,8 +2390,14 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+anthropic = [
+    { name = "runic-py", extra = ["graphrag-anthropic"] },
+]
 local = [
     { name = "docling" },
+]
+openai = [
+    { name = "runic-py", extra = ["graphrag-openai"] },
 ]
 server = [
     { name = "docling-core", extra = ["chunking"], marker = "extra == 'extra-17-runic-rag-docling-server'" },
@@ -2360,6 +2411,7 @@ dev = [
     { name = "pytest" },
     { name = "pytest-httpserver" },
     { name = "ruff" },
+    { name = "runic-py", extra = ["graphrag-openai"] },
     { name = "setuptools" },
     { name = "ty" },
 ]
@@ -2371,8 +2423,10 @@ requires-dist = [
     { name = "httpx", marker = "extra == 'server'", specifier = ">=0.29.0" },
     { name = "pydantic-settings", specifier = ">=2.16.4" },
     { name = "runic-py", extras = ["graphrag"], editable = "../../" },
+    { name = "runic-py", extras = ["graphrag-anthropic"], marker = "extra == 'anthropic'", editable = "../../" },
+    { name = "runic-py", extras = ["graphrag-openai"], marker = "extra == 'openai'", editable = "../../" },
 ]
-provides-extras = ["local", "server"]
+provides-extras = ["openai", "anthropic", "local", "server"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -2381,6 +2435,7 @@ dev = [
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-httpserver", specifier = ">=1.2.1" },
     { name = "ruff", specifier = ">=0.17.8" },
+    { name = "runic-py", extras = ["graphrag-openai"], editable = "../../" },
     { name = "setuptools", specifier = ">=84.2.1" },
     { name = "ty", specifier = ">=1.5.0" },
 ]

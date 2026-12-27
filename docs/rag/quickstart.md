@@ -12,10 +12,10 @@ graph store you change only the settings or the driver — see
 ## Installation
 
 ```bash
-uv add "runic-py[graphrag,falkordb]"   # or: pip install "runic-py[graphrag,falkordb]"
+uv add "runic-py[graphrag-openai,falkordb]"   # or: pip install "runic-py[graphrag-openai,falkordb]"
 ```
 
-The `graphrag` extra pulls in the LLM, embedding, and document-parsing
+The `graphrag-openai` extra pulls in the LLM, embedding, and document-parsing
 dependencies; `falkordb` adds the backend driver (swap for `neo4j` to target
 Neo4j instead). Start a local FalkorDB instance for this example:
 
