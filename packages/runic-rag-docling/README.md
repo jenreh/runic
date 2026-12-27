@@ -50,7 +50,7 @@ rag.bootstrap_schema()
 report = rag.ingest_document("whitepaper.pdf")  # Docling parses + chunks the original
 ```
 
-Runnable: [`examples/docling_explicit_wiring.py`](examples/docling_explicit_wiring.py)
+Runnable: [`examples/docling_explicit_wiring.py`](https://github.com/jenreh/runic/blob/main/packages/runic-rag-docling/examples/docling_explicit_wiring.py)
 wires the full stack by hand (no `build_graphrag`).
 
 ### Variant B — `build_graphrag` one-liner (default stack + Docling)
@@ -76,4 +76,4 @@ core `Chunker`).
 (e.g. `RUNIC_DOCLING_MODE=server`, `RUNIC_DOCLING_SERVER_URL=...`,
 `RUNIC_DOCLING_API_KEY=...`, `RUNIC_DOCLING_MAX_TOKENS=512`).
 
-See [`docs/rag/docling.md`](../../docs/rag/docling.md) for the full guide.
+See [`docs/rag/docling.md`](https://runic.rehpoehler.de/en/latest/rag/docling.html) for the full guide.

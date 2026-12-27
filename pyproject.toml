@@ -1,18 +1,47 @@
 [project]
 name = "runic-py"
 version = "0.9.1"
-description = "Graph schema migrations and OGM for Cypher-based graph databases."
+description = "Python OGM and schema migrations for Neo4j, FalkorDB, Memgraph, ArcadeDB, Apache AGE and Amazon Neptune graph databases, with a Graph-RAG SDK."
 readme = "README.md"
 requires-python = ">=3.14"
 license = "Apache-2.0"
 license-files = ["LICENSE.md"]
 authors = [{ name = "Jens Rehpöhler" }]
-keywords = []
+keywords = [
+    "graph-database",
+    "ogm",
+    "object-graph-mapper",
+    "orm",
+    "cypher",
+    "opencypher",
+    "neo4j",
+    "falkordb",
+    "memgraph",
+    "arcadedb",
+    "apache-age",
+    "amazon-neptune",
+    "relatedb",
+    "schema-migration",
+    "database-migrations",
+    "graphrag",
+    "graph-rag",
+    "knowledge-graph",
+    "vector-search",
+    "asyncio",
+]
 classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Framework :: AsyncIO",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Database",
+    "Topic :: Database :: Front-Ends",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
 ]
 
 dependencies = [
@@ -109,7 +138,10 @@ runic = "runic.migrate.cli:app"
 
 [project.urls]
 Homepage = "https://runic.rehpoehler.de"
+Documentation = "https://runic.rehpoehler.de"
 Repository = "https://github.com/jenreh/runic"
+Issues = "https://github.com/jenreh/runic/issues"
+Changelog = "https://github.com/jenreh/runic/releases"
 
 [tool.hatch.build.targets.wheel]
 packages = ["runic"]

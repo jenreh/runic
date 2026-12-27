@@ -1,17 +1,37 @@
 [project]
 name = "runic-rag-docling"
 version = "0.3.0"
-description = "Optional Docling adapters implementing the runic.rag DocumentParser/DocumentChunker ports."
+description = "Docling document parsing and chunking for runic Graph-RAG: ingest PDF, DOCX, PPTX, XLSX and HTML into a knowledge graph."
 readme = "README.md"
 requires-python = ">=3.14"
 license = "Apache-2.0"
 license-files = ["LICENSE.md"]
-authors = [{ name = "Jens Rehpoehler" }]
+authors = [{ name = "Jens Rehpöhler" }]
+keywords = [
+    "docling",
+    "graphrag",
+    "graph-rag",
+    "rag",
+    "retrieval-augmented-generation",
+    "knowledge-graph",
+    "document-parsing",
+    "chunking",
+    "pdf",
+    "graph-database",
+    "llm",
+    "runic",
+]
 classifiers = [
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Database",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: Text Processing",
+    "Typing :: Typed",
 ]
 
 dependencies = [
@@ -30,7 +50,10 @@ server = ["httpx>=0.29.0", "docling-core[chunking]>=2.110.0"]
 
 [project.urls]
 Homepage = "https://runic.rehpoehler.de"
+Documentation = "https://runic.rehpoehler.de/en/latest/rag/docling.html"
 Repository = "https://github.com/jenreh/runic"
+Issues = "https://github.com/jenreh/runic/issues"
+Changelog = "https://github.com/jenreh/runic/releases"
 
 [dependency-groups]
 dev = [
