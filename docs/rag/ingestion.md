@@ -322,8 +322,10 @@ provider's billed usage.
 content-addressed cache keyed by content hash. Re-ingesting unchanged text — or
 a corpus that overlaps a previous run — skips the LLM and embedder entirely.
 Point `cache_dir` at a persistent path to make re-ingestion nearly free. The key also
-holds the provider, the model, the prompt and the ontology, so another model never
-gets the answer of the one before.
+holds what decides the result. For an extraction this is the provider, the model,
+the prompt and the ontology. For an embedding it is the model, the endpoint and the
+document prefix, and for a local model also the dimension. runic logs a warning if
+the graph holds passages that another embedding model wrote.
 
 **Batched embeddings (`embed_batch_size`).** Chunk and entity texts are embedded
 in one `embed_batch` request per group of `embed_batch_size` texts instead of

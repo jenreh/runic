@@ -9,6 +9,7 @@ server is unreachable and tears the graph down afterwards.
 from __future__ import annotations
 
 import logging
+import os
 import secrets
 from collections.abc import Iterator
 
@@ -62,3 +63,15 @@ def falkordb_driver() -> Iterator[object]:
         close = getattr(driver, "close", None)
         if callable(close):
             close()
+
+
+@pytest.fixture
+def clean_rag_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Remove the RUNIC_RAG_* / OPENAI / OLLAMA variables and ignore ``.env``."""
+    for key in list(os.environ):
+        if key.startswith("RUNIC_RAG_") or key in {"OPENAI_API_KEY", "OLLAMA_BASE_URL"}:
+            monkeypatch.delenv(key, raising=False)
+    monkeypatch.setattr(
+        "runic.rag.config.RagSettings.model_config",
+        {**RagSettings.model_config, "env_file": None},
+    )

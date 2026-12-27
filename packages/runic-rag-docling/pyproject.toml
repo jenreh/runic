@@ -35,7 +35,7 @@ classifiers = [
 ]
 
 dependencies = [
-    "runic-py[graphrag]>=0.7.0",
+    "runic-py[graphrag]>=0.10.0",
     "pydantic-settings>=2.16.4",
 ]
 

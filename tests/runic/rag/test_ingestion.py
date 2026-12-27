@@ -101,6 +101,7 @@ class _CountingEmbedder:
         self._inner = FakeEmbedder(dim)
         self.embed_calls = 0
         self.batch_calls = 0
+        self.fingerprint = "counting"
         self._lock = threading.Lock()
 
     @property
@@ -247,14 +248,13 @@ def test_ingest_caches_and_parallelizes(
     assert extractor.calls == calls_after_first
 
 
-def test_a_new_document_prefix_is_not_served_from_the_cache(
+def test_a_new_embedder_fingerprint_is_not_served_from_the_cache(
     rag_settings: RagSettings, tmp_path: object
 ) -> None:
     embedder = _CountingEmbedder(rag_settings.embedding_dim)
-    for prefix in ("", "passage: ", "passage: "):
-        settings = rag_settings.model_copy(
-            update={"cache_dir": str(tmp_path), "embedding_document_prefix": prefix}
-        )
+    settings = rag_settings.model_copy(update={"cache_dir": str(tmp_path)})
+    for fingerprint in ("a", "b", "b"):
+        embedder.fingerprint = fingerprint
         service = IngestionService(
             store=cast("GraphStore", _FakeStore()),
             chunker=cast("Chunker", _make_chunker([])),

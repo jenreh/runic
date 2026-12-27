@@ -8,7 +8,6 @@ commercial licence). Each adapter imports its library only when it reads a file.
 from __future__ import annotations
 
 import importlib
-import logging
 import re
 import threading
 from pathlib import Path
@@ -16,8 +15,6 @@ from types import ModuleType
 
 from runic.rag.exceptions import ConfigError
 from runic.rag.ports import PdfReader
-
-log = logging.getLogger(__name__)
 
 __all__ = ["PyMuPDFReader", "Pypdfium2Reader", "make_pdf_reader"]
 
@@ -41,14 +38,14 @@ class Pypdfium2Reader:
         """Return ``(page_number, text)`` pairs, see the port."""
         pdfium = _require("pypdfium2", extra="graphrag")
         with _PDFIUM_LOCK, pdfium.PdfDocument(str(path)) as doc:
-            results: list[tuple[int, str]] = []
+            raw: list[tuple[int, str]] = []
             for index in _page_indices(len(doc), first_page, last_page):
                 page = doc[index]
                 textpage = page.get_textpage()
-                results.append((index + 1, _join_words(textpage.get_text_range())))
+                raw.append((index + 1, textpage.get_text_range()))
                 textpage.close()
                 page.close()
-        return results
+        return [(number, _join_words(text)) for number, text in raw]
 
 
 class PyMuPDFReader:
@@ -114,4 +111,4 @@ def _page_indices(
     """
     start = 0 if first_page is None else max(first_page - 1, 0)
     end = page_count if last_page is None else min(last_page, page_count)
-    return range(min(start, page_count), max(end, 0))
+    return range(start, end)

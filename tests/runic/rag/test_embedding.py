@@ -11,19 +11,7 @@ from runic.rag.adapters.embedding import OllamaEmbedder, OpenAIEmbedder
 from runic.rag.config import RagSettings
 from runic.rag.exceptions import ConfigError, RagError
 
-
-@pytest.fixture(autouse=True)
-def _clear_rag_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Isolate from RUNIC_RAG_* / OPENAI / OLLAMA vars and any on-disk .env."""
-    import os
-
-    for key in list(os.environ):
-        if key.startswith("RUNIC_RAG_") or key in {"OPENAI_API_KEY", "OLLAMA_BASE_URL"}:
-            monkeypatch.delenv(key, raising=False)
-    monkeypatch.setattr(
-        "runic.rag.config.RagSettings.model_config",
-        {**RagSettings.model_config, "env_file": None},
-    )
+pytestmark = pytest.mark.usefixtures("clean_rag_env")
 
 
 @dataclass

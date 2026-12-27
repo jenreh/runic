@@ -66,6 +66,7 @@ from runic.rag.facts import FactBuilder, convert, count_reasons
 from runic.rag.models import Chunk as ChunkNode
 from runic.rag.ontology import Ontology
 from runic.rag.ports import BlockSplitter, ContentWriter, SubjectExtractor
+from runic.rag.services.compat import StoredModelCheck
 from runic.rag.tables import read_table
 
 if TYPE_CHECKING:
@@ -196,6 +197,7 @@ class IngestionService:
         )
         self._rate_limiter = RateLimiter(settings.requests_per_minute)
         self._cache = ContentCache(settings.cache_dir)
+        self._model_check = StoredModelCheck(store, settings.embedding_model)
         self._entity_types = self._ontology.entity_types()
         spec = self._ontology.spec
         self._facts = FactBuilder(spec) if spec is not None else None
@@ -471,6 +473,7 @@ class IngestionService:
         :class:`~runic.rag.concurrency.RateLimiter`/:class:`BudgetGuard` unit,
         then cached. An all-cached input issues no request at all.
         """
+        self._model_check.run()
         by_text: dict[str, list[float]] = {}
         pending: list[str] = []
         seen: set[str] = set()
@@ -504,11 +507,10 @@ class IngestionService:
     def _embed_cache_key(self, text: str) -> str:
         """The ContentCache key for the embedding of *text*.
 
-        Scoped by model and document prefix, because both change the vector.
+        The embedder says what decides its vectors; one without a ``fingerprint``
+        is known by the model name.
         """
-        prefix = self._settings.embedding_document_prefix
-        model = self._settings.embedding_model
-        scope = f"{model}|{prefix}" if prefix else model
+        scope = getattr(self._embedder, "fingerprint", self._settings.embedding_model)
         return f"embed|{scope}|{text}"
 
     # ── Stage 3+4: resolve canonical keys, then write one unit of work ──────────

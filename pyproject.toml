@@ -68,7 +68,7 @@ graphrag = [
     # The SDK imports Agent; the provider extras add the client libraries.
     "pydantic-ai-slim>=2.84.0",
     "pydantic-settings>=2.16.4",
-    "pypdfium2>=4.30.0,<6.0.0",
+    "pypdfium2>=5.0.0,<6.0.0",
     "pyyaml>=6.0.2",
 ]
 graphrag-openai = [
@@ -79,6 +79,8 @@ graphrag-openai = [
 graphrag-local-embeddings = [
     "runic-py[graphrag]",
     "sentence-transformers>=5.0,<7.0",
+    # Older versions are affected by GHSA-p9cj-vqc4-6qf6.
+    "transformers>=5.25.0",
 ]
 # Anthropic has no embedding model, so Claude comes with local embeddings.
 graphrag-anthropic = [
@@ -127,6 +129,8 @@ dev = [
     "ruff==0.17.8",
     "setuptools==84.2.1",
     "tiktoken==0.14.0",
+    # Listed so that [tool.uv.sources] can pick the CPU build on Linux.
+    "torch==2.16.0",
     "ty==1.5.0",
     "virtualenv==21.19.0",
 ]
@@ -136,6 +140,16 @@ dev = [
 # deepeval caps click below 8.4, but the patched transformers needs 8.4.2
 # (GHSA-p9cj-vqc4-6qf6).
 override-dependencies = ["click>=8.4.2", "rich==15.0.0"]
+
+# The default Linux build of torch brings gigabytes of CUDA libraries, which CI
+# does not need. This changes this repository only, not the published package.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [project.scripts]
 runic = "runic.migrate.cli:app"

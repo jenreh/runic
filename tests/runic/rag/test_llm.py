@@ -10,6 +10,8 @@ from runic.rag.adapters._llm import build_chat_model
 from runic.rag.config import RagSettings
 from runic.rag.exceptions import ConfigError
 
+pytestmark = pytest.mark.usefixtures("clean_rag_env")
+
 
 def _settings(**values: Any) -> RagSettings:
     return RagSettings(_env_file=None, **values)

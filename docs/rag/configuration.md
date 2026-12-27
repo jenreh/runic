@@ -316,9 +316,9 @@ Copy `.env.example` to `.env` and fill in your secrets. A minimal OpenAI + Falko
 # ── LLM + embeddings (OpenAI defaults) ──────────────────────────────
 RUNIC_RAG_LLM_PROVIDER=openai
 RUNIC_RAG_LLM_MODEL=gpt-5.4-nano
-RUNIC_RAG_EMBEDDING_PROVIDER=openai
-RUNIC_RAG_EMBEDDING_MODEL=text-embedding-3-small
-RUNIC_RAG_EMBEDDING_DIM=1536
+# RUNIC_RAG_EMBEDDING_PROVIDER=openai
+# RUNIC_RAG_EMBEDDING_MODEL=text-embedding-3-small
+# RUNIC_RAG_EMBEDDING_DIM=1536
 
 # ── Credentials (unprefixed; required when provider=openai) ──────────
 OPENAI_API_KEY=sk-replace-me

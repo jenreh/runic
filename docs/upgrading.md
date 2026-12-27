@@ -46,6 +46,12 @@ new graph. To keep OpenAI embeddings, install
 `runic-py[graphrag-anthropic,graphrag-openai]` and set
 `RUNIC_RAG_EMBEDDING_PROVIDER=openai`.
 
+If you set an OpenAI `RUNIC_RAG_EMBEDDING_MODEL` or `RUNIC_RAG_EMBEDDING_DIM` without
+the provider, runic now stops with a message that says what to change.
+
+`RUNIC_RAG_EMBEDDING_QUERY_PREFIX` and `RUNIC_RAG_EMBEDDING_DOCUMENT_PREFIX` now also
+apply to the OpenAI and Ollama embedders. Remove them if your model does not expect them.
+
 ## After 0.9.1: Apache License 2.0
 
 runic is now released under the Apache License 2.0. Releases up to and including 0.9.1

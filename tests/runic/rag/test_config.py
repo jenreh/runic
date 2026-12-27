@@ -6,20 +6,7 @@ import pytest
 
 from runic.rag.config import RagSettings, load_settings, reveal_secret
 
-
-@pytest.fixture(autouse=True)
-def _clear_rag_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Remove any RUNIC_RAG_* / OPENAI / OLLAMA vars and ignore on-disk .env."""
-    import os
-
-    for key in list(os.environ):
-        if key.startswith("RUNIC_RAG_") or key in {"OPENAI_API_KEY", "OLLAMA_BASE_URL"}:
-            monkeypatch.delenv(key, raising=False)
-    # Avoid reading a developer's local .env file.
-    monkeypatch.setattr(
-        "runic.rag.config.RagSettings.model_config",
-        {**RagSettings.model_config, "env_file": None},
-    )
+pytestmark = pytest.mark.usefixtures("clean_rag_env")
 
 
 def test_defaults_mirror_env_example() -> None:

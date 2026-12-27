@@ -666,6 +666,15 @@ class GraphStore(PassageReads, ListReads):
         scored.sort(key=lambda s: s.score, reverse=True)
         return scored[:k]
 
+    def embedding_models(self) -> list[str]:
+        """Return the names of the models that embedded the stored passages."""
+        result = self._driver.execute(
+            "MATCH (c:Chunk) WHERE c.embedding_model IS NOT NULL "
+            "RETURN DISTINCT c.embedding_model AS model",
+            {},
+        )
+        return [str(row[0]) for row in result.rows]
+
     # ── Hydration / traversal ─────────────────────────────────────────────────────
 
     def get_entities(self, keys: list[str]) -> list[EntityHit]:

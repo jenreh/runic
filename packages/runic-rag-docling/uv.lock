@@ -2306,6 +2306,7 @@ dependencies = [
 
 [package.optional-dependencies]
 graphrag = [
+    { name = "pydantic-ai-slim" },
     { name = "pydantic-settings" },
     { name = "pypdfium2" },
     { name = "pyyaml" },
@@ -2316,12 +2317,15 @@ graphrag-anthropic = [
     { name = "pypdfium2" },
     { name = "pyyaml" },
     { name = "sentence-transformers" },
+    { name = "transformers" },
 ]
 graphrag-local-embeddings = [
+    { name = "pydantic-ai-slim" },
     { name = "pydantic-settings" },
     { name = "pypdfium2" },
     { name = "pyyaml" },
     { name = "sentence-transformers" },
+    { name = "transformers" },
 ]
 graphrag-openai = [
     { name = "pydantic-ai-slim", extra = ["openai"] },
@@ -2349,17 +2353,19 @@ requires-dist = [
     { name = "psycopg", marker = "extra == 'age'", specifier = ">=3.3.4,<4.0.0" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'age-binary'", specifier = ">=3.3.4,<4.0.0" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'all'", specifier = ">=3.3.4,<4.0.0" },
+    { name = "pydantic-ai-slim", marker = "extra == 'graphrag'", specifier = ">=2.84.0" },
     { name = "pydantic-ai-slim", extras = ["anthropic"], marker = "extra == 'graphrag-anthropic'", specifier = ">=2.84.0" },
     { name = "pydantic-ai-slim", extras = ["openai"], marker = "extra == 'graphrag-openai'", specifier = ">=2.84.0" },
     { name = "pydantic-settings", marker = "extra == 'graphrag'", specifier = ">=2.16.4" },
     { name = "pymupdf", marker = "extra == 'graphrag-pymupdf'", specifier = ">=2.3" },
-    { name = "pypdfium2", marker = "extra == 'graphrag'", specifier = ">=4.30.0,<6.0.0" },
+    { name = "pypdfium2", marker = "extra == 'graphrag'", specifier = ">=5.0.0,<6.0.0" },
     { name = "pyyaml", marker = "extra == 'graphrag'", specifier = ">=6.0.2" },
     { name = "runic-py", extras = ["graphrag"], marker = "extra == 'graphrag-local-embeddings'" },
     { name = "runic-py", extras = ["graphrag"], marker = "extra == 'graphrag-openai'" },
     { name = "runic-py", extras = ["graphrag-local-embeddings"], marker = "extra == 'graphrag-anthropic'" },
     { name = "sentence-transformers", marker = "extra == 'graphrag-local-embeddings'", specifier = ">=5.0,<7.0" },
     { name = "shellingham", specifier = ">=1.5.0,<2.0.0" },
+    { name = "transformers", marker = "extra == 'graphrag-local-embeddings'", specifier = ">=5.25.0" },
     { name = "typer", specifier = ">=0.26.0,<0.31.0" },
 ]
 provides-extras = ["falkordb", "neo4j", "memgraph", "arcadedb", "age", "age-binary", "all", "graphrag", "graphrag-openai", "graphrag-local-embeddings", "graphrag-anthropic", "graphrag-pymupdf", "graphrag-tables", "neptune", "neptune-analytics", "relatedb"]
@@ -2393,6 +2399,8 @@ dev = [
     { name = "ruff", specifier = "==0.17.8" },
     { name = "setuptools", specifier = "==84.2.1" },
     { name = "tiktoken", specifier = "==0.14.0" },
+    { name = "torch", marker = "sys_platform != 'linux'", specifier = "==2.16.0" },
+    { name = "torch", marker = "sys_platform == 'linux'", specifier = "==2.16.0", index = "https://download.pytorch.org/whl/cpu" },
     { name = "ty", specifier = "==1.5.0" },
     { name = "virtualenv", specifier = "==21.19.0" },
 ]

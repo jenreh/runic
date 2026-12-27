@@ -79,6 +79,16 @@ class _BaseEmbedder:
         self._model = settings.embedding_model
         self._dim = settings.embedding_dim
         self._client = client
+        self._query_prefix = settings.embedding_query_prefix
+        self._document_prefix = settings.embedding_document_prefix
+
+    @property
+    def fingerprint(self) -> str:
+        """What decides a document vector; a part of the cache key."""
+        parts = [self._model, self._endpoint, self._document_prefix]
+        return "|".join(part for part in parts if part)
+
+    _endpoint: str = ""
 
     @property
     def dimension(self) -> int:
@@ -86,11 +96,14 @@ class _BaseEmbedder:
         return self._dim
 
     def embed(self, text: str) -> list[float]:
-        """Embed a single string."""
-        return self.embed_batch([text])[0]
+        """Embed a question."""
+        return self._request([self._query_prefix + text])[0]
 
     def embed_batch(self, texts: list[str]) -> list[list[float]]:
-        """Embed many strings in one request; result order matches *texts*."""
+        """Embed documents in one request; result order matches *texts*."""
+        return self._request([self._document_prefix + text for text in texts])
+
+    def _request(self, texts: list[str]) -> list[list[float]]:
         if not texts:
             return []
         from openai import OpenAIError
@@ -145,6 +158,7 @@ class OpenAIEmbedder(_BaseEmbedder):
         self, settings: RagSettings, *, client: _EmbeddingsClient | None = None
     ) -> None:
         super().__init__(settings, client or self._build_client(settings))
+        self._endpoint = settings.openai_base_url or ""
 
     @staticmethod
     def _build_client(settings: RagSettings) -> OpenAI:
@@ -166,6 +180,8 @@ class OllamaEmbedder(_BaseEmbedder):
         self, settings: RagSettings, *, client: _EmbeddingsClient | None = None
     ) -> None:
         super().__init__(settings, client or self._build_client(settings))
+        url = settings.ollama_base_url or _DEFAULT_OLLAMA_BASE_URL
+        self._endpoint = f"ollama|{url}"
 
     @staticmethod
     def _build_client(settings: RagSettings) -> OpenAI:

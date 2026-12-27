@@ -18,6 +18,7 @@ import re
 from pathlib import Path
 
 from runic.rag.adapters.pdf import make_pdf_reader
+from runic.rag.config import RagSettings
 from runic.rag.domain import Block, ParsedDocument
 from runic.rag.ports import PdfReader
 
@@ -88,7 +89,7 @@ def load_pdf(
     *first_page* and *last_page* are 1-based and inclusive (matching how people
     refer to PDF pages); ``None`` means "from the start" / "to the end". Pages
     are joined with a blank line and the whole result is whitespace-normalized.
-    Without *reader* pypdfium2 reads the file.
+    Without *reader* the setting ``pdf_backend`` names the adapter.
     """
     pages = load_pdf_pages(
         path, first_page=first_page, last_page=last_page, reader=reader
@@ -108,10 +109,10 @@ def load_pdf_pages(
 
     Each page's text is whitespace-normalized independently so callers can do
     page-aware or bounded ingestion. *first_page* / *last_page* are 1-based and
-    inclusive; out-of-range bounds are clamped to the document. Without *reader*
-    pypdfium2 reads the file.
+    inclusive; out-of-range bounds are clamped to the document. Without *reader* the
+    setting ``pdf_backend`` names the adapter.
     """
-    reader = reader or make_pdf_reader()
+    reader = reader or make_pdf_reader(RagSettings().pdf_backend)
     pages = reader.read_pages(path, first_page=first_page, last_page=last_page)
     results = [(number, normalize_whitespace(text)) for number, text in pages]
     log.debug("Loaded PDF %s (%d pages)", path, len(results))

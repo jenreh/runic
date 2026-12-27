@@ -9,7 +9,9 @@ front of the text get it from ``embedding_query_prefix`` and
 
 from __future__ import annotations
 
+import functools
 import logging
+import threading
 from typing import Any, Protocol
 
 from runic.rag.config import RagSettings
@@ -26,6 +28,28 @@ class _Model(Protocol):
     def encode(self, inputs: list[str], **kwargs: Any) -> Any: ...
 
 
+_LOAD_LOCK = threading.Lock()
+
+
+@functools.cache
+def _load(name: str) -> _Model:
+    """Load *name* once per process; the package is optional."""
+    try:
+        from sentence_transformers import (  # ty: ignore[import-not-found]
+            SentenceTransformer,
+        )
+    except ImportError as exc:
+        raise ConfigError(
+            "embedding_provider='sentence-transformers' needs the "
+            "sentence-transformers package: "
+            "pip install 'runic-py[graphrag-local-embeddings]'"
+        ) from exc
+    try:
+        return SentenceTransformer(name)
+    except (OSError, ValueError) as exc:
+        raise ConfigError(f"Cannot load embedding model {name!r}: {exc}") from exc
+
+
 class SentenceTransformerEmbedder:
     """Opt-in embedder that runs an open model locally.
 
@@ -38,25 +62,12 @@ class SentenceTransformerEmbedder:
         self._dim = settings.embedding_dim
         self._query_prefix = settings.embedding_query_prefix
         self._document_prefix = settings.embedding_document_prefix
-        self._model = model or self._load(self._name)
+        self._model = model
 
-    @staticmethod
-    def _load(name: str) -> _Model:
-        """Load *name*; the import is lazy because the package is optional."""
-        try:
-            from sentence_transformers import (  # ty: ignore[import-not-found]
-                SentenceTransformer,
-            )
-        except ImportError as exc:
-            raise ConfigError(
-                "embedding_provider='sentence-transformers' needs the "
-                "sentence-transformers package: "
-                "pip install 'runic-py[graphrag-local-embeddings]'"
-            ) from exc
-        try:
-            return SentenceTransformer(name)
-        except (OSError, ValueError) as exc:
-            raise ConfigError(f"Cannot load embedding model {name!r}: {exc}") from exc
+    @property
+    def fingerprint(self) -> str:
+        """What decides a document vector; a part of the cache key."""
+        return f"sentence-transformers|{self._name}|{self._dim}|{self._document_prefix}"
 
     @property
     def dimension(self) -> int:
@@ -74,10 +85,13 @@ class SentenceTransformerEmbedder:
         return self._encode(texts, self._document_prefix)
 
     def _encode(self, texts: list[str], prefix: str) -> list[list[float]]:
+        with _LOAD_LOCK:
+            model = self._model = self._model or _load(self._name)
         try:
-            encoded = self._model.encode(
+            encoded = model.encode(
                 texts,
-                prompt=prefix,
+                # None keeps the default prompt of the model.
+                prompt=prefix or None,
                 normalize_embeddings=True,
                 show_progress_bar=False,
             )

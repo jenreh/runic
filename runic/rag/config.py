@@ -17,6 +17,8 @@ from dotenv import load_dotenv
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from runic.rag.exceptions import ConfigError
+
 log = logging.getLogger(__name__)
 
 __all__ = [
@@ -194,6 +196,7 @@ class RagSettings(BaseSettings):
         """Embed locally for Anthropic and pick a model that fits the provider."""
         explicit = set(self.model_fields_set)
         if self.llm_provider == "anthropic" and "embedding_provider" not in explicit:
+            self._reject_leftover_openai_settings(explicit)
             self.embedding_provider = "sentence-transformers"
         if self.embedding_provider != "sentence-transformers":
             return self
@@ -202,6 +205,23 @@ class RagSettings(BaseSettings):
         if "embedding_dim" not in explicit:
             self.embedding_dim = _LOCAL_EMBEDDING_DIM
         return self
+
+    def _reject_leftover_openai_settings(self, explicit: set[str]) -> None:
+        """Stop if the settings still describe an OpenAI embedding model."""
+        if "embedding_model" in explicit:
+            leftover = self.embedding_model.startswith("text-embedding-")
+        else:
+            leftover = (
+                "embedding_dim" in explicit
+                and self.embedding_dim != _LOCAL_EMBEDDING_DIM
+            )
+        if leftover:
+            raise ConfigError(
+                "With llm_provider='anthropic' embeddings are now created locally, "
+                "but the embedding settings are those of an OpenAI model. Set "
+                "RUNIC_RAG_EMBEDDING_PROVIDER=openai to keep it, or remove "
+                "RUNIC_RAG_EMBEDDING_MODEL and RUNIC_RAG_EMBEDDING_DIM."
+            )
 
 
 def reveal_secret(secret: SecretStr | None) -> str:

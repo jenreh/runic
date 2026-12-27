@@ -13,16 +13,7 @@ from runic.rag.adapters.local_embedding import SentenceTransformerEmbedder
 from runic.rag.config import RagSettings
 from runic.rag.exceptions import ConfigError, RagError
 
-
-@pytest.fixture(autouse=True)
-def _clear_rag_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    for key in list(os.environ):
-        if key.startswith("RUNIC_RAG_"):
-            monkeypatch.delenv(key, raising=False)
-    monkeypatch.setattr(
-        "runic.rag.config.RagSettings.model_config",
-        {**RagSettings.model_config, "env_file": None},
-    )
+pytestmark = pytest.mark.usefixtures("clean_rag_env")
 
 
 class _FakeModel:
@@ -115,8 +106,40 @@ def test_model_error_becomes_rag_error() -> None:
 def test_missing_package_names_the_extra(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(sys.modules, "sentence_transformers", None)
 
+    embedder = SentenceTransformerEmbedder(_settings(embedding_model="not/installed"))
+
     with pytest.raises(ConfigError, match="graphrag-local-embeddings"):
-        SentenceTransformerEmbedder(_settings())
+        embedder.embed("Frage")
+
+
+@pytest.mark.parametrize(
+    "leftover",
+    [{"embedding_model": "text-embedding-3-large"}, {"embedding_dim": 1536}],
+)
+def test_leftover_openai_settings_are_named(leftover: dict[str, Any]) -> None:
+    with pytest.raises(ConfigError, match="RUNIC_RAG_EMBEDDING_PROVIDER=openai"):
+        RagSettings(llm_provider="anthropic", **leftover)
+
+
+def test_an_empty_prefix_keeps_the_default_prompt_of_the_model() -> None:
+    model = _FakeModel()
+
+    SentenceTransformerEmbedder(_settings(), model=model).embed("Frage")
+
+    assert model.calls[0][1]["prompt"] is None
+
+
+def test_the_fingerprint_follows_the_dimension_and_the_prefix() -> None:
+    prints = {
+        SentenceTransformerEmbedder(_settings(**kwargs)).fingerprint
+        for kwargs in (
+            {},
+            {"embedding_dim": 768},
+            {"embedding_document_prefix": "passage: "},
+        )
+    }
+
+    assert len(prints) == 3
 
 
 def test_anthropic_stack_imports_without_openai() -> None:
