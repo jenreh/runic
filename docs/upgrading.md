@@ -31,10 +31,20 @@ runic now reads PDF files with pypdfium2.
 
 The `graphrag` extra no longer installs the OpenAI client. Install
 `runic-py[graphrag-openai]` in its place, also if you use Ollama. `graphrag-anthropic`
-now includes both `graphrag` and `graphrag-openai`.
+no longer installs the OpenAI package.
 
 `runic-rag-docling` no longer picks a provider. Add its `openai` or `anthropic` extra,
 for example `runic-rag-docling[local,openai]`.
+
+## After 0.9.1: Claude uses local embeddings
+
+With `RUNIC_RAG_LLM_PROVIDER=anthropic`, runic now creates the embeddings on your own
+machine with `BAAI/bge-m3` (1024 dimensions). The first run downloads the model.
+
+Vectors from different models cannot be compared, so ingest your documents again into a
+new graph. To keep OpenAI embeddings, install
+`runic-py[graphrag-anthropic,graphrag-openai]` and set
+`RUNIC_RAG_EMBEDDING_PROVIDER=openai`.
 
 ## After 0.9.1: Apache License 2.0
 

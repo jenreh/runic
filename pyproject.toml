@@ -44,9 +44,14 @@ graphrag-openai = [
     "runic-py[graphrag]",
     "pydantic-ai-slim[openai]>=2.84.0",
 ]
-# runic.rag needs the openai package for every provider: embeddings use it.
+# Embeddings that run on the own machine; combine with any model provider.
+graphrag-local-embeddings = [
+    "runic-py[graphrag]",
+    "sentence-transformers>=5.0,<7.0",
+]
+# Anthropic has no embedding model, so Claude comes with local embeddings.
 graphrag-anthropic = [
-    "runic-py[graphrag-openai]",
+    "runic-py[graphrag-local-embeddings]",
     "pydantic-ai-slim[anthropic]>=2.84.0",
 ]
 # PyMuPDF is AGPL-3.0 or commercial, so it is never part of another extra.

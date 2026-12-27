@@ -390,14 +390,20 @@ class GraphRAG:
     def _build_embedder(settings: RagSettings) -> Any:
         """Create the embedder for the configured embedding provider.
 
-        Mirrors :meth:`_build_driver`: ``embedding_provider="ollama"`` selects the
-        local :class:`~runic.rag.adapters.OllamaEmbedder`, otherwise the
-        :class:`~runic.rag.adapters.OpenAIEmbedder`. This lets the
-        batteries-included path run fully offline against Ollama without dropping
-        down to the explicit constructor.
+        Mirrors :meth:`_build_driver`: ``embedding_provider`` selects
+        :class:`~runic.rag.adapters.OllamaEmbedder`,
+        :class:`~runic.rag.adapters.SentenceTransformerEmbedder` or the default
+        :class:`~runic.rag.adapters.OpenAIEmbedder`, independently of the model
+        provider.
         """
-        from runic.rag.adapters import OllamaEmbedder, OpenAIEmbedder
+        from runic.rag.adapters import (
+            OllamaEmbedder,
+            OpenAIEmbedder,
+            SentenceTransformerEmbedder,
+        )
 
+        if settings.embedding_provider == "sentence-transformers":
+            return SentenceTransformerEmbedder(settings)
         if settings.embedding_provider == "ollama":
             return OllamaEmbedder(settings)
         return OpenAIEmbedder(settings)

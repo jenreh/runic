@@ -504,9 +504,9 @@ default extractor is `OntologyExtractor`, and `OntologyQuestions` is the
 `QuestionReader`.
 
 ::: info
-`CrossEncoderReranker` and `OllamaEmbedder` are exported, opt-in alternatives —
-they are **not** wired by `with_defaults()`. Pass them to the constructor (or
-set `RUNIC_RAG_EMBEDDING_PROVIDER=ollama` for the embedder) to use them.
+`CrossEncoderReranker`, `OllamaEmbedder` and `SentenceTransformerEmbedder` are
+exported alternatives. Pass them to the constructor, or choose the embedder with
+`RUNIC_RAG_EMBEDDING_PROVIDER` (`ollama` or `sentence-transformers`).
 :::
 
 The `DocumentParser` and `DocumentChunker` ports have **no built-in core

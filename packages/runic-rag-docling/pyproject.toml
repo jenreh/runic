@@ -20,9 +20,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# The model provider: pick one. ``anthropic`` includes ``openai`` for embeddings.
+# The model provider: pick one. ``anthropic`` brings local embeddings with it;
+# ``local-embeddings`` adds them to ``openai``.
 openai = ["runic-py[graphrag-openai]"]
 anthropic = ["runic-py[graphrag-anthropic]"]
+local-embeddings = ["runic-py[graphrag-local-embeddings]"]
 local = ["docling>=2.159.2"]
 server = ["httpx>=0.29.0", "docling-core[chunking]>=2.110.0"]
 

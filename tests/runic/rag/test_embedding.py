@@ -201,7 +201,7 @@ def test_openai_builds_client_with_credentials(monkeypatch: pytest.MonkeyPatch) 
         captured.update(kwargs)
         return _FakeClient(_FakeEmbeddings(dim=4))
 
-    monkeypatch.setattr("runic.rag.adapters.embedding.OpenAI", fake_openai)
+    monkeypatch.setattr("openai.OpenAI", fake_openai)
     OpenAIEmbedder(_settings(openai_base_url="https://proxy.example/v1"))
     assert captured["api_key"] == "sk-test"
     assert captured["base_url"] == "https://proxy.example/v1"
@@ -216,7 +216,7 @@ def test_ollama_builds_client_with_default_base_url(
         captured.update(kwargs)
         return _FakeClient(_FakeEmbeddings(dim=4))
 
-    monkeypatch.setattr("runic.rag.adapters.embedding.OpenAI", fake_openai)
+    monkeypatch.setattr("openai.OpenAI", fake_openai)
     OllamaEmbedder(_settings(ollama_base_url=None))
     assert captured["api_key"] == "ollama"
     assert captured["base_url"] == "http://localhost:11434/v1"
@@ -229,6 +229,6 @@ def test_ollama_honours_configured_base_url(monkeypatch: pytest.MonkeyPatch) -> 
         captured.update(kwargs)
         return _FakeClient(_FakeEmbeddings(dim=4))
 
-    monkeypatch.setattr("runic.rag.adapters.embedding.OpenAI", fake_openai)
+    monkeypatch.setattr("openai.OpenAI", fake_openai)
     OllamaEmbedder(_settings(OLLAMA_BASE_URL="http://ollama.local:11434/v1"))
     assert captured["base_url"] == "http://ollama.local:11434/v1"

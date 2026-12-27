@@ -18,13 +18,13 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Protocol
 
-from openai import OpenAI, OpenAIError
-
 from runic.rag.config import RagSettings
 from runic.rag.exceptions import ConfigError, RagError
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+
+    from openai import OpenAI
 
 log = logging.getLogger(__name__)
 
@@ -34,6 +34,18 @@ __all__ = [
 ]
 
 _DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434/v1"
+
+
+def _openai_client(*, api_key: str, base_url: str | None) -> OpenAI:
+    """Return an OpenAI client; the import is lazy because it is optional."""
+    try:
+        from openai import OpenAI
+    except ImportError as exc:
+        raise ConfigError(
+            "This embedding provider needs the openai package: "
+            "pip install 'runic-py[graphrag-openai]'"
+        ) from exc
+    return OpenAI(api_key=api_key, base_url=base_url)
 
 
 class _EmbeddingResponse(Protocol):
@@ -81,6 +93,8 @@ class _BaseEmbedder:
         """Embed many strings in one request; result order matches *texts*."""
         if not texts:
             return []
+        from openai import OpenAIError
+
         try:
             response = self._client.embeddings.create(
                 model=self._model,
@@ -139,7 +153,7 @@ class OpenAIEmbedder(_BaseEmbedder):
             raise ConfigError(
                 "OPENAI_API_KEY is required when embedding_provider='openai'."
             )
-        return OpenAI(
+        return _openai_client(
             api_key=settings.openai_api_key.get_secret_value(),
             base_url=settings.openai_base_url,
         )
@@ -157,4 +171,4 @@ class OllamaEmbedder(_BaseEmbedder):
     def _build_client(settings: RagSettings) -> OpenAI:
         """Construct an OpenAI-compatible client pointed at the Ollama server."""
         base_url = settings.ollama_base_url or _DEFAULT_OLLAMA_BASE_URL
-        return OpenAI(api_key="ollama", base_url=base_url)
+        return _openai_client(api_key="ollama", base_url=base_url)

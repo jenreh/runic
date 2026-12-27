@@ -35,9 +35,10 @@ The add-on is a separate distribution. Its two Docling extras are mutually
 exclusive, so pick the one that matches how you want to run Docling.
 
 Also pick the model provider: `openai` (OpenAI or Ollama) or `anthropic` (Claude).
-For Claude,
-replace `openai` with `anthropic` and set `RUNIC_RAG_LLM_PROVIDER=anthropic` and
-`ANTHROPIC_API_KEY`. `anthropic` includes the OpenAI package, because the embeddings use it.
+For Claude, replace `openai` with `anthropic` and set `RUNIC_RAG_LLM_PROVIDER=anthropic`
+and `ANTHROPIC_API_KEY`. `anthropic` creates the embeddings locally. To do the same with
+OpenAI, add the `local-embeddings` extra and set
+`RUNIC_RAG_EMBEDDING_PROVIDER=sentence-transformers`.
 
 ```bash
 # In-process (default). Heavy — pulls torch (~3–5 GB). Parses + chunks locally.

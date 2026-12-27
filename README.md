@@ -348,7 +348,8 @@ dependency** — you only pull in what you use.
 | All backends | `all` | all of the above |
 | Graph-RAG with OpenAI or Ollama | `graphrag-openai` | `graphrag`, `pydantic-ai` with `openai` (combine with a backend) |
 | PyMuPDF as PDF reader (AGPL) | `graphrag-pymupdf` | `pymupdf` (combine with `graphrag-openai`) |
-| Graph-RAG with Claude | `graphrag-anthropic` | `graphrag-openai`, `pydantic-ai` with `anthropic` (combine with a backend) |
+| Graph-RAG with Claude | `graphrag-anthropic` | `graphrag-local-embeddings`, `pydantic-ai` with `anthropic` (combine with a backend) |
+| Graph-RAG with local embeddings | `graphrag-local-embeddings` | `graphrag`, `sentence-transformers` (combine with `graphrag-openai`) |
 | Graph-RAG with `.xlsx` tables | `graphrag-tables` | `openpyxl` (combine with `graphrag-openai`) |
 
 ```bash

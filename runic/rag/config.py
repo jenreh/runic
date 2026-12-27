@@ -27,6 +27,8 @@ __all__ = [
 
 
 _ANTHROPIC_MODEL = "claude-haiku-5-5"
+_LOCAL_EMBEDDING_MODEL = "BAAI/bge-m3"
+_LOCAL_EMBEDDING_DIM = 1024
 
 
 class RagSettings(BaseSettings):
@@ -52,9 +54,14 @@ class RagSettings(BaseSettings):
     llm_model: str = "gpt-5.4-nano"
 
     # ── Embeddings ──────────────────────────────────────────────────────────
-    embedding_provider: Literal["openai", "ollama"] = "openai"
+    # "sentence-transformers" runs the model locally and is the default for
+    # Anthropic, which has no embedding model.
+    embedding_provider: Literal["openai", "ollama", "sentence-transformers"] = "openai"
     embedding_model: str = "text-embedding-3-small"
     embedding_dim: int = 1536
+    # Instructions that some local models expect, e.g. "query: " and "passage: ".
+    embedding_query_prefix: str = ""
+    embedding_document_prefix: str = ""
     # Max texts per embed_batch request during ingestion (<=0 → one request).
     embed_batch_size: int = 128
 
@@ -180,6 +187,20 @@ class RagSettings(BaseSettings):
             self.model_fields_set
         ):
             self.llm_model = _ANTHROPIC_MODEL
+        return self
+
+    @model_validator(mode="after")
+    def _default_embedding(self) -> Self:
+        """Embed locally for Anthropic and pick a model that fits the provider."""
+        explicit = set(self.model_fields_set)
+        if self.llm_provider == "anthropic" and "embedding_provider" not in explicit:
+            self.embedding_provider = "sentence-transformers"
+        if self.embedding_provider != "sentence-transformers":
+            return self
+        if "embedding_model" not in explicit:
+            self.embedding_model = _LOCAL_EMBEDDING_MODEL
+        if "embedding_dim" not in explicit:
+            self.embedding_dim = _LOCAL_EMBEDDING_DIM
         return self
 
 

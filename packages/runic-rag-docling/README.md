@@ -10,9 +10,10 @@ Markdown re-parse. The heavy Docling dependency lives only in this add-on; the
 ## Install
 
 Also pick the model provider: `openai` (OpenAI or Ollama) or `anthropic` (Claude).
-For Claude,
-replace `openai` with `anthropic` and set `RUNIC_RAG_LLM_PROVIDER=anthropic` and
-`ANTHROPIC_API_KEY`. `anthropic` includes the OpenAI package, because the embeddings use it.
+For Claude, replace `openai` with `anthropic` and set `RUNIC_RAG_LLM_PROVIDER=anthropic`
+and `ANTHROPIC_API_KEY`. `anthropic` creates the embeddings locally. To do the same with
+OpenAI, add the `local-embeddings` extra and set
+`RUNIC_RAG_EMBEDDING_PROVIDER=sentence-transformers`.
 
 In-process (default, heavy — pulls torch):
 
