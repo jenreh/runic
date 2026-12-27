@@ -16,12 +16,12 @@ classifiers = [
 
 dependencies = [
     "runic-py[graphrag]>=0.7.0",
-    "pydantic-settings>=2.16.2",
+    "pydantic-settings>=2.16.4",
 ]
 
 [project.optional-dependencies]
-local = ["docling>=2.145.0"]
-server = ["httpx>=0.28.1", "docling-core[chunking]>=2.0.0"]
+local = ["docling>=2.159.2"]
+server = ["httpx>=0.29.0", "docling-core[chunking]>=2.110.0"]
 
 [project.urls]
 Homepage = "https://runic.rehpoehler.de"
@@ -29,13 +29,13 @@ Repository = "https://github.com/jenreh/runic"
 
 [dependency-groups]
 dev = [
-    "bump-my-version==1.8.4",
+    "bump-my-version==1.9.0",
     "pytest>=9.2.0",
     "pytest-httpserver>=1.2.1",
-    "httpx>=0.28.1",
-    "ruff>=0.17.6",
+    "httpx>=0.29.0",
+    "ruff>=0.17.8",
     "setuptools>=84.2.1",
-    "ty>=0.0.115",
+    "ty>=1.5.0",
 ]
 
 [tool.bumpversion]
@@ -57,14 +57,6 @@ replace = 'version = "{new_version}"'
 # ``docling`` + torch vs. the light ``docling-core`` client); declaring them as
 # conflicting lets uv resolve each in its own fork instead of together (ADR-022).
 conflicts = [[{ extra = "local" }, { extra = "server" }]]
-
-# Docling and docling-core transitively pin ``typer<0.25``, while the core
-# ``runic-py`` pins ``typer>=0.26`` — an upstream incompatibility (concept §12).
-# These extras are opt-in and never installed for the unit/dev suite (the
-# integration test ``importorskip``s docling), so we force ``typer`` to the
-# core's range to keep the universal lock solvable; the override is inert unless
-# a heavy extra is actually installed against a future, compatible docling.
-override-dependencies = ["typer>=0.26.0,<1.0.0"]
 
 [tool.uv.sources]
 runic-py = { path = "../..", editable = true }

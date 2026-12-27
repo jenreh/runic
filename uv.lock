@@ -290,7 +290,7 @@ wheels = [
 
 [[package]]
 name = "bump-my-version"
-version = "1.8.8"
+version = "1.9.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
@@ -303,9 +303,9 @@ dependencies = [
     { name = "tomlkit" },
     { name = "wcmatch" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b7/59/657999153fc2feb391722e9cba6b69172d09bdbaa68424fbd881b47a73aa/bump_my_version-1.8.8.tar.gz", hash = "sha256:de201b3a0e65c0c9d9b147f27169b9241d011976e52af1a5a042099911a8a9e3", size = 1134686, upload-time = "2026-12-12T17:45:52.305Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ea/ec/18a85ca687d0830773903436f0f448d23dc86de5f3d520baa0f4c2a4f9f0/bump_my_version-1.9.0.tar.gz", hash = "sha256:7983f2da189fb6e84f1eabbda24f09b3bc506ebfdd927838712311f087e4df67", size = 1144906, upload-time = "2026-12-27T15:19:04.275Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4a/e8/b0c0592266bcce69252804782c197e561b80f34a8a2a93e3ffd6958b3453/bump_my_version-1.8.8-py3-none-any.whl", hash = "sha256:0d6effd35c0ca3221ddc594957dba5d21f3db378a204ea85c095d7746328ec42", size = 70898, upload-time = "2026-12-12T17:45:50.91Z" },
+    { url = "https://files.pythonhosted.org/packages/11/10/e76dabe621875049c81b2993050d7806a5b5ea48e5b91024b69c39c670e3/bump_my_version-1.9.0-py3-none-any.whl", hash = "sha256:ff0beb76b92c04a473fdb010e17529e61d970a8fb49e6cac7de26af914c15220", size = 76937, upload-time = "2026-12-27T15:19:03.196Z" },
 ]
 
 [[package]]
@@ -2553,7 +2553,7 @@ requires-dist = [
     { name = "pypdfium2", marker = "extra == 'graphrag'", specifier = ">=4.30.0,<6.0.0" },
     { name = "pyyaml", marker = "extra == 'graphrag'", specifier = ">=6.0.2" },
     { name = "shellingham", specifier = ">=1.5.0,<2.0.0" },
-    { name = "typer", specifier = ">=0.29.0,<0.31.0" },
+    { name = "typer", specifier = ">=0.26.0,<0.31.0" },
 ]
 provides-extras = ["falkordb", "neo4j", "memgraph", "arcadedb", "age", "age-binary", "all", "graphrag", "graphrag-anthropic", "graphrag-pymupdf", "graphrag-tables", "neptune", "neptune-analytics", "relatedb"]
 
@@ -2562,7 +2562,7 @@ dev = [
     { name = "aiohttp", specifier = "==3.14.5" },
     { name = "anyio", specifier = "==4.16.0" },
     { name = "boto3", specifier = "==1.45.8" },
-    { name = "bump-my-version", specifier = "==1.8.8" },
+    { name = "bump-my-version", specifier = "==1.9.0" },
     { name = "certifi", specifier = "==2026.11.20" },
     { name = "deepeval", specifier = "==4.3.7" },
     { name = "detect-secrets", specifier = "==1.5.0" },

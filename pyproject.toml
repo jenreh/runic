@@ -16,7 +16,7 @@ classifiers = [
 ]
 
 dependencies = [
-    "typer>=0.29.0,<0.31.0",
+    "typer>=0.26.0,<0.31.0",
     "mako>=1.4.1,<2.0.0",
     "shellingham>=1.5.0,<2.0.0",
 ]
@@ -60,7 +60,7 @@ dev = [
     "aiohttp==3.14.5",
     "anyio==4.16.0",
     "boto3==1.45.8",
-    "bump-my-version==1.8.8",
+    "bump-my-version==1.9.0",
     "certifi==2026.11.20",
     "deepeval==4.3.7",
     "detect-secrets==1.5.0",
