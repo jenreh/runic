@@ -239,6 +239,7 @@ select = [
 "__init__.py" = ["F401", "I001"]
 # A command line tool that runs git and reports to the terminal.
 "scripts/check_commit_msg.py" = ["S603", "T201"]
+"scripts/github_harden.py" = ["S603", "T201"]
 "test_**.py" = [
     "S101",
     "PLR2004",
