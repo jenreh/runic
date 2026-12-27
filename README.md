@@ -367,6 +367,11 @@ uv add "runic-py[graphrag,falkordb]"   # Graph-RAG SDK + a backend driver
 > [!NOTE]
 > Runic requires Python 3.14+.
 
+> [!IMPORTANT]
+> Database servers have their own licences. FalkorDB (SSPL or AGPL), Neo4j (GPL or
+> commercial) and Memgraph (Business Source License or commercial) have stricter terms
+> than runic. See [Database server licences](https://runic.rehpoehler.de/en/latest/installation#database-server-licences).
+
 ---
 
 ## Documentation

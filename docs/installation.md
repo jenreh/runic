@@ -61,6 +61,26 @@ runic --help
 
 You should see the runic help text listing all available commands.
 
+## Database server licences
+
+runic connects to a database server that you run or rent. The licence of runic and of
+its client libraries does not cover that server. Check the server licence before you
+use it in your company, especially if you offer the database to others as a service.
+
+| Server | Licence |
+| --- | --- |
+| [FalkorDB](https://github.com/FalkorDB/FalkorDB/blob/main/LICENSE) | SSPL-1.0 or AGPL-3.0, your choice. Older releases can differ |
+| [Neo4j](https://neo4j.com/licensing/) | Community Edition: GPL-3.0. Enterprise Edition: commercial |
+| [Memgraph](https://github.com/memgraph/memgraph/blob/master/LICENSE) | Community: Business Source License 1.1. Enterprise: Memgraph Enterprise License |
+| [ArcadeDB](https://github.com/ArcadeData/arcadedb/blob/main/LICENSE) | Apache-2.0 |
+| [Apache AGE](https://github.com/apache/age/blob/master/LICENSE) | Apache-2.0 |
+| [RelateDB](https://github.com/relatedb/relate/blob/main/LICENSE) | Apache-2.0 |
+| Amazon Neptune | Managed AWS service under the AWS terms |
+
+SSPL and the Business Source License are not open source licences as the Open Source
+Initiative defines them. `falkordblite`, used for testing below, runs an embedded
+FalkorDB server. This table is a hint, not legal advice. It was checked in December 2026.
+
 ## FalkorDB
 
 Start a local FalkorDB instance with Docker:
