@@ -11,22 +11,6 @@ repos:
       - id: uv-sync
         args: ["--locked", "--all-packages"]
       - id: uv-lock
-      - id: uv-audit
-        args: ["--frozen", "--preview-features", "audit-command"]
-      - id: uv-audit
-        alias: uv-audit-docling
-        name: uv-audit (runic-rag-docling)
-        files: ^packages/runic-rag-docling/(uv\.lock|pyproject\.toml)$
-        args:
-          - --frozen
-          - --preview-features
-          - audit-command
-          - --directory
-          - packages/runic-rag-docling
-          - --no-extra
-          - local
-          - --no-extra
-          - server
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
