@@ -9,16 +9,22 @@ Markdown re-parse. The heavy Docling dependency lives only in this add-on; the
 
 ## Install
 
+Also pick the model provider: `openai` (OpenAI or Ollama) or `anthropic` (Claude).
+For Claude, replace `openai` with `anthropic` and set `RUNIC_RAG_LLM_PROVIDER=anthropic`
+and `ANTHROPIC_API_KEY`. `anthropic` creates the embeddings locally. To do the same with
+OpenAI, add the `local-embeddings` extra and set
+`RUNIC_RAG_EMBEDDING_PROVIDER=sentence-transformers`.
+
 In-process (default, heavy — pulls torch):
 
 ```bash
-uv add 'runic-rag-docling[local]'
+uv add 'runic-rag-docling[local,openai]'
 ```
 
 Lightweight client against a `docling-serve` instance:
 
 ```bash
-uv add 'runic-rag-docling[server]'
+uv add 'runic-rag-docling[server,openai]'
 ```
 
 ## Usage
@@ -44,7 +50,7 @@ rag.bootstrap_schema()
 report = rag.ingest_document("whitepaper.pdf")  # Docling parses + chunks the original
 ```
 
-Runnable: [`examples/docling_explicit_wiring.py`](examples/docling_explicit_wiring.py)
+Runnable: [`examples/docling_explicit_wiring.py`](https://github.com/jenreh/runic/blob/main/packages/runic-rag-docling/examples/docling_explicit_wiring.py)
 wires the full stack by hand (no `build_graphrag`).
 
 ### Variant B — `build_graphrag` one-liner (default stack + Docling)
@@ -70,4 +76,4 @@ core `Chunker`).
 (e.g. `RUNIC_DOCLING_MODE=server`, `RUNIC_DOCLING_SERVER_URL=...`,
 `RUNIC_DOCLING_API_KEY=...`, `RUNIC_DOCLING_MAX_TOKENS=512`).
 
-See [`docs/rag/docling.md`](../../docs/rag/docling.md) for the full guide.
+See [`docs/rag/docling.md`](https://runic.rehpoehler.de/en/latest/rag/docling.html) for the full guide.

@@ -42,6 +42,7 @@ def with_defaults(
     synthesizer: Synthesizer | None = None,
     subject_of: Callable[[ParsedDocument], Subject] | None = None,
     questions: QuestionReader | None = None,
+    pdf_reader: PdfReader | None = None,
 ) -> GraphRAG: ...
 ```
 
@@ -59,6 +60,8 @@ optional — the driverless form is the documented default:
   documents structure-aware. This path imports no document backend.
 - `extractor`, `embedder`, `synthesizer`, `questions` — replace the default adapter
   of that name.
+- `pdf_reader` — reads `.pdf` files. `None` uses `settings.pdf_backend`, see
+  [choosing the PDF reader](./ingestion.md#choosing-the-pdf-reader).
 - `subject_of` — says what a document is about, for documents that are ingested
   without `subject`. It is only used with an [ontology file](./ontology-file.md).
 
@@ -92,6 +95,7 @@ def __init__(
     budget: BudgetGuard | None = None,
     document_parser: DocumentParser | None = None,
     document_chunker: DocumentChunker | None = None,
+    pdf_reader: PdfReader | None = None,
 ) -> None: ...
 ```
 
@@ -449,6 +453,7 @@ contract each port must honour.
 | `Chunker` | `split(text: str, *, source: str) -> list[Chunk]` | Split raw text into ordered domain chunks. |
 | `DocumentParser` | `supports(source: str) -> bool`; `parse(path: str \| Path) -> str` | Optional, file-oriented: turn a document file into normalized text fed to the `Chunker`. |
 | `DocumentChunker` | `supports(source: str) -> bool`; `chunk_document(path: str \| Path, *, source: str \| None = None) -> list[Chunk]` | Optional, file-oriented: read a document file once and emit ordered chunks directly. |
+| `PdfReader` | `read_pages(path, *, first_page=None, last_page=None) -> list[tuple[int, str]]` | Read a PDF page by page; see [choosing the PDF reader](./ingestion.md#choosing-the-pdf-reader). |
 | `Extractor` | `extract(chunk: Chunk, *, entity_types: list[str]) -> Extraction` | Extract entities and relations from one chunk. |
 | `Embedder` | `dimension -> int` (property); `embed(text: str) -> list[float]`; `embed_batch(texts: list[str]) -> list[list[float]]` | Turn text into dense vectors; batch order matches input. |
 | `EntityResolver` | `canonical_key(entity: ExtractedEntity) -> str`; `find_duplicate(entity, embedding, store) -> str \| None` | Decide canonical identity and detect existing duplicates. |
@@ -499,9 +504,9 @@ default extractor is `OntologyExtractor`, and `OntologyQuestions` is the
 `QuestionReader`.
 
 ::: info
-`CrossEncoderReranker` and `OllamaEmbedder` are exported, opt-in alternatives —
-they are **not** wired by `with_defaults()`. Pass them to the constructor (or
-set `RUNIC_RAG_EMBEDDING_PROVIDER=ollama` for the embedder) to use them.
+`CrossEncoderReranker`, `OllamaEmbedder` and `SentenceTransformerEmbedder` are
+exported alternatives. Pass them to the constructor, or choose the embedder with
+`RUNIC_RAG_EMBEDDING_PROVIDER` (`ollama` or `sentence-transformers`).
 :::
 
 The `DocumentParser` and `DocumentChunker` ports have **no built-in core

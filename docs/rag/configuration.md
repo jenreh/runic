@@ -28,7 +28,7 @@ Every field below maps to a `RUNIC_RAG_<FIELD>` variable (the two credential exc
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `RUNIC_RAG_EMBEDDING_PROVIDER` | Embedding provider (`openai` or `ollama`) | `openai` |
+| `RUNIC_RAG_EMBEDDING_PROVIDER` | Embedding provider (`openai`, `ollama` or `sentence-transformers`) | `openai`, with Claude `sentence-transformers` |
 | `RUNIC_RAG_EMBEDDING_MODEL` | Embedding model id | `text-embedding-3-small` |
 | `RUNIC_RAG_EMBEDDING_DIM` | Embedding dimension — must match the model | `1536` |
 | `RUNIC_RAG_EMBED_BATCH_SIZE` | Max texts per embedding request at ingest (`<=0` → one request) | `128` |
@@ -77,6 +77,12 @@ Every field below maps to a `RUNIC_RAG_<FIELD>` variable (the two credential exc
 | `RUNIC_RAG_CHUNK_OVERLAP` | Overlap between adjacent chunks | `200` |
 
 With an ontology file, its field `content.chunk_size` is used, and chunks do not overlap.
+
+### Documents
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `RUNIC_RAG_PDF_BACKEND` | The library that reads PDF files: `pypdfium2`, or `pymupdf` (AGPL, extra `graphrag-pymupdf`). See [choosing the PDF reader](./ingestion.md#choosing-the-pdf-reader). | `pypdfium2` |
 
 ### Resolution
 
@@ -150,12 +156,36 @@ OLLAMA_BASE_URL=http://localhost:11434/v1
 ---
 
 To use a Claude model, install the extra `graphrag-anthropic`. Anthropic has no
-embedding model, so the embeddings stay with OpenAI or Ollama:
+embedding model, so the embeddings run on your own machine:
 
 ```bash
 RUNIC_RAG_LLM_PROVIDER=anthropic
 ANTHROPIC_API_KEY=sk-ant-replace-me
 ```
+
+## Local embeddings
+
+The embedding provider is independent of the model provider. To run an open model
+locally with OpenAI or Ollama, install the extra `graphrag-local-embeddings` and set:
+
+```bash
+RUNIC_RAG_EMBEDDING_PROVIDER=sentence-transformers
+```
+
+The default model is `BAAI/bge-m3` (MIT licence, multilingual, 1024 dimensions). For
+German and English texts you can also use a model trained on German. It expects a prefix
+in front of questions and documents:
+
+```bash
+RUNIC_RAG_EMBEDDING_MODEL=mixedbread-ai/deepset-mxbai-embed-de-large-v1
+RUNIC_RAG_EMBEDDING_DIM=1024
+RUNIC_RAG_EMBEDDING_QUERY_PREFIX="query: "
+RUNIC_RAG_EMBEDDING_DOCUMENT_PREFIX="passage: "
+```
+
+The first run downloads the model, which needs a few gigabytes of disk space together
+with PyTorch. If you change the model after you have ingested documents, ingest them
+again into a new graph.
 
 ---
 
@@ -286,9 +316,9 @@ Copy `.env.example` to `.env` and fill in your secrets. A minimal OpenAI + Falko
 # ── LLM + embeddings (OpenAI defaults) ──────────────────────────────
 RUNIC_RAG_LLM_PROVIDER=openai
 RUNIC_RAG_LLM_MODEL=gpt-5.4-nano
-RUNIC_RAG_EMBEDDING_PROVIDER=openai
-RUNIC_RAG_EMBEDDING_MODEL=text-embedding-3-small
-RUNIC_RAG_EMBEDDING_DIM=1536
+# RUNIC_RAG_EMBEDDING_PROVIDER=openai
+# RUNIC_RAG_EMBEDDING_MODEL=text-embedding-3-small
+# RUNIC_RAG_EMBEDDING_DIM=1536
 
 # ── Credentials (unprefixed; required when provider=openai) ──────────
 OPENAI_API_KEY=sk-replace-me

@@ -21,14 +21,13 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 from pydantic_ai import Agent
-from pydantic_ai.models.openai import OpenAIChatModel
-from pydantic_ai.providers.openai import OpenAIProvider
 
 from runic.rag.config import RagSettings
 from runic.rag.exceptions import ConfigError
 
 if TYPE_CHECKING:
     from pydantic_ai.models import Model
+    from pydantic_ai.providers.openai import OpenAIProvider
 
 log = logging.getLogger(__name__)
 
@@ -42,6 +41,14 @@ _DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434/v1"
 
 def _build_provider(settings: RagSettings) -> OpenAIProvider:
     """Return an OpenAI-compatible provider for the configured LLM backend."""
+    try:
+        from pydantic_ai.providers.openai import OpenAIProvider
+    except ImportError as exc:
+        raise ConfigError(
+            f"llm_provider={settings.llm_provider!r} needs the openai package: "
+            "pip install 'runic-py[graphrag-openai]'"
+        ) from exc
+
     if settings.llm_provider == "ollama":
         base_url = settings.ollama_base_url or _DEFAULT_OLLAMA_BASE_URL
         return OpenAIProvider(base_url=base_url, api_key="ollama")
@@ -66,7 +73,7 @@ def _build_anthropic_model(settings: RagSettings) -> Model:
     except ImportError as exc:
         raise ConfigError(
             "llm_provider='anthropic' needs the anthropic package: "
-            "pip install 'runic-py[graphrag,graphrag-anthropic]'"
+            "pip install 'runic-py[graphrag-anthropic]'"
         ) from exc
     provider = AnthropicProvider(api_key=settings.anthropic_api_key.get_secret_value())
     return AnthropicModel(settings.llm_model, provider=provider)
@@ -77,7 +84,10 @@ def build_chat_model(settings: RagSettings) -> Model:
     if settings.llm_provider == "anthropic":
         model: Model = _build_anthropic_model(settings)
     else:
-        model = OpenAIChatModel(settings.llm_model, provider=_build_provider(settings))
+        provider = _build_provider(settings)
+        from pydantic_ai.models.openai import OpenAIChatModel
+
+        model = OpenAIChatModel(settings.llm_model, provider=provider)
     log.debug(
         "Built chat model %s via provider=%s", settings.llm_model, settings.llm_provider
     )

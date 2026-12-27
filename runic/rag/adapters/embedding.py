@@ -18,13 +18,13 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Protocol
 
-from openai import OpenAI, OpenAIError
-
 from runic.rag.config import RagSettings
 from runic.rag.exceptions import ConfigError, RagError
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+
+    from openai import OpenAI
 
 log = logging.getLogger(__name__)
 
@@ -34,6 +34,18 @@ __all__ = [
 ]
 
 _DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434/v1"
+
+
+def _openai_client(*, api_key: str, base_url: str | None) -> OpenAI:
+    """Return an OpenAI client; the import is lazy because it is optional."""
+    try:
+        from openai import OpenAI
+    except ImportError as exc:
+        raise ConfigError(
+            "This embedding provider needs the openai package: "
+            "pip install 'runic-py[graphrag-openai]'"
+        ) from exc
+    return OpenAI(api_key=api_key, base_url=base_url)
 
 
 class _EmbeddingResponse(Protocol):
@@ -67,6 +79,16 @@ class _BaseEmbedder:
         self._model = settings.embedding_model
         self._dim = settings.embedding_dim
         self._client = client
+        self._query_prefix = settings.embedding_query_prefix
+        self._document_prefix = settings.embedding_document_prefix
+
+    @property
+    def fingerprint(self) -> str:
+        """What decides a document vector; a part of the cache key."""
+        parts = [self._model, self._endpoint, self._document_prefix]
+        return "|".join(part for part in parts if part)
+
+    _endpoint: str = ""
 
     @property
     def dimension(self) -> int:
@@ -74,13 +96,18 @@ class _BaseEmbedder:
         return self._dim
 
     def embed(self, text: str) -> list[float]:
-        """Embed a single string."""
-        return self.embed_batch([text])[0]
+        """Embed a question."""
+        return self._request([self._query_prefix + text])[0]
 
     def embed_batch(self, texts: list[str]) -> list[list[float]]:
-        """Embed many strings in one request; result order matches *texts*."""
+        """Embed documents in one request; result order matches *texts*."""
+        return self._request([self._document_prefix + text for text in texts])
+
+    def _request(self, texts: list[str]) -> list[list[float]]:
         if not texts:
             return []
+        from openai import OpenAIError
+
         try:
             response = self._client.embeddings.create(
                 model=self._model,
@@ -131,6 +158,7 @@ class OpenAIEmbedder(_BaseEmbedder):
         self, settings: RagSettings, *, client: _EmbeddingsClient | None = None
     ) -> None:
         super().__init__(settings, client or self._build_client(settings))
+        self._endpoint = settings.openai_base_url or ""
 
     @staticmethod
     def _build_client(settings: RagSettings) -> OpenAI:
@@ -139,7 +167,7 @@ class OpenAIEmbedder(_BaseEmbedder):
             raise ConfigError(
                 "OPENAI_API_KEY is required when embedding_provider='openai'."
             )
-        return OpenAI(
+        return _openai_client(
             api_key=settings.openai_api_key.get_secret_value(),
             base_url=settings.openai_base_url,
         )
@@ -152,9 +180,11 @@ class OllamaEmbedder(_BaseEmbedder):
         self, settings: RagSettings, *, client: _EmbeddingsClient | None = None
     ) -> None:
         super().__init__(settings, client or self._build_client(settings))
+        url = settings.ollama_base_url or _DEFAULT_OLLAMA_BASE_URL
+        self._endpoint = f"ollama|{url}"
 
     @staticmethod
     def _build_client(settings: RagSettings) -> OpenAI:
         """Construct an OpenAI-compatible client pointed at the Ollama server."""
         base_url = settings.ollama_base_url or _DEFAULT_OLLAMA_BASE_URL
-        return OpenAI(api_key="ollama", base_url=base_url)
+        return _openai_client(api_key="ollama", base_url=base_url)

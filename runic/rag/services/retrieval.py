@@ -41,6 +41,7 @@ from typing import TYPE_CHECKING, Any
 from runic.rag.domain import QuestionPlan, RetrievalContext
 from runic.rag.exceptions import ConfigError
 from runic.rag.ports import PassageStore
+from runic.rag.services.compat import StoredModelCheck
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -121,6 +122,7 @@ class RetrievalService:
         self._synthesizer = synthesizer
         self._embedder = embedder
         self._settings = settings
+        self._model_check = StoredModelCheck(store, settings.embedding_model)
 
     def query(
         self, q: str, *, mode: str = "auto", only: Mapping[str, Any] | None = None
@@ -180,6 +182,7 @@ class RetrievalService:
         if only and self._passages is None:
             raise ValueError("A filter needs the passage search, which is not wired")
 
+        self._model_check.run()
         if only:
             contexts = []
         elif self._lists is not None and plan is not None:

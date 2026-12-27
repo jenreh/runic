@@ -9,7 +9,7 @@ Define your models once, run them on any backend.**
 ![Version](https://img.shields.io/badge/version-0.9.1-blue)
 [![PyPI](https://img.shields.io/pypi/v/runic-py.svg)](https://pypi.org/project/runic-py/)
 [![Python](https://img.shields.io/badge/python-3.14%2B-orange)](https://www.python.org)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE.md)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE.md)
 
 [Why Runic](#why-runic) • [The OGM](#the-ogm) • [Migrations](#migrations) • [Graph-RAG](#graph-rag) • [Installation](#installation) • [Docs](https://runic.rehpoehler.de)
 
@@ -318,7 +318,7 @@ extractors, or retrievers — and the optional **`runic-rag-docling`** add-on pl
 layout-aware parsing and chunking of PDFs and office documents.
 
 ```bash
-uv add "runic-py[graphrag,falkordb]"   # Graph-RAG extras + a backend driver
+uv add "runic-py[graphrag-openai,falkordb]"   # Graph-RAG extras + a backend driver
 ```
 
 > [!NOTE]
@@ -346,9 +346,11 @@ dependency** — you only pull in what you use.
 | Amazon Neptune Analytics | `neptune-analytics` | `boto3` |
 | RelateDB | `relatedb` | `neo4j` (Bolt) |
 | All backends | `all` | all of the above |
-| Graph-RAG | `graphrag` | `pydantic-ai`, `pymupdf` (combine with a backend) |
-| Graph-RAG with Claude | `graphrag-anthropic` | `pydantic-ai` with `anthropic` (combine with `graphrag`) |
-| Graph-RAG with `.xlsx` tables | `graphrag-tables` | `openpyxl` (combine with `graphrag`) |
+| Graph-RAG with OpenAI or Ollama | `graphrag-openai` | `graphrag`, `pydantic-ai` with `openai` (combine with a backend) |
+| PyMuPDF as PDF reader (AGPL) | `graphrag-pymupdf` | `pymupdf` (combine with `graphrag-openai`) |
+| Graph-RAG with Claude | `graphrag-anthropic` | `graphrag-local-embeddings`, `pydantic-ai` with `anthropic` (combine with a backend) |
+| Graph-RAG with local embeddings | `graphrag-local-embeddings` | `graphrag`, `sentence-transformers` (combine with `graphrag-openai`) |
+| Graph-RAG with `.xlsx` tables | `graphrag-tables` | `openpyxl` (combine with `graphrag-openai`) |
 
 ```bash
 uv add "runic-py[falkordb]"   # FalkorDB
@@ -360,11 +362,16 @@ uv add "runic-py[neptune]"    # Amazon Neptune Database (Bolt + IAM auth)
 uv add "runic-py[neptune-analytics]"   # Amazon Neptune Analytics (HTTPS)
 uv add "runic-py[relatedb]"   # RelateDB (Bolt)
 uv add "runic-py[all]"        # everything
-uv add "runic-py[graphrag,falkordb]"   # Graph-RAG SDK + a backend driver
+uv add "runic-py[graphrag-openai,falkordb]"   # Graph-RAG SDK + a backend driver
 ```
 
 > [!NOTE]
 > Runic requires Python 3.14+.
+
+> [!IMPORTANT]
+> Database servers have their own licences. FalkorDB (SSPL or AGPL), Neo4j (GPL or
+> commercial) and Memgraph (Business Source License or commercial) have stricter terms
+> than runic. See [Database server licences](https://runic.rehpoehler.de/en/latest/installation#database-server-licences).
 
 ---
 
@@ -375,7 +382,8 @@ complete API reference live at the **[Runic Documentation](https://runic.rehpoeh
 
 ## License
 
-Released under the [MIT License](LICENSE.md).
+Released under the [Apache License 2.0](LICENSE.md). Releases up to and including 0.9.1
+were published under the MIT License.
 
 ## Disclaimer
 

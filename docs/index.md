@@ -29,7 +29,7 @@ head:
             "programmingLanguage": "Python",
             "runtimePlatform": "Python 3.14",
             "operatingSystem": "Linux, macOS, Windows",
-            "license": "https://opensource.org/licenses/MIT",
+            "license": "https://www.apache.org/licenses/LICENSE-2.0",
             "author": { "@type": "Person", "name": "Jens Rehpöhler" },
             "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
             "keywords": "graph OGM, Graph-RAG, Python graph database, Cypher, knowledge graph, schema migrations"
@@ -91,7 +91,7 @@ head:
                 "name": "Which Python version does runic require, and is it open source?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "runic requires Python 3.14 or newer and is published on PyPI as runic-py. It is open source under the MIT license, developed at github.com/jenreh/runic."
+                  "text": "runic requires Python 3.14 or newer and is published on PyPI as runic-py. It is open source under the Apache License 2.0, developed at github.com/jenreh/runic."
                 }
               }
             ]
@@ -164,7 +164,7 @@ Two more layers ship in the same Python package:
 uv add "runic-py[falkordb]"     # or: pip install "runic-py[falkordb]"
 ```
 
-runic requires Python 3.14+, is MIT-licensed, and is published on PyPI as
+runic requires Python 3.14+, is Apache-2.0-licensed, and is published on PyPI as
 [`runic-py`](https://pypi.org/project/runic-py/).
 
 ## Graph OGM — map Python classes to nodes and edges
@@ -251,7 +251,7 @@ answers grounded in cited source chunks — extraction, embedding, storage, and
 hybrid retrieval handled for you:
 
 ```bash
-uv add "runic-py[graphrag,falkordb]"   # Graph-RAG extras + a backend driver
+uv add "runic-py[graphrag-openai,falkordb]"   # Graph-RAG extras + a backend driver
 ```
 
 ```python
@@ -372,7 +372,7 @@ specific live backend.
 
 runic requires Python 3.14 or newer and is published on PyPI as
 [`runic-py`](https://pypi.org/project/runic-py/). It is open source under the
-MIT license, developed at [github.com/jenreh/runic](https://github.com/jenreh/runic).
+Apache License 2.0, developed at [github.com/jenreh/runic](https://github.com/jenreh/runic).
 
 ## Where to go next
 

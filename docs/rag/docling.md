@@ -31,20 +31,26 @@ implementation.
 
 ## Installation
 
-The add-on is a separate distribution with two mutually-exclusive extras — pick
-the one that matches how you want to run Docling:
+The add-on is a separate distribution. Its two Docling extras are mutually
+exclusive, so pick the one that matches how you want to run Docling.
+
+Also pick the model provider: `openai` (OpenAI or Ollama) or `anthropic` (Claude).
+For Claude, replace `openai` with `anthropic` and set `RUNIC_RAG_LLM_PROVIDER=anthropic`
+and `ANTHROPIC_API_KEY`. `anthropic` creates the embeddings locally. To do the same with
+OpenAI, add the `local-embeddings` extra and set
+`RUNIC_RAG_EMBEDDING_PROVIDER=sentence-transformers`.
 
 ```bash
 # In-process (default). Heavy — pulls torch (~3–5 GB). Parses + chunks locally.
-uv add 'runic-rag-docling[local]'
+uv add 'runic-rag-docling[local,openai]'
 
 # Lightweight client against a docling-serve instance. No torch on the client;
 # just httpx + docling-core for client-side re-hydration and chunking.
-uv add 'runic-rag-docling[server]'
+uv add 'runic-rag-docling[server,openai]'
 ```
 
 ::: info
-The two extras are declared as conflicting (full `docling` + torch vs. the light
+The two Docling extras are declared as conflicting (full `docling` + torch vs. the light
 `docling-core` client), so install exactly one. The core `runic.rag` wheel and
 CI are unaffected either way — nothing heavy leaks into the core.
 :::
@@ -320,7 +326,7 @@ synthesis downstream, exactly as for the built-in path.
 
 **Errors are typed.** Both adapters raise `runic.rag.RagError` on failure —
 including a clear install hint if you wire a Docling adapter without the matching
-extra installed (e.g. *"install with: `uv add 'runic-rag-docling[local]'`"*).
+extra installed (e.g. *"install with: `uv add 'runic-rag-docling[local,openai]'`"*).
 
 ### Best-practices checklist
 

@@ -1,41 +1,70 @@
 [project]
 name = "runic-rag-docling"
 version = "0.3.0"
-description = "Optional Docling adapters implementing the runic.rag DocumentParser/DocumentChunker ports."
+description = "Docling document parsing and chunking for runic Graph-RAG: ingest PDF, DOCX, PPTX, XLSX and HTML into a knowledge graph."
 readme = "README.md"
 requires-python = ">=3.14"
-license = { text = "MIT" }
-authors = [{ name = "Jens Rehpoehler" }]
+license = "Apache-2.0"
+license-files = ["LICENSE.md"]
+authors = [{ name = "Jens Rehpöhler" }]
+keywords = [
+    "docling",
+    "graphrag",
+    "graph-rag",
+    "rag",
+    "retrieval-augmented-generation",
+    "knowledge-graph",
+    "document-parsing",
+    "chunking",
+    "pdf",
+    "graph-database",
+    "llm",
+    "runic",
+]
 classifiers = [
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Database",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: Text Processing",
+    "Typing :: Typed",
 ]
 
 dependencies = [
-    "runic-py[graphrag]>=0.7.0",
-    "pydantic-settings>=2.16.2",
+    "runic-py[graphrag]>=0.10.0",
+    "pydantic-settings>=2.16.4",
 ]
 
 [project.optional-dependencies]
-local = ["docling>=2.145.0"]
-server = ["httpx>=0.28.1", "docling-core[chunking]>=2.0.0"]
+# The model provider: pick one. ``anthropic`` brings local embeddings with it;
+# ``local-embeddings`` adds them to ``openai``.
+openai = ["runic-py[graphrag-openai]"]
+anthropic = ["runic-py[graphrag-anthropic]"]
+local-embeddings = ["runic-py[graphrag-local-embeddings]"]
+local = ["docling>=2.159.2"]
+server = ["httpx>=0.29.0", "docling-core[chunking]>=2.110.0"]
 
 [project.urls]
 Homepage = "https://runic.rehpoehler.de"
+Documentation = "https://runic.rehpoehler.de/en/latest/rag/docling.html"
 Repository = "https://github.com/jenreh/runic"
+Issues = "https://github.com/jenreh/runic/issues"
+Changelog = "https://github.com/jenreh/runic/releases"
 
 [dependency-groups]
 dev = [
-    "bump-my-version==1.8.4",
+    "runic-py[graphrag-openai]",
+    "bump-my-version==1.9.0",
     "pytest>=9.2.0",
     "pytest-httpserver>=1.2.1",
-    "httpx>=0.28.1",
-    "ruff>=0.17.6",
+    "httpx>=0.29.0",
+    "ruff>=0.17.8",
     "setuptools>=84.2.1",
-    "ty>=0.0.115",
+    "ty>=1.5.0",
 ]
 
 [tool.bumpversion]
@@ -58,14 +87,6 @@ replace = 'version = "{new_version}"'
 # conflicting lets uv resolve each in its own fork instead of together (ADR-022).
 conflicts = [[{ extra = "local" }, { extra = "server" }]]
 
-# Docling and docling-core transitively pin ``typer<0.25``, while the core
-# ``runic-py`` pins ``typer>=0.26`` — an upstream incompatibility (concept §12).
-# These extras are opt-in and never installed for the unit/dev suite (the
-# integration test ``importorskip``s docling), so we force ``typer`` to the
-# core's range to keep the universal lock solvable; the override is inert unless
-# a heavy extra is actually installed against a future, compatible docling.
-override-dependencies = ["typer>=0.26.0,<1.0.0"]
-
 [tool.uv.sources]
 runic-py = { path = "../..", editable = true }
 
@@ -80,7 +101,7 @@ packages = ["runic_rag_docling"]
 # Ship only the source package and metadata; never the local virtualenv
 # (``.venv.mac``), caches, or build artefacts, which break ``uv build`` with
 # "external symlinks are not allowed".
-include = ["/runic_rag_docling", "/README.md", "/pyproject.toml"]
+include = ["/runic_rag_docling", "/README.md", "/LICENSE.md", "/pyproject.toml"]
 exclude = [".venv*"]
 
 [tool.pytest.ini_options]

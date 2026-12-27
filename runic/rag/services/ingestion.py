@@ -43,6 +43,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from runic.ogm import Vector
+from runic.rag.adapters.pdf import make_pdf_reader
 from runic.rag.concurrency import (
     BudgetGuard,
     ContentCache,
@@ -65,6 +66,7 @@ from runic.rag.facts import FactBuilder, convert, count_reasons
 from runic.rag.models import Chunk as ChunkNode
 from runic.rag.ontology import Ontology
 from runic.rag.ports import BlockSplitter, ContentWriter, SubjectExtractor
+from runic.rag.services.compat import StoredModelCheck
 from runic.rag.tables import read_table
 
 if TYPE_CHECKING:
@@ -81,6 +83,7 @@ if TYPE_CHECKING:
         EntityResolver,
         Extractor,
         GraphStore,
+        PdfReader,
         Writer,
     )
     from runic.rag.tables import TableMapping
@@ -156,6 +159,9 @@ class IngestionService:
         AND chunks documents directly in :meth:`ingest_document`, taking
         precedence over *document_parser*. Both default to ``None`` → the
         existing built-in document path is unchanged.
+    pdf_reader:
+        The :class:`~runic.rag.ports.PdfReader` of the built-in path. Without it
+        ``settings.pdf_backend`` names the adapter.
     """
 
     def __init__(
@@ -172,6 +178,7 @@ class IngestionService:
         document_parser: DocumentParser | None = None,
         document_chunker: DocumentChunker | None = None,
         subject_of: Callable[[ParsedDocument], Subject] | None = None,
+        pdf_reader: PdfReader | None = None,
     ) -> None:
         self._subject_of = subject_of or _title_as_subject
         self._store = store
@@ -183,12 +190,14 @@ class IngestionService:
         self._ontology = ontology or Ontology.default()
         self._document_parser = document_parser
         self._document_chunker = document_chunker
+        self._pdf_reader = pdf_reader or make_pdf_reader(settings.pdf_backend)
         self._budget = budget_guard or BudgetGuard(
             max_llm_calls=settings.max_llm_calls,
             max_tokens=settings.max_tokens,
         )
         self._rate_limiter = RateLimiter(settings.requests_per_minute)
         self._cache = ContentCache(settings.cache_dir)
+        self._model_check = StoredModelCheck(store, settings.embedding_model)
         self._entity_types = self._ontology.entity_types()
         spec = self._ontology.spec
         self._facts = FactBuilder(spec) if spec is not None else None
@@ -239,7 +248,7 @@ class IngestionService:
             text = self._document_parser.parse(path)
             document = documents.parse_markdown(text, source=spec)
         else:
-            document = documents.read_document(path)
+            document = documents.read_document(path, pdf_reader=self._pdf_reader)
         return self.ingest_parsed(_with_metadata(document, metadata), subject=subject)
 
     def ingest_parsed(
@@ -464,6 +473,7 @@ class IngestionService:
         :class:`~runic.rag.concurrency.RateLimiter`/:class:`BudgetGuard` unit,
         then cached. An all-cached input issues no request at all.
         """
+        self._model_check.run()
         by_text: dict[str, list[float]] = {}
         pending: list[str] = []
         seen: set[str] = set()
@@ -495,8 +505,13 @@ class IngestionService:
         return by_text
 
     def _embed_cache_key(self, text: str) -> str:
-        """The ContentCache key for the embedding of *text* (model-scoped)."""
-        return f"embed|{self._settings.embedding_model}|{text}"
+        """The ContentCache key for the embedding of *text*.
+
+        The embedder says what decides its vectors; one without a ``fingerprint``
+        is known by the model name.
+        """
+        scope = getattr(self._embedder, "fingerprint", self._settings.embedding_model)
+        return f"embed|{scope}|{text}"
 
     # ── Stage 3+4: resolve canonical keys, then write one unit of work ──────────
 

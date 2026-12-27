@@ -327,7 +327,7 @@ def _read_spreadsheet(path: Path, sheet: str | None) -> _Rows:
     except ImportError as exc:
         raise ConfigError(
             "Spreadsheets need the openpyxl package: "
-            "pip install 'runic-py[graphrag,graphrag-tables]'"
+            "pip install 'runic-py[graphrag-openai,graphrag-tables]'"
         ) from exc
     # data_only gives the stored result of a formula and not its text.
     book = load_workbook(path, data_only=True)

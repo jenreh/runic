@@ -15,6 +15,53 @@ changes only affect `runic.rag`, except the last one.
 | Tests or costs that depend on the prompt | [More text in the prompt](#passages-are-searched-directly) and [the cache](#the-cache-is-filled-again) |
 | Two model classes with the same labels | [The class of a loaded node](#the-class-of-a-loaded-node) |
 
+## After 0.9.1: another PDF reader
+
+The `graphrag` extra no longer installs PyMuPDF, which is licensed under the AGPL.
+runic now reads PDF files with pypdfium2.
+
+- If your own code imports `pymupdf` or `fitz`, add the dependency yourself.
+- To keep PyMuPDF as the reader, install `runic-py[graphrag-openai,graphrag-pymupdf]` and set
+  `RUNIC_RAG_PDF_BACKEND=pymupdf`.
+- The two libraries do not return exactly the same text. If you ingest a PDF again with
+  pypdfium2, runic sees a changed text, replaces the old chunks and asks the model
+  again.
+
+## After 0.9.1: the OpenAI package has its own extra
+
+The `graphrag` extra no longer installs the OpenAI client. Install
+`runic-py[graphrag-openai]` in its place, also if you use Ollama. `graphrag-anthropic`
+no longer installs the OpenAI package.
+
+`runic-rag-docling` no longer picks a provider. Add its `openai` or `anthropic` extra,
+for example `runic-rag-docling[local,openai]`.
+
+## After 0.9.1: Claude uses local embeddings
+
+With `RUNIC_RAG_LLM_PROVIDER=anthropic`, runic now creates the embeddings on your own
+machine with `BAAI/bge-m3` (1024 dimensions). The first run downloads the model.
+
+Vectors from different models cannot be compared, so ingest your documents again into a
+new graph. To keep OpenAI embeddings, install
+`runic-py[graphrag-anthropic,graphrag-openai]` and set
+`RUNIC_RAG_EMBEDDING_PROVIDER=openai`.
+
+If you set an OpenAI `RUNIC_RAG_EMBEDDING_MODEL` or `RUNIC_RAG_EMBEDDING_DIM` without
+the provider, runic now stops with a message that says what to change.
+
+`RUNIC_RAG_EMBEDDING_QUERY_PREFIX` and `RUNIC_RAG_EMBEDDING_DOCUMENT_PREFIX` now also
+apply to the OpenAI and Ollama embedders. Remove them if your model does not expect them.
+
+## After 0.9.1: Apache License 2.0
+
+runic is now released under the Apache License 2.0. Releases up to and including 0.9.1
+stay under the MIT License.
+
+## After 0.9.1: no Pillow
+
+The core package no longer installs Pillow. runic never imported it. If your own code
+imports `PIL`, add `pillow` to your dependencies.
+
 ## A changed text replaces the old one
 
 Until now, a second `ingest_text()` with the same `source` and another text added its

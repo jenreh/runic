@@ -17,6 +17,8 @@ from dotenv import load_dotenv
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from runic.rag.exceptions import ConfigError
+
 log = logging.getLogger(__name__)
 
 __all__ = [
@@ -27,6 +29,8 @@ __all__ = [
 
 
 _ANTHROPIC_MODEL = "claude-haiku-5-5"
+_LOCAL_EMBEDDING_MODEL = "BAAI/bge-m3"
+_LOCAL_EMBEDDING_DIM = 1024
 
 
 class RagSettings(BaseSettings):
@@ -52,9 +56,14 @@ class RagSettings(BaseSettings):
     llm_model: str = "gpt-5.4-nano"
 
     # ── Embeddings ──────────────────────────────────────────────────────────
-    embedding_provider: Literal["openai", "ollama"] = "openai"
+    # "sentence-transformers" runs the model locally and is the default for
+    # Anthropic, which has no embedding model.
+    embedding_provider: Literal["openai", "ollama", "sentence-transformers"] = "openai"
     embedding_model: str = "text-embedding-3-small"
     embedding_dim: int = 1536
+    # Instructions that some local models expect, e.g. "query: " and "passage: ".
+    embedding_query_prefix: str = ""
+    embedding_document_prefix: str = ""
     # Max texts per embed_batch request during ingestion (<=0 → one request).
     embed_batch_size: int = 128
 
@@ -128,6 +137,10 @@ class RagSettings(BaseSettings):
     # The ontology file (YAML) of the project; None → the built-in types.
     ontology_file: str | None = None
 
+    # ── Documents ───────────────────────────────────────────────────────────
+    # "pymupdf" needs the extra graphrag-pymupdf and is licensed under the AGPL.
+    pdf_backend: Literal["pypdfium2", "pymupdf"] = "pypdfium2"
+
     # ── Chunking ────────────────────────────────────────────────────────────
     chunk_size: int = 1200
     chunk_overlap: int = 200
@@ -177,6 +190,38 @@ class RagSettings(BaseSettings):
         ):
             self.llm_model = _ANTHROPIC_MODEL
         return self
+
+    @model_validator(mode="after")
+    def _default_embedding(self) -> Self:
+        """Embed locally for Anthropic and pick a model that fits the provider."""
+        explicit = set(self.model_fields_set)
+        if self.llm_provider == "anthropic" and "embedding_provider" not in explicit:
+            self._reject_leftover_openai_settings(explicit)
+            self.embedding_provider = "sentence-transformers"
+        if self.embedding_provider != "sentence-transformers":
+            return self
+        if "embedding_model" not in explicit:
+            self.embedding_model = _LOCAL_EMBEDDING_MODEL
+        if "embedding_dim" not in explicit:
+            self.embedding_dim = _LOCAL_EMBEDDING_DIM
+        return self
+
+    def _reject_leftover_openai_settings(self, explicit: set[str]) -> None:
+        """Stop if the settings still describe an OpenAI embedding model."""
+        if "embedding_model" in explicit:
+            leftover = self.embedding_model.startswith("text-embedding-")
+        else:
+            leftover = (
+                "embedding_dim" in explicit
+                and self.embedding_dim != _LOCAL_EMBEDDING_DIM
+            )
+        if leftover:
+            raise ConfigError(
+                "With llm_provider='anthropic' embeddings are now created locally, "
+                "but the embedding settings are those of an OpenAI model. Set "
+                "RUNIC_RAG_EMBEDDING_PROVIDER=openai to keep it, or remove "
+                "RUNIC_RAG_EMBEDDING_MODEL and RUNIC_RAG_EMBEDDING_DIM."
+            )
 
 
 def reveal_secret(secret: SecretStr | None) -> str:

@@ -2,8 +2,7 @@
 
 Marked ``integration`` and gated behind ``pytest.importorskip("docling")`` so the
 default unit run (no ``docling`` installed) skips it cleanly. When ``docling`` is
-present it builds a real one-page PDF with PyMuPDF (``fitz``, available via
-``runic-py[graphrag]``) and asserts the in-process :class:`DoclingChunker`
+present it builds a real one-page PDF and asserts the in-process :class:`DoclingChunker`
 returns non-empty, well-formed chunks — exercising the real ``DocumentConverter``
 and ``HybridChunker`` end to end.
 """
@@ -26,20 +25,27 @@ pytest.importorskip("docling")
 
 
 def _one_page_pdf(tmp_path: Path) -> Path:
-    """Render a tiny one-page PDF with a paragraph of text via PyMuPDF."""
-    import fitz  # ty: ignore[import-not-found]
-
+    """Write a one-page PDF with a line of text, without a PDF library."""
+    text = "Runic Graph-RAG turns documents into a knowledge graph."
+    stream = f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET"
+    objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+        "/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        f"<< /Length {len(stream)} >>\nstream\n{stream}\nendstream",
+    ]
+    body = b"%PDF-1.4\n"
+    offsets = []
+    for number, content in enumerate(objects, start=1):
+        offsets.append(len(body))
+        body += f"{number} 0 obj\n{content}\nendobj\n".encode("ascii")
+    xref = "xref\n0 6\n0000000000 65535 f \n"
+    xref += "".join(f"{offset:010d} 00000 n \n" for offset in offsets)
+    xref += f"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{len(body)}\n%%EOF\n"
     path = tmp_path / "sample.pdf"
-    doc = fitz.open()
-    page = doc.new_page()
-    page.insert_text(
-        (72, 72),
-        "Runic Graph-RAG turns documents into a knowledge graph. "
-        "Docling parses this PDF structure-aware before chunking.",
-        fontsize=12,
-    )
-    doc.save(str(path))
-    doc.close()
+    path.write_bytes(body + xref.encode("ascii"))
     return path
 
 

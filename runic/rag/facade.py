@@ -47,6 +47,7 @@ if TYPE_CHECKING:
         EntityResolver,
         Extractor,
         PassageSearch,
+        PdfReader,
         QuestionReader,
         Reranker,
         Retriever,
@@ -97,6 +98,9 @@ class GraphRAG:
         (the unchanged built-in :meth:`ingest_document` path); inject e.g. the
         ``runic-rag-docling`` adapters here to parse/chunk documents
         structure-aware. The core imports no document backend.
+    pdf_reader:
+        Reads ``.pdf`` files in the built-in document path. Without it
+        ``settings.pdf_backend`` names the adapter.
     passages:
         Searches the passages directly, in every query mode. Without it a query
         only sees the passages of the entities it finds.
@@ -127,6 +131,7 @@ class GraphRAG:
         passages: PassageSearch | None = None,
         subject_of: Callable[[ParsedDocument], Subject] | None = None,
         questions: QuestionReader | None = None,
+        pdf_reader: PdfReader | None = None,
     ) -> None:
         self._settings = settings
         self._ontology = ontology
@@ -143,6 +148,7 @@ class GraphRAG:
             document_parser=document_parser,
             document_chunker=document_chunker,
             subject_of=subject_of,
+            pdf_reader=pdf_reader,
         )
         spec = ontology.spec
         self._corrections = (
@@ -206,6 +212,7 @@ class GraphRAG:
         synthesizer: Synthesizer | None = None,
         subject_of: Callable[[ParsedDocument], Subject] | None = None,
         questions: QuestionReader | None = None,
+        pdf_reader: PdfReader | None = None,
     ) -> GraphRAG:
         """Build a fully-wired :class:`GraphRAG` with the production adapters.
 
@@ -285,6 +292,7 @@ class GraphRAG:
             budget=budget,
             document_parser=document_parser,
             document_chunker=document_chunker,
+            pdf_reader=pdf_reader,
             subject_of=subject_of,
             questions=questions
             or (OntologyQuestions(settings, spec, budget=budget) if spec else None),
@@ -382,14 +390,20 @@ class GraphRAG:
     def _build_embedder(settings: RagSettings) -> Any:
         """Create the embedder for the configured embedding provider.
 
-        Mirrors :meth:`_build_driver`: ``embedding_provider="ollama"`` selects the
-        local :class:`~runic.rag.adapters.OllamaEmbedder`, otherwise the
-        :class:`~runic.rag.adapters.OpenAIEmbedder`. This lets the
-        batteries-included path run fully offline against Ollama without dropping
-        down to the explicit constructor.
+        Mirrors :meth:`_build_driver`: ``embedding_provider`` selects
+        :class:`~runic.rag.adapters.OllamaEmbedder`,
+        :class:`~runic.rag.adapters.SentenceTransformerEmbedder` or the default
+        :class:`~runic.rag.adapters.OpenAIEmbedder`, independently of the model
+        provider.
         """
-        from runic.rag.adapters import OllamaEmbedder, OpenAIEmbedder
+        from runic.rag.adapters import (
+            OllamaEmbedder,
+            OpenAIEmbedder,
+            SentenceTransformerEmbedder,
+        )
 
+        if settings.embedding_provider == "sentence-transformers":
+            return SentenceTransformerEmbedder(settings)
         if settings.embedding_provider == "ollama":
             return OllamaEmbedder(settings)
         return OpenAIEmbedder(settings)

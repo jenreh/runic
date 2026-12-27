@@ -11,7 +11,7 @@ The retrieval and answer metrics are **LLM-judged**: a judge model reads the que
 Evaluation reuses the same ingest-then-query loop as the rest of the SDK, plus deepeval and a judge LLM.
 
 ```bash
-uv add "runic-py[graphrag,falkordb]"   # SDK + FalkorDB driver
+uv add "runic-py[graphrag-openai,falkordb]"   # SDK + FalkorDB driver
 docker run -p 6379:6379 falkordb/falkordb   # a running graph
 export OPENAI_API_KEY=sk-...                 # or put it in .env
 ```

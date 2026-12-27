@@ -1,25 +1,53 @@
 [project]
 name = "runic-py"
 version = "0.9.1"
-description = "Graph schema migrations and OGM for Cypher-based graph databases."
+description = "Python OGM and schema migrations for Neo4j, FalkorDB, Memgraph, ArcadeDB, Apache AGE and Amazon Neptune graph databases, with a Graph-RAG SDK."
 readme = "README.md"
 requires-python = ">=3.14"
-license = { text = "MIT" }
+license = "Apache-2.0"
+license-files = ["LICENSE.md"]
 authors = [{ name = "Jens Rehpöhler" }]
-keywords = []
+keywords = [
+    "graph-database",
+    "ogm",
+    "object-graph-mapper",
+    "orm",
+    "cypher",
+    "opencypher",
+    "neo4j",
+    "falkordb",
+    "memgraph",
+    "arcadedb",
+    "apache-age",
+    "amazon-neptune",
+    "relatedb",
+    "schema-migration",
+    "database-migrations",
+    "graphrag",
+    "graph-rag",
+    "knowledge-graph",
+    "vector-search",
+    "asyncio",
+]
 classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Framework :: AsyncIO",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Database",
+    "Topic :: Database :: Front-Ends",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
 ]
 
 dependencies = [
-    "typer>=0.29.0,<0.31.0",
+    "typer>=0.26.0,<0.31.0",
     "mako>=1.4.1,<2.0.0",
     "shellingham>=1.5.0,<2.0.0",
-    "pillow>=13.0.0,<14.0.0",
 ]
 
 [project.optional-dependencies]
@@ -37,12 +65,30 @@ all = [
     "boto3>=1.34,<2.0",
 ]
 graphrag = [
-    "pydantic-ai-slim[openai]>=2.84.0",
+    # The SDK imports Agent; the provider extras add the client libraries.
+    "pydantic-ai-slim>=2.84.0",
     "pydantic-settings>=2.16.4",
-    "pymupdf>=2.3",
+    "pypdfium2>=5.0.0,<6.0.0",
     "pyyaml>=6.0.2",
 ]
-graphrag-anthropic = ["pydantic-ai-slim[anthropic]>=2.84.0"]
+graphrag-openai = [
+    "runic-py[graphrag]",
+    "pydantic-ai-slim[openai]>=2.84.0",
+]
+# Embeddings that run on the own machine; combine with any model provider.
+graphrag-local-embeddings = [
+    "runic-py[graphrag]",
+    "sentence-transformers>=5.0,<7.0",
+    # Older versions are affected by GHSA-p9cj-vqc4-6qf6.
+    "transformers>=5.25.0",
+]
+# Anthropic has no embedding model, so Claude comes with local embeddings.
+graphrag-anthropic = [
+    "runic-py[graphrag-local-embeddings]",
+    "pydantic-ai-slim[anthropic]>=2.84.0",
+]
+# PyMuPDF is AGPL-3.0 or commercial, so it is never part of another extra.
+graphrag-pymupdf = ["pymupdf>=2.3"]
 graphrag-tables = ["openpyxl>=3.1"]
 neptune = [
     "botocore>=1.34,<2.0",
@@ -59,7 +105,7 @@ dev = [
     "aiohttp==3.14.5",
     "anyio==4.16.0",
     "boto3==1.45.8",
-    "bump-my-version==1.8.8",
+    "bump-my-version==1.9.0",
     "certifi==2026.11.20",
     "deepeval==4.3.7",
     "detect-secrets==1.5.0",
@@ -73,6 +119,7 @@ dev = [
     "pydantic-ai-slim[anthropic,openai]==2.84.0",
     "pydantic-settings==2.16.4",
     "pymupdf==2.3",
+    "pypdfium2==5.16.1",
     "pypress-toolkit==1.1.1",
     "pytest-asyncio==1.5.0",
     "pytest-cov==7.1.0",
@@ -82,20 +129,37 @@ dev = [
     "ruff==0.17.8",
     "setuptools==84.2.1",
     "tiktoken==0.14.0",
+    # Listed so that [tool.uv.sources] can pick the CPU build on Linux.
+    "torch==2.16.0",
     "ty==1.5.0",
     "virtualenv==21.19.0",
 ]
 
 [tool.uv]
 # deepeval caps rich below 15, but pypress-toolkit needs 15.
-override-dependencies = ["rich==15.0.0"]
+# deepeval caps click below 8.4, but the patched transformers needs 8.4.2
+# (GHSA-p9cj-vqc4-6qf6).
+override-dependencies = ["click>=8.4.2", "rich==15.0.0"]
+
+# The default Linux build of torch brings gigabytes of CUDA libraries, which CI
+# does not need. This changes this repository only, not the published package.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [project.scripts]
 runic = "runic.migrate.cli:app"
 
 [project.urls]
 Homepage = "https://runic.rehpoehler.de"
+Documentation = "https://runic.rehpoehler.de"
 Repository = "https://github.com/jenreh/runic"
+Issues = "https://github.com/jenreh/runic/issues"
+Changelog = "https://github.com/jenreh/runic/releases"
 
 [tool.hatch.build.targets.wheel]
 packages = ["runic"]
@@ -104,6 +168,7 @@ packages = ["runic"]
 include = [
     "/runic",
     "/README.md",
+    "/LICENSE.md",
     "/pyproject.toml",
 ]
 exclude = [
