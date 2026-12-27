@@ -99,7 +99,7 @@ docker run -p 7687:7687 memgraph/memgraph
 
 ArcadeDB also exposes a Bolt endpoint. The `arcadedb` extra installs the
 Neo4j driver. `GeoLocation` fields need ArcadeDB 26.10.1 or later (see
-[Upgrading to 0.8.0](./upgrading.md)):
+[Upgrading to 0.8.0](./upgrading-0.8.0.md)):
 
 ```bash
 docker run -p 2480:2480 -p 2424:2424 -p 7687:7687 arcadedata/arcadedb

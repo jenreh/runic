@@ -65,7 +65,7 @@ tasks:
   # ----------------------------------------------------------------------------
 
   release:publish:
-    desc: Build and publish all library modules whose version is not on PyPI yet
+    desc: Manual fallback for the publish workflow - upload versions that are not on PyPI yet
     cmds:
       - task: publish-package
         vars: { NAME: runic-py, DIR: . }

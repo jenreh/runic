@@ -121,6 +121,8 @@ Full rules in **python-coding** skill. Key:
 - Parameterized logs; no sensitive values.
 - `SecretStr` → `.get_secret_value()`.
 - Update vulnerable deps; document CVE-driven updates in commits & Memory.
+- In workflows, pass GitHub event data to `run:` through `env:` (script injection).
+- Pin actions by SHA, tools by version, pre-commit hooks by frozen SHA.
 
 ---
 
@@ -142,10 +144,25 @@ Full rules in **python-coding** skill. Key:
 - [ ] Migrations reviewed & documented
 - [ ] Documentation & README.md updated
 - [ ] Memory updated (decisions, patterns, error→fix, learnings)
+- [ ] Commit messages follow §9
 
 ---
 
-## 9) Important Skills
+## 9) Commits and Releases
+
+- Write Conventional Commits (`<type>(<scope>): <summary>`), because release notes
+  and the version number come from them. A hook and CI check this.
+- Mark every breaking change with `!` after the type and add a
+  `BREAKING CHANGE: <what breaks>` footer. Breaking means a user has to change
+  something: a public name or signature, a CLI command or option, a setting, an
+  extra, or stored data that an older version wrote.
+- Release with `task release:build` (`release:build-docling` for
+  `runic-rag-docling`), see CONTRIBUTING.md. Run `task release:suggest` first and
+  show the user the suggested version. Don't write release notes by hand.
+
+---
+
+## 10) Important Skills
 
 | Skill | Purpose |
 | --- | --- |

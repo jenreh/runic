@@ -1,18 +1,19 @@
 exclude: '^\.github/skills/'
 default_install_hook_types:
   - pre-commit
+  - commit-msg
   - post-checkout
   - post-merge
   - post-rewrite
 repos:
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 0.14.0
+    rev: 9c045ec19dc98040ec6b39dc18b1939e9640187a # frozen: 0.14.0
     hooks:
       - id: uv-sync
         args: ["--locked", "--all-packages"]
       - id: uv-lock
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v6.0.0
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # frozen: v6.0.0
     hooks:
       - id: check-yaml
       - id: end-of-file-fixer
@@ -33,12 +34,12 @@ repos:
         args: ["--pytest-test-first"]
         exclude: '^(tests/evals/|tests/_backends\.py|tests/runic/ogm/catalog_cases\.py|tests/runic/ogm/catalog_statements\.py|tests/runic/ogm/catalog_models\.py|tests/runic/ogm/unit/mock_helpers\.py|tests/runic/rag/fakes\.py|tests/runic/migrate/adapters/relatedb_fakes\.py|packages/runic-rag-docling/tests/fakes\.py)'
   - repo: https://github.com/betterleaks/betterleaks
-    rev: v2.0.3
+    rev: bc75d2b1c15aa90276023ec7fd4c61ef5853af76 # frozen: v2.0.3
     hooks:
       - id: betterleaks
         args: ["--no-banner", "--config", ".betterleaks.toml"]
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.8
+    rev: 580f4ecf88124e8226fb96231fe92f115d14b339 # frozen: v0.17.8
     hooks:
       - id: ruff-format
         exclude: '^\.(claude|agents?)/'
@@ -46,6 +47,15 @@ repos:
         exclude: '^\.(claude|agents?)/'
         args: ["--fix"]
   - repo: https://github.com/astral-sh/ty-pre-commit
-    rev: v1.5.0
+    rev: f9a43c7988c5e69c3889462b567eafc3524a8f23 # frozen: v1.5.0
     hooks:
       - id: ty
+        stages: [pre-commit]
+  # Runs from this checkout, so there is nothing to pin.
+  - repo: local
+    hooks:
+      - id: conventional-commit
+        name: conventional commit message
+        entry: uv run --no-sync python scripts/check_commit_msg.py
+        language: system
+        stages: [commit-msg]

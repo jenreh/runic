@@ -329,8 +329,8 @@ uv add "runic-py[graphrag,falkordb]"   # Graph-RAG extras + a backend driver
 
 ## Installation
 
-Coming from 0.7.0? Read [Upgrading to 0.8.0](https://runic.rehpoehler.de/en/latest/upgrading)
-for the breaking changes.
+Upgrading? Read [Upgrading to 0.9.0](https://runic.rehpoehler.de/en/latest/upgrading) and,
+if you come from 0.7.0, [Upgrading to 0.8.0](https://runic.rehpoehler.de/en/latest/upgrading-0.8.0).
 
 Install the core package plus the extra for your backend. The core has **no graph-driver
 dependency** — you only pull in what you use.
