@@ -2454,7 +2454,7 @@ wheels = [
 
 [[package]]
 name = "runic-py"
-version = "0.9.0"
+version = "0.9.1"
 source = { editable = "." }
 dependencies = [
     { name = "mako" },
