@@ -16,6 +16,7 @@ Closes #
 
 ## Checklist
 
+- [ ] Commits follow Conventional Commits; breaking changes use `!` and a `BREAKING CHANGE:` footer
 - [ ] Tests added or updated; all pass (`task test`)
 - [ ] Coverage ≥ 80% on changed code
 - [ ] `task format && task lint` pass

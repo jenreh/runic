@@ -1,0 +1,79 @@
+# Release notes and the suggested version, both from the Conventional Commits
+# since the last tag. See CONTRIBUTING.md.
+
+[changelog]
+body = """
+{% macro line(commit) -%}
+- {% if commit.scope %}**{{ commit.scope }}**: {% endif -%}
+{{ commit.message | split(pat="\n") | first | replace_regex(from="\\s*\\(#\\d+\\)", to="") | trim | upper_first }} \
+[`{{ commit.id | truncate(length=7, end="") }}`](<REPO>/commit/{{ commit.id }})\
+{% for link in commit.links | unique(attribute="href") %} ([{{ link.text }}]({{ link.href }})){% endfor %}
+{%- endmacro line -%}
+
+{% set breaking = commits | filter(attribute="breaking", value=true) %}\
+{% if breaking %}\
+## Breaking Changes
+
+{% for commit in breaking %}\
+{{ self::line(commit=commit) }}
+{% endfor %}
+{% endif %}\
+## What's Changed
+{% for group, grouped in commits | filter(attribute="breaking", value=false) | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+
+{% for commit in grouped %}\
+{{ self::line(commit=commit) }}
+{% endfor %}\
+{% endfor %}\
+{% set_global others = [] %}\
+{% for name in commits | map(attribute="author.name") | unique | sort %}\
+{% if name != "Jens Rehpöhler" %}{% set_global others = others | concat(with=name) %}{% endif %}\
+{% endfor %}\
+{% if others %}
+## Contributors
+
+Thanks to \
+{% for name in others %}\
+{% if not loop.first %}{% if loop.last %} and {% else %}, {% endif %}{% endif %}{{ name }}\
+{% endfor %} for contributions to this release.
+{% endif %}\
+{% if previous.version and version %}
+**Full Changelog**: <REPO>/compare/{{ previous.version }}...{{ version }}
+{% endif %}
+"""
+trim = true
+postprocessors = [{ pattern = "<REPO>", replace = "https://github.com/jenreh/runic" }]
+
+[git]
+conventional_commits = true
+filter_unconventional = true
+# A breaking change is listed even when its type is skipped below.
+protect_breaking_commits = true
+# Anchored, so the runic-rag-docling-v* tags of the sibling package don't match.
+tag_pattern = "^v[0-9]"
+sort_commits = "oldest"
+# Issue and PR numbers from "(#N)" or "closes/fixes/resolves #N".
+link_parsers = [
+  { pattern = "(?i)(?:(?:closes?|fixes?|resolves?)\\s+#|\\(#)(\\d+)", href = "<REPO>/issues/$1", text = "#$1" },
+]
+# The hidden numbers set the order of the groups.
+commit_parsers = [
+  { message = "^chore: release", skip = true },
+  { message = "^feat", group = "<!-- 00 -->Features" },
+  { message = "^fix", group = "<!-- 01 -->Bug Fixes" },
+  { message = "^perf", group = "<!-- 02 -->Performance" },
+  { message = "^refactor", group = "<!-- 03 -->Refactoring" },
+  { message = "^docs?", group = "<!-- 04 -->Documentation" },
+  { message = "^test", group = "<!-- 05 -->Tests" },
+  { message = "^chore", group = "<!-- 06 -->Chores" },
+  { message = "^build", group = "<!-- 07 -->Build" },
+  { message = "^ci", group = "<!-- 08 -->CI" },
+  { message = "^style", group = "<!-- 09 -->Style" },
+  { message = ".*", group = "<!-- 10 -->Other" },
+]
+
+[bump]
+features_always_bump_minor = true
+# Before 1.0.0 a breaking change raises the minor version.
+breaking_always_bump_major = false

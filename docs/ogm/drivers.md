@@ -223,7 +223,7 @@ Python driver (`encrypted=False`).
 
 Through 0.7.0, a `GeoLocation` was stored as a `{latitude, longitude}` map. Those
 values are still read, but should be converted once. See
-[Upgrading to 0.8.0](/upgrading#arcadedb-geolocation-is-stored-as-a-point).
+[Upgrading to 0.8.0](/upgrading-0.8.0#arcadedb-geolocation-is-stored-as-a-point).
 :::
 
 ```python

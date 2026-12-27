@@ -152,6 +152,11 @@ test: add coverage for rollback edge case
 chore: bump falkordb to 1.7.0
 ```
 
+Release notes and version numbers come from these messages, so a `commit-msg` hook
+and CI reject others. Allowed types: `build`, `chore`, `ci`, `docs`, `feat`, `fix`,
+`perf`, `refactor`, `revert`, `style`, `test`. Mark a breaking change with `!` after
+the type and add a `BREAKING CHANGE: <what breaks>` footer.
+
 ### Pull Requests
 
 - Open PRs against `main` (features and fixes) or the active `release/*` branch when relevant.
@@ -185,6 +190,28 @@ uv add --dev <package>    # development-only dependency
 ```
 
 Do not edit `pyproject.toml` or `uv.lock` manually for dependency changes.
+
+---
+
+## Releases
+
+```bash
+task release:suggest   # next version and release notes, from the commits
+task release:build     # confirm, bump, commit, push, create the GitHub release
+```
+
+Pass `-- major|minor|patch` to choose the version yourself. Before 1.0.0 a breaking
+change raises the minor version. For `runic-rag-docling` use
+`task release:suggest-docling` and `task release:build-docling -- [major|minor|patch]`.
+
+The GitHub release starts `05_publish_to_pypi.yml`, which tests, builds and publishes
+to PyPI through trusted publishing. `task release:publish` is the manual fallback.
+
+Trusted publishing is set up once: create the GitHub environment `pypi`, then add a
+trusted publisher to each PyPI project (`runic-py`, `runic-rag-docling`) with owner
+`jenreh`, repository `runic`, workflow `05_publish_to_pypi.yml`, environment `pypi`.
+
+Releases push to `main` directly, so they need the bypass of the branch ruleset.
 
 ---
 

@@ -56,8 +56,8 @@ relatedb = [
 ]
 [dependency-groups]
 dev = [
-    "anyio==4.16.0",
     "aiohttp==3.14.5",
+    "anyio==4.16.0",
     "boto3==1.45.8",
     "bump-my-version==1.8.8",
     "certifi==2026.11.20",
@@ -67,11 +67,13 @@ dev = [
     "falkordblite==1.0.0",
     "furo==2025.12.19",
     "neo4j==6.4.1",
+    "openpyxl==3.1.5",
     "pre-commit==4.7.0",
     "psycopg[binary]==3.3.11",
     "pydantic-ai-slim[anthropic,openai]==2.84.0",
     "pydantic-settings==2.16.4",
     "pymupdf==2.3",
+    "pypress-toolkit==1.1.1",
     "pytest-asyncio==1.5.0",
     "pytest-cov==7.1.0",
     "pytest-httpserver==1.2.1",
@@ -82,8 +84,11 @@ dev = [
     "tiktoken==0.14.0",
     "ty==1.5.0",
     "virtualenv==21.19.0",
-    "openpyxl==3.1.5",
 ]
+
+[tool.uv]
+# deepeval caps rich below 15, but pypress-toolkit needs 15.
+override-dependencies = ["rich==15.0.0"]
 
 [project.scripts]
 runic = "runic.migrate.cli:app"
@@ -154,6 +159,10 @@ extend-exclude = [
     "packages",
     "skill",
 ]
+
+# CI runs these with the system Python, which can be older than 3.14.
+[tool.ruff.per-file-target-version]
+"scripts/*.py" = "py310"
 
 [tool.ruff.lint]
 extend-select = ["I"]
@@ -228,6 +237,8 @@ select = [
 
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401", "I001"]
+# A command line tool that runs git and reports to the terminal.
+"scripts/check_commit_msg.py" = ["S603", "T201"]
 "test_**.py" = [
     "S101",
     "PLR2004",

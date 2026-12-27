@@ -4,36 +4,16 @@ version: "3"
 
 vars:
   DOCS_DIR: docs
+  # Keep in step with .readthedocs.yaml
+  PYPRESS: uvx --from pypress-toolkit==1.0.4 pypress
 
 tasks:
   dev:
-    desc: Start the VitePress dev server with live reload
-    dir: "{{.DOCS_DIR}}"
+    desc: Serve the documentation with live reload
     cmds:
-      - npm run docs:dev
+      - "{{.PYPRESS}} {{.DOCS_DIR}}"
 
   build:
-    desc: Build the VitePress documentation site
-    dir: "{{.DOCS_DIR}}"
+    desc: Build the static documentation site into dist/docs
     cmds:
-      - npm run docs:build
-    generates:
-      - "{{.DOCS_DIR}}/.vitepress/dist/index.html"
-
-  check-canonical:
-    desc: Verify every built page declares the version-independent canonical URL
-    dir: "{{.DOCS_DIR}}"
-    cmds:
-      - npm run docs:check-canonical
-
-  preview:
-    desc: Preview the production build locally
-    dir: "{{.DOCS_DIR}}"
-    cmds:
-      - npm run docs:preview
-
-  install:
-    desc: Install docs dependencies
-    dir: "{{.DOCS_DIR}}"
-    cmds:
-      - npm install
+      - "{{.PYPRESS}} {{.DOCS_DIR}} --build dist/docs"
