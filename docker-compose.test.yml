@@ -1,6 +1,6 @@
 services:
   falkordb:
-    image: falkordb/falkordb:v4.22.5
+    image: falkordb/falkordb:6.4.0
     ports:
       - "6379:6379"
     healthcheck:
@@ -10,7 +10,7 @@ services:
       retries: 10
 
   neo4j:
-    image: neo4j:2026.10.2-community
+    image: neo4j:2026.11.0-community
     ports:
       - "7687:7687"
       - "7474:7474"
@@ -25,7 +25,7 @@ services:
       retries: 15
 
   memgraph:
-    image: memgraph/memgraph:3.14.0
+    image: memgraph/memgraph:3.15.0
     ports:
       - "7688:7687"
     healthcheck:
@@ -35,7 +35,7 @@ services:
       retries: 15
 
   arcadedb:
-    image: arcadedata/arcadedb:26.11.1
+    image: arcadedata/arcadedb:26.12.1
     ports:
       - "2480:2480"
       - "2424:7687"
@@ -66,7 +66,7 @@ services:
     # Built from the signed release binary: no server image is published. Auth is
     # off, so the port is published on loopback only.
     build: docker/relatedb
-    image: runic-test/relatedb:1.4.0
+    image: runic-test/relatedb:1.7.0
     ports:
       - "127.0.0.1:7689:7687"
     healthcheck:

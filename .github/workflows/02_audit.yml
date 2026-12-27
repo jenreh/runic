@@ -25,7 +25,7 @@ jobs:
         uses: actions/checkout@v7.0.1
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
 
@@ -55,10 +55,10 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # Keep in sync with .pre-commit-config.yaml and .betterleaks.toml.
-      BETTERLEAKS_VERSION: "1.10.1"
+      BETTERLEAKS_VERSION: "2.0.3"
       # sha256 of betterleaks_<version>_linux_x64.tar.gz from the release's
       # checksums.txt; pinned here so a swapped release asset fails the job.
-      BETTERLEAKS_SHA256: "c174b42d7aa60caf58c0c3e555c0e4bed01fe6b0d99a412bce777b5af4ce913e"
+      BETTERLEAKS_SHA256: "08300905d9c526a19712779ba05084a734ed9fdcc633da72a8ec4a708a6ba2ac"
 
     steps:
       - name: Checkout code
@@ -79,4 +79,4 @@ jobs:
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: Scan for secrets
-        run: betterleaks git --no-banner --redact --config .betterleaks.toml
+        run: betterleaks git --no-banner --redact --include=merges --config .betterleaks.toml

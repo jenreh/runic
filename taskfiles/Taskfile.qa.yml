@@ -60,7 +60,7 @@ tasks:
 
   secrets:
     desc: Scan git history for leaked secrets (betterleaks)
-    cmd: betterleaks git --no-banner --redact -c .betterleaks.toml
+    cmd: betterleaks git --no-banner --redact --include=merges -c .betterleaks.toml
 
   security:
     desc: Run dependency audit and secret scan

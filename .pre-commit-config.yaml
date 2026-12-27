@@ -6,7 +6,7 @@ default_install_hook_types:
   - post-rewrite
 repos:
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 0.13.10
+    rev: 0.14.0
     hooks:
       - id: uv-sync
         args: ["--locked", "--all-packages"]
@@ -33,12 +33,12 @@ repos:
         args: ["--pytest-test-first"]
         exclude: '^(tests/evals/|tests/_backends\.py|tests/runic/ogm/catalog_cases\.py|tests/runic/ogm/catalog_statements\.py|tests/runic/ogm/catalog_models\.py|tests/runic/ogm/unit/mock_helpers\.py|tests/runic/rag/fakes\.py|tests/runic/migrate/adapters/relatedb_fakes\.py|packages/runic-rag-docling/tests/fakes\.py)'
   - repo: https://github.com/betterleaks/betterleaks
-    rev: v1.10.1
+    rev: v2.0.3
     hooks:
       - id: betterleaks
         args: ["--no-banner", "--config", ".betterleaks.toml"]
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.6
+    rev: v0.17.8
     hooks:
       - id: ruff-format
         exclude: '^\.(claude|agents?)/'
@@ -46,6 +46,6 @@ repos:
         exclude: '^\.(claude|agents?)/'
         args: ["--fix"]
   - repo: https://github.com/astral-sh/ty-pre-commit
-    rev: v0.0.115
+    rev: v1.5.0
     hooks:
       - id: ty

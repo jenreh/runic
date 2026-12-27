@@ -4,21 +4,21 @@
 # The checksums come from the release's SHA256SUMS, whose signature
 # (SHA256SUMS.sig) was verified against the `relate-release` key published on
 # https://relatedb.ai/docs/get-started/install/. Re-verify when bumping.
-ARG RELATE_VERSION=1.4.0
+ARG RELATE_VERSION=1.7.0
 
 FROM scratch AS bin-amd64
 ARG RELATE_VERSION
-ADD --chmod=755 --checksum=sha256:7f39bb3a11fe68955ec5ec7ea7783bb2429e8b48dfa0bd55afbf2aefa6ba74ad \
+ADD --chmod=755 --checksum=sha256:9568b11f59f7755b77d0d4cb631d221cddedec65c47a3e3d287fa5d2dd5ca1e1 \
     https://github.com/relatedb/relate/releases/download/v${RELATE_VERSION}/relate-linux-amd64 /relate
 
 FROM scratch AS bin-arm64
 ARG RELATE_VERSION
-ADD --chmod=755 --checksum=sha256:34c88985c3214e9dfb2ed3fdafb6da5b82f9d352c84ae154ffaf37d332aa6a81 \
+ADD --chmod=755 --checksum=sha256:92b8f4236cc878a214eee591e9c483e9b78ca74d15d32ebbe9e27c11af8c7024 \
     https://github.com/relatedb/relate/releases/download/v${RELATE_VERSION}/relate-linux-arm64 /relate
 
 FROM bin-${TARGETARCH} AS bin
 
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+FROM debian:trixie-slim@sha256:353279db7fe205451ab3aaf24621c31ce51c344b72fc8a1e9e8003dc03833747
 COPY --from=bin /relate /usr/local/bin/relate
 
 ENV DO_NOT_TRACK=1 \
