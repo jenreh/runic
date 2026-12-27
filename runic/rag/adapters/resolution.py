@@ -25,6 +25,7 @@ performs no I/O itself: the vector search is delegated to the injected
 from __future__ import annotations
 
 import logging
+import re
 import unicodedata
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
@@ -59,6 +60,16 @@ def normalize_text(value: str) -> str:
     normalized = unicodedata.normalize("NFKC", value)
     folded = normalized.casefold()
     return " ".join(folded.split())
+
+
+def _may_be_same(key: str, other: str) -> bool:
+    """Whether similar names can mean one thing.
+
+    The embeddings of two model numbers are nearly equal, e.g. "KX50A" and
+    "KX50AB".  So of names with digits only the signs and spaces may differ.
+    """
+    names = [re.sub(r"[\W_]+", "", k.partition(":")[2]) for k in (key, other)]
+    return names[0] == names[1] or not any(re.search(r"\d", n) for n in names)
 
 
 @runtime_checkable
@@ -132,7 +143,14 @@ class TwoStageResolver:
         )
         # vector_search returns descending scores; the first non-self hit is the
         # strongest candidate.
-        best = next((hit for hit in hits if hit.key != own_key), None)
+        best = next(
+            (
+                hit
+                for hit in hits
+                if hit.key != own_key and _may_be_same(hit.key, own_key)
+            ),
+            None,
+        )
         if best is None:
             return None
 

@@ -122,7 +122,11 @@ The pipeline has two lanes — one to **build** the graph, one to **query** it:
 
 ![architecture](../public/ingest_query.png)
 
-`mode="auto"` is a cheap heuristic, not an LLM call: short, entity-pointed
+Every question also searches the passages directly and shows the text around the best
+hits. So a simple question gets its answer from the text, and the graph adds the
+context.
+
+Without an [ontology file](./ontology-file.md), `mode="auto"` is a cheap heuristic, not an LLM call: short, entity-pointed
 questions go to `local`; broad or thematic ones go to `hybrid`. See
 [retrieval](./retrieval.md) for the details.
 
@@ -156,7 +160,8 @@ A short, honest contrast:
 
 - [Quickstart](../quickstart.md) — the smallest end-to-end loop: ingest a document and ask a question.
 - [Designing & optimizing ontologies](./ontologies.md) — tune the entity vocabulary for your domain.
-- [Retrieval & answers](./retrieval.md) — the `local`, `hybrid`, and `auto` modes and the `Answer` shape.
+- [Ontology files and typed graphs](./ontology-file.md) — typed edges, tables without a model, complete lists and corrections by hand.
+- [Retrieval & answers](./retrieval.md) — the retrieval modes and the `Answer` shape.
 - [Evaluating quality](./evaluation.md) — measure faithfulness, relevancy, and recall with deepeval.
 
 :::
@@ -164,5 +169,5 @@ A short, honest contrast:
 ::: info
 Corpus-level / global search — clustering the graph into communities and
 summarising whole themes — is an optional extension that is **not yet shipped**;
-today's modes are `local`, `hybrid`, and `auto`.
+today's modes are `local`, `hybrid`, `auto`, `passages`, and `list`.
 :::

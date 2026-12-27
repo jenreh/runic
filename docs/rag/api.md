@@ -22,8 +22,7 @@ from runic.rag import GraphRAG, Ontology, RagSettings
 
 The single entry point. It hides all wiring: given a driver (or a prebuilt
 store) plus its ports, it composes an ingestion service and a retrieval service
-and exposes four verbs — `bootstrap_schema()`, `ingest_text()`,
-`ingest_document()`, and `query()`. Construct it with `with_defaults()` for the
+and exposes the verbs in the table [below](#verbs). Construct it with `with_defaults()` for the
 batteries-included path, or call the constructor directly to swap any stage.
 
 ### `with_defaults`
@@ -38,6 +37,11 @@ def with_defaults(
     ontology: Ontology | None = None,
     document_parser: DocumentParser | None = None,
     document_chunker: DocumentChunker | None = None,
+    extractor: Extractor | None = None,
+    embedder: Embedder | None = None,
+    synthesizer: Synthesizer | None = None,
+    subject_of: Callable[[ParsedDocument], Subject] | None = None,
+    questions: QuestionReader | None = None,
 ) -> GraphRAG: ...
 ```
 
@@ -47,11 +51,16 @@ optional — the driverless form is the documented default:
 - `driver` — `None` builds a driver from `settings.backend` (FalkorDB on
   localhost by default, otherwise Neo4j/Memgraph/ArcadeDB/AGE/Neptune/RelateDB).
 - `settings` — `None` calls `load_settings()` (reads the environment + `.env`).
-- `ontology` — `None` uses `Ontology.default()`.
+- `ontology` — `None` uses the file in `settings.ontology_file`, or
+  `Ontology.default()` without one.
 - `document_parser`, `document_chunker` — `None` (the default) keeps the
   built-in `ingest_document` path. Pass already-built file-oriented ports
   (e.g. from the [runic-rag-docling](./docling.md) add-on) to parse/chunk
   documents structure-aware. This path imports no document backend.
+- `extractor`, `embedder`, `synthesizer`, `questions` — replace the default adapter
+  of that name.
+- `subject_of` — says what a document is about, for documents that are ingested
+  without `subject`. It is only used with an [ontology file](./ontology-file.md).
 
 ```python
 from runic.rag import GraphRAG, RagSettings
@@ -100,11 +109,18 @@ ingestion service and only consulted by `ingest_document` — see [Ports](#ports
 |---|---|---|
 | `bootstrap_schema` | `bootstrap_schema() -> None` | Create the entity types and indexes for the ontology. Idempotent. |
 | `ingest_text` | `ingest_text(text: str, *, source: str) -> IngestionReport` | Ingest `text` tagged with the required `source`; return the report. |
-| `ingest_document` | `ingest_document(path: str \| Path) -> IngestionReport` | Load and ingest a `.txt`/`.md`/`.pdf` file (auto-detected); return the report. |
-| `query` | `query(q: str, *, mode: str = "auto") -> Answer` | Answer `q` using the configured retrievers; return a cited `Answer`. |
+| `ingest_document` | `ingest_document(path: str \| Path, *, subject: Subject \| None = None, metadata: dict \| None = None) -> IngestionReport` | Load and ingest a `.txt`/`.md`/`.pdf` file (auto-detected); return the report. |
+| `ingest_parsed` | `ingest_parsed(document: ParsedDocument, *, subject: Subject \| None = None) -> IngestionReport` | Ingest a document that your own reader has already read. |
+| `ingest_rows` | `ingest_rows(path: str \| Path, *, mapping: str \| Path) -> IngestionReport` | Ingest the tables of a CSV file or a spreadsheet without a model. Needs an ontology file. |
+| `remove_document` | `remove_document(source: str) -> int` | Remove a document and everything that only it supports; return the number of removed chunks. |
+| `apply_corrections` | `apply_corrections(path: str \| Path) -> CorrectionReport` | Apply the [corrections](./ontology-file.md#corrections-by-hand) of a person. Needs an ontology file. |
+| `find_gaps` | `find_gaps() -> dict[str, int]` | Count things, relations and chunks without their connection. |
+| `query` | `query(q: str, *, mode: str = "auto", only: Mapping \| None = None) -> Answer` | Answer `q` using the configured retrievers; return a cited `Answer`. |
+| `retrieve` | `retrieve(q: str, *, mode: str = "auto", only: Mapping \| None = None) -> RetrievalContext` | Return the context for `q` without an answer. |
 
-`mode` is one of `"auto"`, `"local"`, or `"hybrid"`; any other value raises
-`ValueError`. `auto` is a cheap heuristic (not an LLM classifier): it picks
+`mode` is one of `"auto"`, `"local"`, `"hybrid"`, `"passages"`, or `"list"`; any other
+value raises `ValueError`. With an ontology file, `auto` lets the model plan the
+question. Without one it is a cheap heuristic (not an LLM classifier): it picks
 `local` when the query has 8 or fewer tokens and contains no broad-cue word
 (`all`, `across`, `compare`, `overall`, `themes`, `trends`, `summarize`,
 `summary`, `relationship`, `relationships`, `everything`), and `hybrid`
@@ -137,6 +153,8 @@ Construct directly with explicit `Entity` subclasses, or use the two factories.
 | `default` | `Ontology.default() -> Ontology` | The generic built-in subtypes: `Person`, `Organization`, `Location`, `Concept`, `Product`, `Event`. |
 | `from_types` | `Ontology.from_types(type_names: list[str]) -> Ontology` | Build a tuned vocabulary; reuses built-in subtypes by name, else generates one dynamically. |
 | `entity_types` | `entity_types() -> list[str]` | Ordered list of entity-type names in this ontology. |
+| `from_file` | `Ontology.from_file(path: str \| Path) -> Ontology` | Read an [ontology file](./ontology-file.md). The checked file is in `spec`. |
+| `from_spec` | `Ontology.from_spec(spec: OntologyFile, *, models=None, content_models=None) -> Ontology` | Use a checked file, with your own or with generated classes. |
 | `subtype_for` | `subtype_for(type: str) -> type[Entity]` | The `Entity` subclass for `type`; falls back to the base `Entity` for unknown names. |
 | `schema_models` | `schema_models() -> list[type]` | All OGM models needed to bootstrap: base `Entity`, every subtype, `Chunk`, and `RelationEdge` (deduped, base-first). |
 
@@ -156,8 +174,8 @@ See [ontologies](./ontologies.md) for tuning guidance and custom subclasses.
 `runic.rag.config.RagSettings`, `runic.rag.config.load_settings`
 
 Strongly-typed runtime configuration via pydantic-settings. Field names mirror
-the `RUNIC_RAG_*` environment variables; `OPENAI_API_KEY` and `OLLAMA_BASE_URL`
-are read unprefixed.
+the `RUNIC_RAG_*` environment variables; `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and
+`OLLAMA_BASE_URL` are read unprefixed.
 
 ```python
 class RagSettings(BaseSettings): ...
@@ -194,6 +212,19 @@ A contiguous slice of source text produced by a chunker.
 | `text` | `str` | The chunk text. |
 | `seq` | `int` | Ordinal position within the source. |
 | `source` | `str` | Origin tag (file path or caller-supplied source). |
+| `title`, `headings`, `page`, `kind`, `language` | | Where the chunk stands in its document. |
+
+#### `ParsedDocument` and `Block`
+
+A document that was read, before it is cut into chunks. A `Block` is a part of it,
+e.g. a section or a table, with `text`, `headings`, `page` and `kind`. A
+`ParsedDocument` has `source`, `title`, `blocks`, `language`, `media_type` and
+`metadata`.
+
+#### `Subject`
+
+What a document describes: `name`, `aliases`, and `many` for a document about many
+things.
 
 #### `ExtractedEntity`
 
@@ -231,8 +262,7 @@ The full set of entities and relations extracted from one chunk.
 `runic.rag.services.ingestion.IngestionReport`
 
 Returned by `ingest_text()` and `ingest_document()` — frozen counts of what was
-written this run. You receive it from the return value; it is not imported from
-`runic.rag` directly.
+written this run.
 
 | Field | Type | Description |
 |---|---|---|
@@ -240,6 +270,11 @@ written this run. You receive it from the return value; it is not imported from
 | `entities` | `int` | Distinct entities upserted. |
 | `relations` | `int` | Relation edges created. |
 | `mentions` | `int` | Chunk→entity mention links created. |
+| `left_out` | `list[LeftOut]` | What was read but not written, each with `reason`, `item` and `chunk_id`. |
+| `facts` | `list[ReadFact]` | The values and relations that were written, only with an ontology file. |
+
+`report.sample(24)` returns random facts, so that you can compare them with the
+document.
 
 ### Retrieval side
 
@@ -261,6 +296,7 @@ An entity returned by retrieval, with its relevance score.
 | `type` | `str` | Entity-type name. |
 | `description` | `str` | Entity description. |
 | `score` | `float` | Relevance score. |
+| `attributes` | `dict[str, str]` | Values with their units, only with an ontology file. |
 
 #### `ChunkHit`
 
@@ -316,6 +352,8 @@ The result of `query()`: a synthesized answer with its supporting evidence.
 | `text` | `str` | The synthesized answer text. |
 | `citations` | `list[Citation]` | Supporting citations (default empty). |
 | `context` | `RetrievalContext \| None` | The evidence used, or `None`. |
+| `items` | `list[ListItem] \| None` | The entries of a complete list, each with `name`, `values`, `documents` and `quote`. `None` for other answers. |
+| `doubtful` | `list[ListItem]` | Entries that were found for the list but probably do not belong there. |
 
 ::: info
 `Answer.context` may be `None` — always guard for it before reading
@@ -382,6 +420,18 @@ relation between two entities.
 | `confidence` | `Field(default=1.0)` | Extractor confidence. |
 | `source_chunk` | `Field(default="")` | Id of the chunk the relation came from. |
 
+### `FactEdge`
+
+`FactEdge(Edge)` — the base class of all relations from an
+[ontology file](./ontology-file.md). It has `sources`, `quotes` and `documents` for
+the origin of the fact, and `method`, `model`, `confidence`, `review`,
+`ontology_version`, `corrections` and `value_sources`.
+
+### `ContentDocument`, `ContentSection` and `ContentPage`
+
+The nodes of the content layer. See
+[What is stored](./ontology-file.md#what-is-stored).
+
 ---
 
 ## Ports
@@ -406,6 +456,9 @@ contract each port must honour.
 | `Reranker` | `rerank(query: str, contexts: list[RetrievalContext], *, top_k: int) -> RetrievalContext` | Fuse, reorder, and trim contexts into one. |
 | `Synthesizer` | `synthesize(query: str, context: RetrievalContext) -> Answer` | Produce a cited answer from context. |
 | `Writer` | `add_chunk(chunk_node)`; `upsert_entity(key, name, type, description, embedding)`; `relate(src_key, rel_type, dst_key, description, confidence, source_chunk)`; `mention(chunk_id, entity_key)` | One graph unit-of-work; changes commit when the context manager exits. |
+| `SubjectExtractor` | `extract_about(chunk: Chunk, subject: Subject) -> Extraction` | Optional for an extractor that wants to know what the document is about. |
+| `PassageSearch` | `retrieve(query: str, *, top_k: int, only=None) -> RetrievalContext` | Search the passages directly, in every mode. |
+| `QuestionReader` | `plan(...)`; `fitting(...)`; `choose(...)`; `group(...)`; `missing(...)`; `misfits(...)` | The model that plans a question and reads the lines of a list. |
 | `GraphStore` | `bootstrap_schema()`; `writer() -> AbstractContextManager[Writer]`; `vector_search(...)`; `fulltext_search(...)`; `get_entities(keys)`; `expand(keys, *, max_hops)`; `chunks_for_entities(keys, *, limit)` | The backend-isolating graph port; hides dialect differences. |
 
 `DocumentParser` and `DocumentChunker` are **optional**, file-oriented ports
@@ -438,7 +491,12 @@ constructor to override any of them.
 | `Retriever` (`"highlevel"`) | `HighLevelRetriever` |
 | `Reranker` | `RRFReranker` |
 | `Synthesizer` | `PydanticAISynthesizer` |
+| `PassageSearch` | `PassageRetriever` |
 | `GraphStore` | `store.GraphStore` (exported as `GraphStoreAdapter`) |
+
+With an [ontology file](./ontology-file.md), the default chunker is `BlockChunker`, the
+default extractor is `OntologyExtractor`, and `OntologyQuestions` is the
+`QuestionReader`.
 
 ::: info
 `CrossEncoderReranker` and `OllamaEmbedder` are exported, opt-in alternatives —
@@ -462,6 +520,8 @@ adapter** — they are provided by the optional
 | `RagError` | `Exception` | Base class for all `runic.rag` errors. |
 | `BudgetExceededError` | `RagError` | A cost budget (LLM calls or tokens) is exceeded. |
 | `ConfigError` | `RagError` | Configuration is missing or invalid. |
+| `OntologyError` | `RagError` | An ontology file or a table mapping is wrong. The text names every problem. |
+| `CorrectionError` | `RagError` | A file with corrections is wrong. The text names the line. |
 
 ---
 

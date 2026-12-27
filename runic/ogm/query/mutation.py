@@ -275,7 +275,7 @@ class MutationBuilder(QueryBuilder[Any]):
                 raise TypeError(msg)
             edge_cls = relationship.edge_model
             if isinstance(edge_cls, str):
-                edge_cls = self._meta.resolve_target(edge_cls)
+                edge_cls = self._meta.resolve_target(edge_cls, relationship.owner)
             return rel, edge_cls
         if isinstance(relationship, type):
             edge_meta = self._meta.get_edge_meta(relationship)

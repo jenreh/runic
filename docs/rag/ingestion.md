@@ -35,6 +35,17 @@ everything in a single writer transaction.
    edges between entities, and records `Chunk-[:MENTIONS]->Entity` provenance.
    Every statement is a `MERGE`, which is what makes ingestion idempotent.
 
+With an [ontology file](./ontology-file.md), step 2 may only use the types and
+relations of the file, step 3 uses fixed rules for the identity of a thing, and step 4
+writes each relation with its own edge type.
+
+### The content layer
+
+Every document also gets the nodes `ContentDocument`, `ContentSection` and, if it has
+pages, `ContentPage`. Every `Chunk` belongs to them and leads to the next one through
+`NEXT_CHUNK`. A search uses these edges to show the text around a hit. See
+[What is stored](./ontology-file.md#what-is-stored) for all nodes and edges.
+
 The `MENTIONS` edge is the provenance backbone: it records which chunk (and
 therefore which `source`) mentioned each entity, so an answer can cite the
 original document even after entities have been merged. See
@@ -87,6 +98,30 @@ the same pipeline. `source` is set to the string form of `path`.
 report = rag.ingest_document("docs/whitepaper.pdf")
 ```
 
+With an ontology file you can also pass `subject`, which says what the document is
+about, and `metadata`, e.g. the customer. See
+[Metadata](./ontology-file.md#metadata).
+
+If your own reader already knows the sections, pages and tables of a document, pass
+them as blocks. runic then stores the right section and page for every passage:
+
+```python
+from runic.rag import Block, ParsedDocument
+
+document = ParsedDocument(
+    source="manual.pdf",
+    title="Gearbox GB-7",
+    blocks=[
+        Block(text="The guard is made of S235JR.", headings=("2 Parts",), page=4),
+        Block(text="Tag | Hall\nGB-7 | hall 7", headings=("3 Site",), page=5, kind="table"),
+    ],
+)
+report = rag.ingest_parsed(document)
+```
+
+To read tables without a model, use `rag.ingest_rows()`. See
+[Tables without a model](./ontology-file.md#tables-without-a-model).
+
 ::: tip
 For structure-aware parsing — complex PDFs, tables, scanned pages, or Office
 formats — the optional [Docling add-on](./docling.md) implements the
@@ -103,10 +138,17 @@ written this run:
 | `entities` | distinct entities upserted (after resolution) |
 | `relations` | `RELATES_TO` edges created |
 | `mentions` | `Chunk-[:MENTIONS]->Entity` provenance edges |
+| `left_out` | what was read but not written, with the reason |
+| `facts` | the values and relations that were written, only with an ontology file |
 
 Because every write is a `MERGE`, the report counts *distinct* graph elements,
 not raw operations. Re-ingesting identical text yields identical counts and adds
 nothing to the graph.
+
+If the text of a `source`, the model or the prompt has changed, runic replaces the old
+passages and all entities and relations that only they support. The old version stays in
+the graph if a request to a model fails. If the text is empty now, runic removes the old
+version. `rag.remove_document(source)` does the same without a new ingestion.
 
 ::: info
 `with_defaults(settings=...)` is the driverless form: it builds a FalkorDB
@@ -250,7 +292,9 @@ provider's billed usage.
 **Content cache (`cache_dir`).** Extractions and embeddings are memoised in a
 content-addressed cache keyed by content hash. Re-ingesting unchanged text — or
 a corpus that overlaps a previous run — skips the LLM and embedder entirely.
-Point `cache_dir` at a persistent path to make re-ingestion nearly free.
+Point `cache_dir` at a persistent path to make re-ingestion nearly free. The key also
+holds the provider, the model, the prompt and the ontology, so another model never
+gets the answer of the one before.
 
 **Batched embeddings (`embed_batch_size`).** Chunk and entity texts are embedded
 in one `embed_batch` request per group of `embed_batch_size` texts instead of

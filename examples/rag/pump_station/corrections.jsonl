@@ -1,0 +1,2 @@
+{"id": "c0001", "action": "add", "new": {"relation": "r02", "from": {"type": "t01", "name": "P-3"}, "to": {"type": "t05", "name": "hall 7"}}, "reason": "The pump was moved in May."}
+{"id": "c0002", "action": "remove", "old": {"relation": "r02", "from": {"type": "t01", "name": "P-3"}, "to": {"type": "t05", "name": "hall 9"}}, "source": {"document": "machines.csv", "quote": "hall 9"}, "reason": "The pump was moved in May."}

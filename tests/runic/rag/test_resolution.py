@@ -8,6 +8,8 @@ within the grey band), so behaviour is fully reproducible.
 
 from __future__ import annotations
 
+import pytest
+
 from runic.rag.adapters.resolution import (
     TwoStageResolver,
     normalize_text,
@@ -128,6 +130,29 @@ def test_find_duplicate_above_threshold_merges() -> None:
     result = resolver.find_duplicate(entity, embedder.embed("Alice"), store)
 
     assert result == "person:alicia"
+
+
+@pytest.mark.parametrize(
+    ("name", "other", "joined"),
+    [
+        ("Pump 21", "pump 12", False),
+        ("KX50A-WF", "kx50ab-wf", False),
+        ("KX50A-WF", "kx50a-ws", False),
+        ("Pump 21", "pump-21", True),
+        ("the coupling guard", "coupling guard", True),
+    ],
+)
+def test_names_with_digits_are_only_joined_if_just_the_signs_differ(
+    name: str, other: str, joined: bool
+) -> None:
+    # The embeddings of two model numbers are nearly equal, but the things are not.
+    resolver = TwoStageResolver(_settings(resolve_threshold=0.92))
+    store = _StubStore([ScoredKey(key=f"product:{other}", score=0.99)])
+    entity = ExtractedEntity(name=name, type="Product")
+
+    result = resolver.find_duplicate(entity, [1.0], store)
+
+    assert result == (f"product:{other}" if joined else None)
 
 
 def test_find_duplicate_below_threshold_returns_none() -> None:

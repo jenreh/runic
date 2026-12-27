@@ -10,13 +10,17 @@ needed to extend or test the pipeline.
 from __future__ import annotations
 
 from runic.rag.adapters import (
+    BlockChunker,
     CrossEncoderReranker,
     FulltextRetriever,
     HighLevelRetriever,
     LocalRetriever,
     OllamaEmbedder,
+    OntologyExtractor,
+    OntologyQuestions,
     OpenAIEmbedder,
     ParagraphChunker,
+    PassageRetriever,
     PydanticAIExtractor,
     PydanticAISynthesizer,
     RRFReranker,
@@ -26,6 +30,7 @@ from runic.rag.adapters import (
 from runic.rag.config import RagSettings, load_settings
 from runic.rag.domain import (
     Answer,
+    Block,
     Chunk,
     ChunkHit,
     Citation,
@@ -33,16 +38,32 @@ from runic.rag.domain import (
     ExtractedEntity,
     ExtractedRelation,
     Extraction,
+    LeftOut,
+    ListItem,
+    ParsedDocument,
+    QuestionPlan,
+    ReadFact,
     RelationHit,
     RetrievalContext,
     ScoredKey,
+    Subject,
 )
-from runic.rag.exceptions import BudgetExceededError, ConfigError, RagError
+from runic.rag.exceptions import (
+    BudgetExceededError,
+    ConfigError,
+    CorrectionError,
+    OntologyError,
+    RagError,
+)
 from runic.rag.facade import GraphRAG
 from runic.rag.models import (
     Concept,
+    ContentDocument,
+    ContentPage,
+    ContentSection,
     Entity,
     Event,
+    FactEdge,
     Location,
     Organization,
     Person,
@@ -51,6 +72,7 @@ from runic.rag.models import (
 )
 from runic.rag.models import Chunk as ChunkNode
 from runic.rag.ontology import Ontology
+from runic.rag.ontology_file import OntologyFile, load_ontology
 from runic.rag.ports import (
     Chunker,
     DocumentChunker,
@@ -59,11 +81,15 @@ from runic.rag.ports import (
     EntityResolver,
     Extractor,
     GraphStore,
+    PassageSearch,
+    QuestionReader,
     Reranker,
     Retriever,
+    SubjectExtractor,
     Synthesizer,
     Writer,
 )
+from runic.rag.services import CorrectionReport, IngestionReport
 from runic.rag.store import GraphStore as GraphStoreAdapter
 
 __all__ = [  # noqa: RUF022
@@ -74,40 +100,61 @@ __all__ = [  # noqa: RUF022
     "load_settings",
     # Ontology
     "Ontology",
+    "OntologyFile",
+    "load_ontology",
     # Domain value objects
     "Answer",
+    "Block",
     "Chunk",
     "ChunkHit",
     "Citation",
+    "CorrectionReport",
     "EntityHit",
     "ExtractedEntity",
     "ExtractedRelation",
     "Extraction",
+    "IngestionReport",
+    "LeftOut",
+    "ListItem",
+    "ParsedDocument",
+    "QuestionPlan",
+    "ReadFact",
     "RelationHit",
     "RetrievalContext",
     "ScoredKey",
+    "Subject",
     # Exceptions
     "BudgetExceededError",
     "ConfigError",
+    "CorrectionError",
+    "OntologyError",
     "RagError",
     # OGM models
     "ChunkNode",
     "Concept",
+    "ContentDocument",
+    "ContentPage",
+    "ContentSection",
     "Entity",
     "Event",
+    "FactEdge",
     "Location",
     "Organization",
     "Person",
     "Product",
     "RelationEdge",
     # Default adapters
+    "BlockChunker",
     "CrossEncoderReranker",
     "FulltextRetriever",
     "HighLevelRetriever",
     "LocalRetriever",
     "OllamaEmbedder",
+    "OntologyExtractor",
+    "OntologyQuestions",
     "OpenAIEmbedder",
     "ParagraphChunker",
+    "PassageRetriever",
     "PydanticAIExtractor",
     "PydanticAISynthesizer",
     "RRFReranker",
@@ -122,8 +169,11 @@ __all__ = [  # noqa: RUF022
     "Extractor",
     "GraphStore",
     "GraphStoreAdapter",
+    "PassageSearch",
+    "QuestionReader",
     "Reranker",
     "Retriever",
+    "SubjectExtractor",
     "Synthesizer",
     "Writer",
 ]

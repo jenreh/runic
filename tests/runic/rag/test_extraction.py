@@ -299,3 +299,21 @@ def test_agent_is_built_lazily_from_settings() -> None:
     assert isinstance(built, Agent)
     # Cached on subsequent access.
     assert extractor.agent is built
+
+
+def test_the_fingerprint_changes_with_the_model_and_the_passes(
+    rag_settings: RagSettings,
+) -> None:
+    """It is part of the cache key, so a new model never gets an old answer."""
+
+    def fingerprint(**changes: Any) -> str:
+        settings = rag_settings.model_copy(update=changes)
+        return PydanticAIExtractor(settings).fingerprint
+
+    assert fingerprint() == fingerprint(top_k=99)
+    others = [
+        {"llm_model": "other"},
+        {"llm_provider": "ollama"},
+        {"gleaning_passes": 2},
+    ]
+    assert len({fingerprint(), *(fingerprint(**change) for change in others)}) == 4

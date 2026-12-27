@@ -2,7 +2,7 @@
 
 An ontology is the set of *hard entity types* the extractor is told to find, paired with their backing OGM models. When `runic.rag` reads a document, it hands the extractor `ontology.entity_types()` as the allowed vocabulary and asks it to classify every entity into one of those buckets. Choosing that vocabulary well is the single highest-leverage quality knob in Graph-RAG — it costs nothing extra at ingest time and shapes every answer that follows.
 
-This page shows the three ways to build an `Ontology`, explains *why* better types produce better answers, and teaches an A/B methodology for tuning a vocabulary against a real corpus.
+This page shows the ways to build an `Ontology`, explains *why* better types produce better answers, and teaches an A/B methodology for tuning a vocabulary against a real corpus.
 
 ---
 
@@ -18,7 +18,7 @@ In short: better types produce cleaner neighbourhoods, and cleaner neighbourhood
 
 ---
 
-## Three ways to build an Ontology
+## Four ways to build an Ontology
 
 The ontology drives **both** `bootstrap_schema()` (it creates the subtype labels and their indexes) and extraction (it constrains the allowed types). Pick the construction style that matches how much control you need.
 
@@ -89,6 +89,21 @@ The exact subclass signature — `class Project(Entity, labels=["Entity", "Proje
 :::
 
 Both `from_types` and `entity_models` are illustrated side by side in [`examples/rag/02_custom_ontology.py`](https://github.com/jenreh/runic/blob/main/examples/rag/02_custom_ontology.py) — the two builders there yield an equivalent vocabulary, so pick whichever fits.
+
+---
+
+### 4. From an ontology file
+
+A YAML file can also name attributes, relations and the rules for names. runic then
+writes a typed graph and can generate the classes for it:
+
+```python
+ontology = Ontology.from_file("ontology.yaml")
+```
+
+This way needs more work at the start. Use it if your questions need exact values,
+certain relations or complete lists. See
+[Ontology files and typed graphs](./ontology-file.md).
 
 ---
 

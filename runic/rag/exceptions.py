@@ -5,6 +5,8 @@ from __future__ import annotations
 __all__ = [
     "BudgetExceededError",
     "ConfigError",
+    "CorrectionError",
+    "OntologyError",
     "RagError",
 ]
 
@@ -19,3 +21,11 @@ class BudgetExceededError(RagError):
 
 class ConfigError(RagError):
     """Raised when configuration is missing or invalid."""
+
+
+class CorrectionError(RagError):
+    """Raised when a file with corrections has a wrong entry."""
+
+
+class OntologyError(RagError):
+    """Raised when an ontology file cannot be read or breaks a rule."""

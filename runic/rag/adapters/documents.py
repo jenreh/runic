@@ -5,8 +5,10 @@ chunking. Plain-text and Markdown files are read directly; PDFs are parsed with
 PyMuPDF (imported as ``fitz``). All loaders collapse runs of whitespace so the
 downstream chunker sees clean, predictable input.
 
-The loaders are intentionally free of any RAG domain types: they map a path to
-``str`` (or, for :func:`load_pdf_pages`, to per-page text), and nothing more.
+The ``load_*`` functions map a path to ``str`` (or, for :func:`load_pdf_pages`,
+to per-page text). The ``read_*`` and ``parse_*`` functions keep the structure:
+they return a :class:`~runic.rag.domain.ParsedDocument` whose blocks know their
+page or the headings above them.
 """
 
 from __future__ import annotations
@@ -17,6 +19,8 @@ from pathlib import Path
 
 import fitz
 
+from runic.rag.domain import Block, ParsedDocument
+
 log = logging.getLogger(__name__)
 
 __all__ = [
@@ -25,12 +29,18 @@ __all__ = [
     "load_pdf_pages",
     "load_text",
     "normalize_whitespace",
+    "parse_markdown",
+    "parse_text",
+    "read_document",
 ]
 
 # Collapse any run of horizontal whitespace to a single space.
 _HSPACE_RE = re.compile(r"[^\S\n]+")
 # Collapse three-or-more newlines (paragraph gaps) to exactly two.
 _BLANK_LINES_RE = re.compile(r"\n{3,}")
+
+_HEADING_RE = re.compile(r"(#{1,6})\s+(.+?)\s*#*$")
+_FENCE_RE = re.compile(r"\s*(```|~~~)")
 
 
 def normalize_whitespace(text: str) -> str:
@@ -123,3 +133,74 @@ def _resolve_page_range(
     start = min(start, page_count)
     end = max(end, start)
     return start, end
+
+
+# ── Documents with their structure ───────────────────────────────────────────
+
+
+def read_document(path: str | Path) -> ParsedDocument:
+    """Read the document at *path* with its pages (PDF) or headings (Markdown)."""
+    source = str(path)
+    lowered = source.lower()
+    if lowered.endswith(".pdf"):
+        pages = load_pdf_pages(path)
+        blocks = [Block(text=text, page=number) for number, text in pages if text]
+        return ParsedDocument(
+            source=source,
+            title=Path(source).stem,
+            blocks=blocks,
+            media_type="application/pdf",
+        )
+    if lowered.endswith((".md", ".markdown")):
+        return parse_markdown(load_markdown(path), source=source)
+    return parse_text(load_text(path), source=source)
+
+
+def parse_text(text: str, *, source: str, title: str = "") -> ParsedDocument:
+    """Return plain *text* as a document with one block."""
+    return ParsedDocument(
+        source=source,
+        title=title or Path(source).stem or source,
+        blocks=[Block(text=text)] if text.strip() else [],
+        media_type="text/plain",
+    )
+
+
+def parse_markdown(text: str, *, source: str, title: str = "") -> ParsedDocument:
+    """Return Markdown as a document with one block for each heading.
+
+    A block begins with its heading, so the joined blocks are the whole text.
+    Without *title* the first heading of the first level is the title.
+    """
+    path: dict[int, str] = {}
+    blocks: list[Block] = []
+    lines: list[str] = []
+    first_title = ""
+    fenced = False
+
+    def close() -> None:
+        body = "\n".join(lines).strip()
+        if body:
+            headings = tuple(path[level] for level in sorted(path))
+            blocks.append(Block(text=body, headings=headings))
+        lines.clear()
+
+    for line in text.split("\n"):
+        if _FENCE_RE.match(line):
+            fenced = not fenced
+        heading = None if fenced else _HEADING_RE.match(line)
+        if heading is not None:
+            close()
+            level = len(heading[1])
+            path = {n: name for n, name in path.items() if n < level}
+            path[level] = heading[2]
+            if level == 1 and not first_title:
+                first_title = heading[2]
+        lines.append(line)
+    close()
+    return ParsedDocument(
+        source=source,
+        title=title or first_title or Path(source).stem or source,
+        blocks=blocks,
+        media_type="text/markdown",
+    )

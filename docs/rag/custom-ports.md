@@ -407,6 +407,12 @@ recognise is silently skipped:
   so it never runs. Hook a new strategy in by registering it under one of the
   four planned keys (or by composing it into one).
 
+The passages do not come from these retrievers. `RetrievalService` takes them from its
+`PassageSearch`, which `with_defaults` fills with `PassageRetriever`. If you call the
+constructor without `passages`, the passages of the found entities are used, as before.
+With an ontology file, `auto` does not run the four retrievers but follows the planned
+relations.
+
 A retriever reads exclusively through the injected `GraphStore` — it never
 touches a backend directly. The store gives you `vector_search` and
 `fulltext_search` (returning `ScoredKey`s with normalised `[0, 1]` scores),

@@ -2,12 +2,25 @@
 
 :class:`RetrievalService` answers a natural-language query end to end:
 
-1. pick a *retrieval mode* (``local``, ``hybrid``, or ``auto``),
+1. pick a *retrieval mode* (``local``, ``hybrid``, ``passages`` or ``auto``),
 2. run the retriever(s) that mode selects,
 3. fuse / rerank their contexts into a single
-   :class:`~runic.rag.domain.RetrievalContext`, and
-4. hand that context to the :class:`~runic.rag.ports.Synthesizer` for a cited
+   :class:`~runic.rag.domain.RetrievalContext`,
+4. search the passages, and add what the graph knows about the best ones: their
+   neighbours and the relations of the things in them, and
+5. hand that context to the :class:`~runic.rag.ports.Synthesizer` for a cited
    :class:`~runic.rag.domain.Answer`.
+
+Step 4 runs in every mode when a :class:`~runic.rag.ports.PassageSearch` is
+wired.  It alone decides about the text of the context then, and the entity
+retrievers of step 2 only add entities and relations.  An entity search finds no
+text from which nothing was extracted, so it would push better passages out.
+
+With an ontology file, the mode ``auto`` first asks a small model for a *plan*.  The
+plan names the relations that fit the question, and the graph is only followed along
+them, from the things that the question names.  If the question asks for a complete
+list or a count, :class:`~runic.rag.services.lists.ListService` answers it, because a
+search only returns the best hits.  The mode ``list`` always does this.
 
 Mode selection is **dict dispatch** (``_MODES``) rather than an ``if/elif``
 ladder, so new modes are added open/closed (ADR-017) by registering a planner
@@ -21,17 +34,28 @@ unit-testable with the fakes in ``tests/runic/rag/fakes.py``.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
-from typing import TYPE_CHECKING
+from collections.abc import Callable, Iterable
+from itertools import chain, zip_longest
+from typing import TYPE_CHECKING, Any
 
-from runic.rag.domain import RetrievalContext
+from runic.rag.domain import QuestionPlan, RetrievalContext
+from runic.rag.exceptions import ConfigError
+from runic.rag.ports import PassageStore
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from runic.rag.config import RagSettings
-    from runic.rag.domain import Answer
-    from runic.rag.ports import Embedder, GraphStore, Reranker, Retriever, Synthesizer
+    from runic.rag.domain import Answer, ChunkHit, RelationHit
+    from runic.rag.ports import (
+        Embedder,
+        GraphStore,
+        PassageSearch,
+        Reranker,
+        Retriever,
+        Synthesizer,
+    )
+    from runic.rag.services.lists import ListService
 
 log = logging.getLogger(__name__)
 
@@ -45,6 +69,10 @@ _LOCAL = "local"
 _VECTOR = "vector"
 _FULLTEXT = "fulltext"
 _HIGHLEVEL = "highlevel"
+
+# The modes in which a model plans the question, if an ontology file is used.
+_AUTO = "auto"
+_LIST = "list"
 
 # Hybrid breadth: every strategy whose context feeds the RRF fusion step.
 _HYBRID_RETRIEVERS: tuple[str, ...] = (_VECTOR, _FULLTEXT, _HIGHLEVEL)
@@ -67,6 +95,10 @@ class RetrievalService:
         embedder: The embedder port (held for parity / future query embedding;
             the retrievers embed internally).
         settings: Runtime configuration (``top_k`` drives retrieval breadth).
+        passages: Searches the passages directly, in every mode. Without it only
+            the passages of the found entities are used.
+        lists: Plans questions and answers those for a complete list or a count.
+            It needs an ontology file.
     """
 
     def __init__(
@@ -78,39 +110,160 @@ class RetrievalService:
         synthesizer: Synthesizer,
         embedder: Embedder,
         settings: RagSettings,
+        passages: PassageSearch | None = None,
+        lists: ListService | None = None,
     ) -> None:
         self._store = store
+        self._lists = lists
+        self._passages = passages
         self._retrievers = dict(retrievers)
         self._reranker = reranker
         self._synthesizer = synthesizer
         self._embedder = embedder
         self._settings = settings
 
-    def query(self, q: str, *, mode: str = "auto") -> Answer:
+    def query(
+        self, q: str, *, mode: str = "auto", only: Mapping[str, Any] | None = None
+    ) -> Answer:
         """Answer *q*, selecting the retriever set by *mode* (dict dispatch).
 
-        ``mode`` must be one of :data:`_MODES`. The chosen planner returns the
-        ordered retriever names to run; their contexts are reranked/fused and
-        synthesized into a cited :class:`Answer`.
+        See :meth:`retrieve` for *mode* and *only*.
         """
+        plan = self._plan(q, mode)
+        if self._lists is not None and plan is not None and plan.kind != "fact":
+            answer = self._lists.answer(q, plan, only)
+            if answer is not None:
+                return answer
+        return self._synthesizer.synthesize(q, self._retrieve(q, mode, only, plan))
+
+    def retrieve(
+        self, q: str, *, mode: str = "auto", only: Mapping[str, Any] | None = None
+    ) -> RetrievalContext:
+        """Return the context for *q* without asking the model for an answer.
+
+        ``mode`` must be one of :data:`_MODES`. The chosen planner returns the
+        ordered retriever names to run; their contexts are reranked and fused.
+
+        *only* keeps passages whose fields have these exact values, e.g.
+        ``{"source": "manual.pdf"}``. An entity can belong to several documents,
+        so the entity retrievers do not run then, and every relation comes from
+        one of the passages.
+        """
+        return self._retrieve(q, mode, only, self._plan(q, mode))
+
+    def _plan(self, q: str, mode: str) -> QuestionPlan | None:
+        """Let a model plan *q* in the modes that need it."""
+        if self._lists is None:
+            if mode == _LIST:
+                raise ConfigError("The mode 'list' needs an ontology file.")
+            return None
+        if mode == _LIST:
+            plan = self._lists.plan(q)
+            return plan.model_copy(update={"kind": "list"})
+        if mode == _AUTO and self._settings.plan_questions:
+            return self._lists.plan(q)
+        return None
+
+    def _retrieve(
+        self,
+        q: str,
+        mode: str,
+        only: Mapping[str, Any] | None,
+        plan: QuestionPlan | None,
+    ) -> RetrievalContext:
         planner = self._MODES.get(mode)
         if planner is None:
             valid = ", ".join(sorted(self._MODES))
             raise ValueError(
                 f"Unknown retrieval mode {mode!r}; expected one of {valid}"
             )
+        if only and self._passages is None:
+            raise ValueError("A filter needs the passage search, which is not wired")
 
-        names = planner(self, q)
-        contexts = self._run_retrievers(q, names)
-        fused = self._fuse(q, contexts)
+        if only:
+            contexts = []
+        elif self._lists is not None and plan is not None:
+            contexts = [self._lists.facts_around(q, plan)]
+        else:
+            contexts = self._run_retrievers(q, planner(self, q))
+        if self._passages is not None:
+            contexts = [c.model_copy(update={"chunks": []}) for c in contexts]
+        fused = self._fuse(q, contexts, top_k=self._settings.top_k)
+        if self._passages is not None:
+            fused = self._add_passages(
+                self._passages, fused, only, plan or QuestionPlan()
+            )
         log.debug(
-            "query mode=%s ran %d retriever(s) -> %d entities, %d chunks",
+            "query mode=%s ran %d retriever(s) -> %d entities, %d chunks, %d relations",
             mode,
             len(contexts),
             len(fused.entities),
             len(fused.chunks),
+            len(fused.relations),
         )
-        return self._synthesizer.synthesize(q, fused)
+        return fused
+
+    # ── Passages and what the graph knows about them ─────────────────────────
+
+    def _add_passages(
+        self,
+        search: PassageSearch,
+        found: RetrievalContext,
+        only: Mapping[str, Any] | None,
+        plan: QuestionPlan,
+    ) -> RetrievalContext:
+        """Return *found* with the passages for its question and their context.
+
+        The words of *plan* are searched too, because the documents can use other
+        words than the question, or another language.
+        """
+        q = found.query
+        limit = self._settings.top_passages or self._settings.top_k
+        searches = [q, " ".join(plan.words)] if plan.words else [q]
+        results = [search.retrieve(text, top_k=limit, only=only) for text in searches]
+        hits = self._fuse(q, results, top_k=limit).chunks
+        if not isinstance(self._store, PassageStore):
+            return found.model_copy(update={"chunks": hits})
+        facts = self._store.facts_of_passages(
+            [hit.id for hit in hits],
+            limit=self._settings.max_facts,
+            only_here=bool(only),
+            relations=plan.relations,
+        )
+        return found.model_copy(
+            update={
+                "chunks": self._with_neighbours(self._store, hits),
+                "relations": self._limited(_alternate(facts, found.relations)),
+            }
+        )
+
+    def _with_neighbours(
+        self, store: PassageStore, hits: list[ChunkHit]
+    ) -> list[ChunkHit]:
+        """Put the neighbours of the best hits beside them, in reading order."""
+        settings = self._settings
+        near = store.passages_around(
+            [hit.id for hit in hits[: max(0, settings.context_hits)]],
+            before=settings.context_before,
+            after=settings.context_after,
+            page=settings.context_page,
+            section=settings.context_section,
+        )
+        shown: dict[str, float] = {}
+        for hit in hits:
+            for key in near.get(hit.id, [hit.id]):
+                shown.setdefault(key, hit.score)
+        known = {hit.id: hit for hit in hits}
+        for hit in store.get_passages([key for key in shown if key not in known]):
+            known[hit.id] = hit.model_copy(update={"score": shown[hit.id]})
+        return [known[key] for key in shown if key in known]
+
+    def _limited(self, relations: Iterable[RelationHit]) -> list[RelationHit]:
+        """Return each relation once, and at most ``max_facts`` of them."""
+        unique: dict[tuple[str, str, str], RelationHit] = {}
+        for hit in relations:
+            unique.setdefault((hit.source_key, hit.rel_type, hit.target_key), hit)
+        return list(unique.values())[: self._settings.max_facts]
 
     # ── Planners (registered in _MODES) ──────────────────────────────────────
 
@@ -121,6 +274,10 @@ class RetrievalService:
     def _plan_hybrid(self, q: str) -> list[str]:  # noqa: ARG002 - signature parity
         """Hybrid mode: every available breadth strategy, fused by the reranker."""
         return list(_HYBRID_RETRIEVERS)
+
+    def _plan_passages(self, q: str) -> list[str]:  # noqa: ARG002 - signature parity
+        """Passages mode: the passage search only, without any entity search."""
+        return []
 
     def _plan_auto(self, q: str) -> list[str]:
         """Auto mode: a light classifier picks local vs hybrid for *q*.
@@ -173,11 +330,13 @@ class RetrievalService:
             contexts.append(retriever.retrieve(q, top_k=top_k))
         return contexts
 
-    def _fuse(self, q: str, contexts: list[RetrievalContext]) -> RetrievalContext:
+    def _fuse(
+        self, q: str, contexts: list[RetrievalContext], *, top_k: int
+    ) -> RetrievalContext:
         """Collapse *contexts* into one reranked context for synthesis."""
         if not contexts:
             return RetrievalContext(query=q)
-        return self._reranker.rerank(q, contexts, top_k=self._settings.top_k)
+        return self._reranker.rerank(q, contexts, top_k=top_k)
 
     # Dict dispatch table (ADR-017 / OCP): mode name → planner. Registering a
     # new mode here is the only change needed to support it; `query` stays
@@ -185,5 +344,14 @@ class RetrievalService:
     _MODES: dict[str, _Planner] = {
         _LOCAL: _plan_local,
         "hybrid": _plan_hybrid,
-        "auto": _plan_auto,
+        "passages": _plan_passages,
+        _AUTO: _plan_auto,
+        # Without a list in the graph the passages answer the question.
+        _LIST: _plan_passages,
     }
+
+
+def _alternate[T](one: Iterable[T], other: Iterable[T]) -> list[T]:
+    """Take from both in turn, so a limit does not cut off all of one of them."""
+    pairs = chain.from_iterable(zip_longest(one, other))
+    return [item for item in pairs if item is not None]

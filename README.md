@@ -304,6 +304,15 @@ for citation in answer.citations:
     print(f"  - [{citation.source}] {citation.text[:80]}...")
 ```
 
+For exact values, complete lists and typed relations, describe your domain in an
+[ontology file](https://runic.rehpoehler.de/en/latest/rag/ontology-file). runic then
+gives each relation its own edge type, reads tables without a model, and generates typed
+classes and migrations from the file:
+
+```bash
+python -m runic.rag generate ontology.yaml my_graph
+```
+
 Every stage is a port with a default adapter you can swap — custom ontologies, chunkers,
 extractors, or retrievers — and the optional **`runic-rag-docling`** add-on plugs Docling in for
 layout-aware parsing and chunking of PDFs and office documents.
@@ -338,6 +347,8 @@ dependency** — you only pull in what you use.
 | RelateDB | `relatedb` | `neo4j` (Bolt) |
 | All backends | `all` | all of the above |
 | Graph-RAG | `graphrag` | `pydantic-ai`, `pymupdf` (combine with a backend) |
+| Graph-RAG with Claude | `graphrag-anthropic` | `pydantic-ai` with `anthropic` (combine with `graphrag`) |
+| Graph-RAG with `.xlsx` tables | `graphrag-tables` | `openpyxl` (combine with `graphrag`) |
 
 ```bash
 uv add "runic-py[falkordb]"   # FalkorDB

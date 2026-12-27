@@ -19,7 +19,7 @@ from runic.rag.adapters.chunking import (
     _chunk_id,
 )
 from runic.rag.adapters.resolution import TwoStageResolver
-from runic.rag.domain import Chunk
+from runic.rag.domain import Chunk, ParsedDocument, Subject
 from runic.rag.ports import DocumentChunker, DocumentParser
 from runic.rag.services.ingestion import IngestionReport, IngestionService
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
@@ -301,7 +301,9 @@ def test_ingest_chunks_empty_guard_touches_nothing(
     store = _FakeStore()
     service = _service(settings, store, chunker=_SentinelChunker())
 
-    report = service._ingest_chunks([], source="empty")
+    report = service._ingest_chunks(
+        ParsedDocument(source="empty"), [], Subject(name="empty")
+    )
 
     assert report == IngestionReport()
     assert store.writer_recorder.chunks == {}

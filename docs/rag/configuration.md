@@ -2,7 +2,7 @@
 
 `runic.rag` reads its entire runtime configuration from environment variables, validated into a single `RagSettings` object. This page is the reference: every `RUNIC_RAG_*` setting and its default, how to switch LLM/embedding providers and graph backends, how the schema is created in development versus production, and the `python -m runic.rag` CLI.
 
-Settings load through [pydantic-settings](https://docs.pydantic.dev/latest/concepts/pydantic_settings/). The env prefix is `RUNIC_RAG_` and matching is **case-insensitive**; a local `.env` at the repo root is read automatically. Two variables are deliberately **unprefixed** — `OPENAI_API_KEY` and `OLLAMA_BASE_URL` — so they line up with the conventions the OpenAI and Ollama clients already expect. Call `load_settings()` to get a validated `RagSettings` (it runs `dotenv.load_dotenv()` first), or pass `RagSettings(...)` explicitly to override fields in code.
+Settings load through [pydantic-settings](https://docs.pydantic.dev/latest/concepts/pydantic_settings/). The env prefix is `RUNIC_RAG_` and matching is **case-insensitive**; a local `.env` at the repo root is read automatically. Three variables are deliberately **unprefixed** — `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and `OLLAMA_BASE_URL` — so they line up with the conventions the OpenAI, Anthropic and Ollama clients already expect. Call `load_settings()` to get a validated `RagSettings` (it runs `dotenv.load_dotenv()` first), or pass `RagSettings(...)` explicitly to override fields in code.
 
 ```python
 from runic.rag import RagSettings, load_settings
@@ -21,8 +21,8 @@ Every field below maps to a `RUNIC_RAG_<FIELD>` variable (the two credential exc
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `RUNIC_RAG_LLM_PROVIDER` | Chat provider for extraction + answer synthesis (`openai` or `ollama`) | `openai` |
-| `RUNIC_RAG_LLM_MODEL` | Chat model id | `gpt-5.4-nano` |
+| `RUNIC_RAG_LLM_PROVIDER` | Chat provider for extraction + answer synthesis (`openai`, `anthropic` or `ollama`) | `openai` |
+| `RUNIC_RAG_LLM_MODEL` | Chat model id | `gpt-5.4-nano`, or `claude-haiku-5-5` with `anthropic` |
 
 ### Embeddings
 
@@ -39,6 +39,7 @@ Every field below maps to a `RUNIC_RAG_<FIELD>` variable (the two credential exc
 | --- | --- | --- |
 | `OPENAI_API_KEY` | OpenAI key (**unprefixed**); required when a provider is `openai` | `None` |
 | `RUNIC_RAG_OPENAI_BASE_URL` | OpenAI-compatible base URL (leave unset for `api.openai.com`) | `None` |
+| `ANTHROPIC_API_KEY` | Anthropic key (**unprefixed**); required when the LLM provider is `anthropic` | `None` |
 | `OLLAMA_BASE_URL` | Ollama endpoint (**unprefixed**), e.g. `http://localhost:11434/v1` | `None` |
 
 ### Backend
@@ -62,12 +63,20 @@ Every field below maps to a `RUNIC_RAG_<FIELD>` variable (the two credential exc
 `memgraph`, `arcadedb`, `age`, `neptune`, and `neptune_analytics` carry their own `RUNIC_RAG_<BACKEND>_*` connection variables (host/port/database/username/password; `_GRAPH` for AGE; `_ENDPOINT`/`_REGION`/`_USE_IAM_AUTH` for Neptune; `_GRAPH_ID`/`_REGION` for Neptune Analytics). See `runic/rag/config.py` for the full list; FalkorDB, Neo4j and RelateDB are the natively-accelerated backends.
 :::
 
+### Ontology
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `RUNIC_RAG_ONTOLOGY_FILE` | The [ontology file](./ontology-file.md) of the project. Without it, the built-in types are used. | `None` |
+
 ### Chunking
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
 | `RUNIC_RAG_CHUNK_SIZE` | Target chunk size (characters) | `1200` |
 | `RUNIC_RAG_CHUNK_OVERLAP` | Overlap between adjacent chunks | `200` |
+
+With an ontology file, its field `content.chunk_size` is used, and chunks do not overlap.
 
 ### Resolution
 
@@ -100,6 +109,14 @@ Every field below maps to a `RUNIC_RAG_<FIELD>` variable (the two credential exc
 | --- | --- | --- |
 | `RUNIC_RAG_MAX_HOPS` | Graph-expansion depth for the local walk | `2` |
 | `RUNIC_RAG_TOP_K` | Retrieval breadth (candidates fetched per source) | `10` |
+| `RUNIC_RAG_TOP_PASSAGES` | Passages for the model | `RUNIC_RAG_TOP_K`, or `20` with an ontology file |
+| `RUNIC_RAG_PASSAGES_PER_DOCUMENT` | Passages that every document gets first if the question names none | `1` |
+| `RUNIC_RAG_CONTEXT_HITS` | How many of the best hits are shown with the text around them | `3` |
+| `RUNIC_RAG_CONTEXT_BEFORE`, `RUNIC_RAG_CONTEXT_AFTER` | Passages before and after such a hit | `1`, `1` |
+| `RUNIC_RAG_CONTEXT_PAGE`, `RUNIC_RAG_CONTEXT_SECTION` | Show the whole page or section of such a hit | `false` |
+| `RUNIC_RAG_MAX_FACTS` | Relations for the model | `60` |
+| `RUNIC_RAG_PLAN_QUESTIONS` | Let the model plan each question in the mode `auto` (needs an ontology file) | `true` |
+| `RUNIC_RAG_MAX_LISTED` | Things or documents that the model reads at most for a complete list | `400` |
 
 The budget caps span the whole run — ingestion *and* the query path (extraction, high-level keyword extraction, synthesis) draw from the same `max_llm_calls` / `max_tokens` budget. Exceeding it raises `BudgetExceededError`.
 
@@ -129,6 +146,16 @@ OLLAMA_BASE_URL=http://localhost:11434/v1
 ::: warning
 `RUNIC_RAG_EMBEDDING_DIM` must match the embedding model — `1536` for `text-embedding-3-small`, `768` for `nomic-embed-text`. A mismatch surfaces as a vector-dimension error at query time, and changing the dimension after data exists means re-creating the vector index and re-embedding. Pick the dimension before you bootstrap.
 :::
+
+---
+
+To use a Claude model, install the extra `graphrag-anthropic`. Anthropic has no
+embedding model, so the embeddings stay with OpenAI or Ollama:
+
+```bash
+RUNIC_RAG_LLM_PROVIDER=anthropic
+ANTHROPIC_API_KEY=sk-ant-replace-me
+```
 
 ---
 
@@ -236,7 +263,14 @@ python -m runic.rag query "Who founded the company and when?" --mode hybrid
 # - [chunk-3] docs/whitepaper.pdf
 ```
 
-`ingest` auto-detects `.txt`, `.md`, and `.pdf` and routes through the document adapters. `--mode` is one of `auto` (default), `local`, or `hybrid` — any other value raises `ValueError`.
+`ingest` auto-detects `.txt`, `.md`, and `.pdf` and routes through the document adapters. `--mode` is one of `auto` (default), `local`, `hybrid`, `passages`, or `list` — any other value raises `ValueError`.
+
+`generate` turns an [ontology file](./ontology-file.md) into a Python package. It needs no database and no settings:
+
+```bash
+python -m runic.rag generate ontology.yaml pump_graph
+python -m runic.rag generate ontology.yaml pump_graph --check   # for CI, writes nothing
+```
 
 ::: warning
 `ingest --source S` bypasses PDF/MD parsing and loads the file as **plain text** under the source tag `S`. Format auto-detection only happens on the plain `ingest <path>` (no `--source`) path, which calls `ingest_document()`. Pass a PDF without `--source` to get it parsed.
@@ -282,7 +316,7 @@ RUNIC_RAG_CACHE_DIR=.cache/runic-rag
 
 ## Security notes
 
-- **Secrets are `SecretStr`.** `openai_api_key` and the Neo4j, Memgraph, ArcadeDB, AGE and RelateDB passwords are masked in `repr()` and `model_dump()`. Read one with `settings.openai_api_key.get_secret_value()`, or `reveal_secret(settings.neo4j_password)` from `runic.rag.config`, which returns `""` when it is unset. Keep real values in `.env` or your secret store, never in code.
+- **Secrets are `SecretStr`.** `openai_api_key`, `anthropic_api_key` and the Neo4j, Memgraph, ArcadeDB, AGE and RelateDB passwords are masked in `repr()` and `model_dump()`. Read one with `settings.openai_api_key.get_secret_value()`, or `reveal_secret(settings.neo4j_password)` from `runic.rag.config`, which returns `""` when it is unset. Keep real values in `.env` or your secret store, never in code.
 - **Use TLS outside local development.** Memgraph, ArcadeDB and RelateDB connect without TLS by default, and runic logs a warning for any cleartext `bolt://` connection to a non-loopback host. `bolt+ssc://` skips certificate verification and always warns.
 - **Ingested documents are untrusted input.** The answer prompt wraps retrieved text in a `<context>` block and tells the model to treat it as data, but a poisoned document can still skew an answer. Ingest only sources you trust, and review answers that drive actions.
 - **The content cache trusts its directory.** `cache_dir` holds cached LLM results as JSON. Keep it writable only by the account that runs ingestion.
@@ -292,7 +326,7 @@ RUNIC_RAG_CACHE_DIR=.cache/runic-rag
 ::: info See also
 
 - [Quickstart](./quickstart.md) — the smallest end-to-end ingest-and-ask loop.
-- [Retrieval & answers](./retrieval.md) — the `local` / `hybrid` / `auto` modes and how answers are grounded.
+- [Retrieval & answers](./retrieval.md) — the retrieval modes and how answers are grounded.
 - [Evaluating quality](./evaluation.md) — measure faithfulness and relevancy as you tune these knobs.
 - [API Reference](./api.md) — `RagSettings`, `GraphRAG`, and the value objects in full.
 - [Migration](../migration/index.md) — productionize the schema with versioned migrations.

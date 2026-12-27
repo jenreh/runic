@@ -73,6 +73,7 @@ Run any of them with `uv run python examples/rag/<file>`.
 | 4 | [`04_manager_magazin_pdf.py`](04_manager_magazin_pdf.py) | **Flagship.** Ingest a real, complex German business-magazine PDF and run an A/B comparison of the **generic vs. a tuned** ontology on the same text. |
 | 5 | [`05_hybrid_retrieval.py`](05_hybrid_retrieval.py) | Contrast the retrieval modes (`local` vs `hybrid` vs `auto`) on the same graph and question. |
 | 6 | [`06_evaluation.py`](06_evaluation.py) | Score answer + retrieval quality with [deepeval](https://github.com/confident-ai/deepeval) (faithfulness, answer relevancy, contextual recall) over a small golden set. |
+| 7 | [`07_ontology_file.py`](07_ontology_file.py) | Describe the domain in an ontology file: typed relations, a table that is read without a model, complete lists, and corrections by hand. The data in [`pump_station/`](pump_station) is invented. |
 
 ### Flagship: `04_manager_magazin_pdf.py`
 

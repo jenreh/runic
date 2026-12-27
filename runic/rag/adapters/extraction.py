@@ -171,6 +171,16 @@ class PydanticAIExtractor:
     ) -> None:
         self._settings = settings
         self._agent = agent
+        # Part of the cache key, so another model never gets an old answer.
+        self.fingerprint = "|".join(
+            [
+                settings.llm_provider,
+                settings.llm_model,
+                str(settings.gleaning_passes),
+                _SYSTEM_PROMPT,
+                _GLEAN_PROMPT,
+            ]
+        )
 
     @property
     def agent(self) -> Agent[None, Any]:

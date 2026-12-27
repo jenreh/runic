@@ -40,7 +40,10 @@ graphrag = [
     "pydantic-ai-slim[openai]>=2.64.0",
     "pydantic-settings>=2.16.2",
     "pymupdf>=2.0",
+    "pyyaml>=6.0.2",
 ]
+graphrag-anthropic = ["pydantic-ai-slim[anthropic]>=2.64.0"]
+graphrag-tables = ["openpyxl>=3.1"]
 neptune = [
     "botocore>=1.34,<2.0",
     "neo4j>=6.2.0,<7.0.0",
@@ -66,7 +69,7 @@ dev = [
     "neo4j==6.4.1",
     "pre-commit==4.7.0",
     "psycopg[binary]==3.3.9",
-    "pydantic-ai-slim[openai]==2.77.0",
+    "pydantic-ai-slim[anthropic,openai]==2.77.0",
     "pydantic-settings==2.16.3",
     "pymupdf==2.2",
     "pytest-asyncio==1.5.0",

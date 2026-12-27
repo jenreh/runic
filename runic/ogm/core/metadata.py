@@ -111,21 +111,45 @@ class MetaData:
         """Look up an Edge by its type string."""
         return self._type_index.get(edge_type)
 
-    def resolve_target(self, target: str | type | None) -> type | None:
-        """Resolve a string forward reference to its registered Node/Edge class."""
+    def resolve_target(
+        self, target: str | type | None, owner: type | None = None
+    ) -> type | None:
+        """Resolve a string forward reference to its registered Node/Edge class.
+
+        Two modules may register classes of the same name.  The string then means
+        the class from the module of *owner*, the class that holds the reference,
+        and otherwise the class that was registered first.
+        """
         if target is None:
             return None
         if isinstance(target, type):
             return target
-        # String forward ref: search nodes then edges
-        for node_meta in self._nodes.values():
-            if node_meta.cls.__name__ == target:
-                return node_meta.cls
-        for edge_meta in self._edges.values():
-            if edge_meta.cls.__name__ == target:
-                return edge_meta.cls
+        for registry in (self._nodes, self._edges):
+            found = [cls for cls in registry if cls.__name__ == target]
+            if found:
+                return same_module_first(found, owner)
         log.debug("Could not resolve target reference: %r", target)
         return None
+
+    def own_version(self, cls: type, owner: type | None) -> type:
+        """Return the class that replaces *cls* in the module of *owner*.
+
+        A relation that *owner* inherits names a class of the module it comes
+        from.  A module that extends this class under the same labels means its
+        own class.  Without one, *cls* is returned.
+        """
+        meta = self._nodes.get(cls)
+        module = getattr(owner, "__module__", None)
+        if meta is None or cls.__module__ == module:
+            return cls
+        for other in self._nodes.values():
+            if (
+                other.cls.__module__ == module
+                and issubclass(other.cls, cls)
+                and set(other.labels) == set(meta.labels)
+            ):
+                return other.cls
+        return cls
 
     def finalize(self) -> None:
         """Resolve forward references and assign any converters that were deferred.
@@ -201,6 +225,12 @@ class MetaData:
 # ------------------------------------------------------------------
 
 
+def same_module_first(classes: list[type], owner: type | None) -> type:
+    """Return the first of *classes* from the module of *owner*, else the first."""
+    module = getattr(owner, "__module__", None)
+    return next((cls for cls in classes if cls.__module__ == module), classes[0])
+
+
 def _find_pk_field(fields: list[FieldInfo]) -> str | None:
     """Return the name of the primary-key field, or None if none declared."""
     for fi in fields:
@@ -217,11 +247,11 @@ def _resolve_fields(fields: list[FieldInfo], registry: MetaData) -> None:
     for fi in fields:
         f: FieldDescriptor = fi.field
         if isinstance(f.target, str):
-            resolved = registry.resolve_target(f.target)
+            resolved = registry.resolve_target(f.target, f.owner)
             if resolved is not None:
                 f.target = resolved
         if isinstance(f.edge_model, str):
-            resolved = registry.resolve_target(f.edge_model)
+            resolved = registry.resolve_target(f.edge_model, f.owner)
             if resolved is not None:
                 f.edge_model = resolved
 

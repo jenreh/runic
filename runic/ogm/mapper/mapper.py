@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from runic.cypher import escape_identifier, property_ref
 from runic.ogm.core.descriptors import _NOT_LOADED, FieldInfo
-from runic.ogm.core.metadata import MetaData, NodeMeta
+from runic.ogm.core.metadata import MetaData, NodeMeta, same_module_first
 from runic.ogm.exceptions import MetadataError
 
 if TYPE_CHECKING:
@@ -454,10 +454,17 @@ class Mapper:
         """Find the most specific registered OGM class matching a graph node."""
         node_labels = set(falkor_node.labels or [])
 
-        # Exact label-set match takes priority
-        for meta in self._meta.all_nodes():
-            if set(meta.labels) == node_labels:
-                return meta.cls
+        # Exact label-set match takes priority.  With several such classes the
+        # caller's own class wins, then one from the same module.
+        exact = [
+            meta.cls
+            for meta in self._meta.all_nodes()
+            if set(meta.labels) == node_labels
+        ]
+        if hint_cls is not None and hint_cls in exact:
+            return hint_cls
+        if exact:
+            return same_module_first(exact, hint_cls)
 
         # Fall back to the caller's hint
         if hint_cls is not None:

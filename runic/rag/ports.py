@@ -17,26 +17,42 @@ from runic.rag.domain import (
     EntityHit,
     ExtractedEntity,
     Extraction,
+    ItemGroup,
+    ParsedDocument,
+    QuestionPlan,
     RelationHit,
     RetrievalContext,
     ScoredKey,
+    Subject,
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
     from pathlib import Path
     from typing import Any
 
+    from runic.rag.content import ContentLayer
+    from runic.rag.facts import GraphFacts
+    from runic.rag.list_store import ListedThing
+
 __all__ = [
+    "BlockSplitter",
     "Chunker",
+    "ContentWriter",
     "DocumentChunker",
     "DocumentParser",
     "Embedder",
     "EntityResolver",
     "Extractor",
     "GraphStore",
+    "PassageSearch",
+    "PassageStore",
+    "QuestionReader",
     "Reranker",
     "Retriever",
+    "SubjectExtractor",
     "Synthesizer",
+    "ThingStore",
     "VectorSearcher",
     "Writer",
 ]
@@ -100,6 +116,21 @@ class Extractor(Protocol):
 
     def extract(self, chunk: Chunk, *, entity_types: list[str]) -> Extraction:
         """Return the :class:`~runic.rag.domain.Extraction` for *chunk*."""
+        ...
+
+
+@runtime_checkable
+class SubjectExtractor(Protocol):
+    """An extractor that knows what the document of a chunk is about.
+
+    ``fingerprint`` changes with everything that changes its answers, e.g. the
+    model, the prompt or the ontology.  It is a part of the cache key.
+    """
+
+    fingerprint: str
+
+    def extract_about(self, chunk: Chunk, subject: Subject) -> Extraction:
+        """Return the entities and relations of *chunk*."""
         ...
 
 
@@ -229,6 +260,56 @@ class Writer(Protocol):
 
 
 @runtime_checkable
+class BlockSplitter(Protocol):
+    """A chunker that cuts the blocks of a parsed document.
+
+    A plain :class:`Chunker` only sees the joined text, so runic finds the page
+    and the section of its chunks afterwards.
+    """
+
+    def split_document(self, document: ParsedDocument) -> list[Chunk]:
+        """Return the chunks of *document* in reading order."""
+        ...
+
+
+@runtime_checkable
+class ContentWriter(Protocol):
+    """Writes the content layer and the typed facts of a document.
+
+    Separate from :class:`Writer`, so a writer without a content layer still
+    satisfies that port.
+    """
+
+    def write_content(self, layer: ContentLayer) -> None:
+        """Write the document, its sections and pages, and link its passages."""
+        ...
+
+    def write_facts(
+        self,
+        facts: GraphFacts,
+        vectors: dict[str, list[float]],
+        *,
+        source: str,
+        version: str,
+        model: str,
+    ) -> None:
+        """Write typed things and relations with their metadata and sources."""
+        ...
+
+    def set_chunk_fields(self, ids: Sequence[str], fields: dict[str, Any]) -> None:
+        """Set the same *fields* on several passages."""
+        ...
+
+    def document_hash(self, source: str) -> str | None:
+        """Return the stored hash of a document, or None if it is not known."""
+        ...
+
+    def remove_document(self, source: str) -> int:
+        """Remove a document and everything that only this document supports."""
+        ...
+
+
+@runtime_checkable
 class GraphStore(Protocol):
     """The backend-isolating graph port (concept §9.1).
 
@@ -274,4 +355,159 @@ class GraphStore(Protocol):
 
     def chunks_for_entities(self, keys: list[str], *, limit: int) -> list[ChunkHit]:
         """Return chunks mentioning any of the given entity keys."""
+        ...
+
+
+@runtime_checkable
+class PassageSearch(Protocol):
+    """Finds passages for a question, optionally only those with given fields."""
+
+    def retrieve(
+        self, query: str, *, top_k: int, only: Mapping[str, Any] | None = None
+    ) -> RetrievalContext:
+        """Return the *top_k* passages for *query* as a context without entities."""
+        ...
+
+
+@runtime_checkable
+class PassageStore(Protocol):
+    """The reads of the content layer (see :mod:`runic.rag.passages`).
+
+    Separate from :class:`GraphStore`, so a store without a content layer still
+    satisfies that port.
+    """
+
+    def passages_by_words(
+        self, words: Sequence[str], *, k: int, only: Mapping[str, Any] | None = None
+    ) -> dict[str, str]:
+        """Return the *k* passages with the rarest *words*, as id → text."""
+        ...
+
+    def passages_by_vector(
+        self,
+        query_vec: Sequence[float],
+        *,
+        k: int,
+        only: Mapping[str, Any] | None = None,
+    ) -> list[str]:
+        """Return the ids of the *k* closest passages, best first."""
+        ...
+
+    def get_passages(self, ids: Sequence[str]) -> list[ChunkHit]:
+        """Read passages by id, in the order of *ids*."""
+        ...
+
+    def document_titles(self) -> list[str]:
+        """Return the titles of all documents."""
+        ...
+
+    def passages_around(
+        self,
+        ids: Sequence[str],
+        *,
+        before: int = 0,
+        after: int = 0,
+        page: bool = False,
+        section: bool = False,
+    ) -> dict[str, list[str]]:
+        """Return each passage with its neighbours, in reading order."""
+        ...
+
+    def facts_of_passages(
+        self,
+        ids: Sequence[str],
+        *,
+        limit: int,
+        only_here: bool = False,
+        relations: Sequence[str] = (),
+    ) -> list[RelationHit]:
+        """Return relations of the things that the passages mention."""
+        ...
+
+
+@runtime_checkable
+class ThingStore(Protocol):
+    """The reads of whole groups of things (see :mod:`runic.rag.list_store`)."""
+
+    def document_names(self, only: Mapping[str, Any] | None = None) -> dict[str, str]:
+        """Return the title of every document with a passage that *only* allows."""
+        ...
+
+    def describes_one_thing_each(self) -> bool:
+        """Whether every document is about one certain thing."""
+        ...
+
+    def document_texts(self, only: Mapping[str, Any] | None = None) -> dict[str, str]:
+        """Return the text of every document, from the passages that *only* allows."""
+        ...
+
+    def get_passages(self, ids: Sequence[str]) -> list[ChunkHit]:
+        """Read passages by id, in the order of *ids*."""
+        ...
+
+    def things_of_types(
+        self,
+        types: Sequence[str],
+        *,
+        fields: Sequence[str] = (),
+        only: Mapping[str, Any] | None = None,
+    ) -> list[ListedThing]:
+        """Return every thing with one of *types*."""
+        ...
+
+    def things_named_in(
+        self, question: str, *, fields: Sequence[str] = ()
+    ) -> list[ListedThing]:
+        """Return the things that *question* names."""
+        ...
+
+    def relations_along(
+        self, keys: Sequence[str], relations: Sequence[str], *, max_hops: int
+    ) -> list[RelationHit]:
+        """Follow only *relations* from *keys*; an empty list allows all."""
+        ...
+
+    def links_to(self, keys: Sequence[str]) -> list[tuple[str, str, str]]:
+        """Return (thing, relation, linked thing) for the things in *keys*."""
+        ...
+
+    def values_of_types(self, types: Sequence[str]) -> list[tuple[str, str, str]]:
+        """Return (thing, name, value) for the linked things that have a value."""
+        ...
+
+
+@runtime_checkable
+class QuestionReader(Protocol):
+    """The model behind question plans and lists. It only makes closed choices."""
+
+    def plan(
+        self, question: str, *, documents: Sequence[str], main_type: str = ""
+    ) -> QuestionPlan:
+        """Return the kind of *question* and what the graph has to look for.
+
+        *main_type* is the type of the things that the documents describe, if each
+        of them describes one.
+        """
+        ...
+
+    def fitting(self, question: str, documents: Sequence[str]) -> list[int]:
+        """Return the positions of the *documents* that fit *question*."""
+        ...
+
+    def choose(self, question: str, lines: Sequence[str]) -> list[int]:
+        """Return the positions of the *lines* that fit *question*."""
+        ...
+
+    def group(self, question: str, lines: Sequence[str]) -> list[ItemGroup]:
+        """Join lines about the same thing. An empty name leaves its lines out."""
+        ...
+
+    def missing(
+        self, question: str, found: Sequence[str], passages: Sequence[str]
+    ) -> list[str]:
+        """Return the things in *passages* that belong to the list *found*."""
+        ...
+
+    def misfits(self, question: str, items: Sequence[str]) -> list[int]:
+        """Return the positions of the *items* that do not belong to the list."""
         ...

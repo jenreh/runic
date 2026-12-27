@@ -15,16 +15,18 @@ import logging
 import re
 from typing import TYPE_CHECKING, Protocol
 
+from runic.rag.content import document_id, full_headings
 from runic.rag.domain import Chunk
 
 if TYPE_CHECKING:
     from tiktoken import Encoding
 
     from runic.rag.config import RagSettings
+    from runic.rag.domain import Block, ParsedDocument
 
 log = logging.getLogger(__name__)
 
-__all__ = ["ParagraphChunker"]
+__all__ = ["BlockChunker", "ParagraphChunker"]
 
 # Average characters per token for the heuristic fallback (OpenAI rule of thumb).
 _CHARS_PER_TOKEN = 4
@@ -214,3 +216,76 @@ def _chunk_id(source: str, seq: int, text: str) -> str:
     """Return a deterministic id from *source*, *seq*, and a text prefix."""
     payload = f"{source}|{seq}|{text[:_ID_TEXT_PREFIX]}"
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+class BlockChunker:
+    """Cuts the blocks of a parsed document, so every chunk has one place.
+
+    A chunk never crosses a block, so it belongs to exactly one section and one
+    page.  Text is cut at line ends, and every part of a table begins with the
+    header of the table.  Chunks do not overlap, because a search can read the
+    passages before and after a hit from the graph.
+
+    Parameters
+    ----------
+    size:
+        The length of a chunk in characters.  A block that is at most half
+        longer stays whole.
+    """
+
+    def __init__(self, *, size: int = 1200) -> None:
+        if size <= 0:
+            raise ValueError("size must be positive")
+        self._size = size
+
+    def split_document(self, document: ParsedDocument) -> list[Chunk]:
+        """Return the chunks of *document* in reading order."""
+        root = document_id(document.source)
+        seen: dict[str, tuple[str, ...]] = {}
+        chunks: list[Chunk] = []
+        for block in document.blocks:
+            headings = full_headings(block.headings, seen)
+            for part in self._cut(block):
+                chunks.append(
+                    Chunk(
+                        id=f"{root}-c{len(chunks)}",
+                        text=part,
+                        seq=len(chunks),
+                        source=document.source,
+                        title=document.title,
+                        headings=headings,
+                        page=block.page,
+                        kind=block.kind,
+                        language=document.language,
+                    )
+                )
+        return chunks
+
+    def split(self, text: str, *, source: str) -> list[Chunk]:
+        """Return the chunks of a plain *text* (the :class:`Chunker` port)."""
+        from runic.rag.domain import Block, ParsedDocument
+
+        return self.split_document(
+            ParsedDocument(source=source, title=source, blocks=[Block(text=text)])
+        )
+
+    def _cut(self, block: Block) -> list[str]:
+        text = block.text.strip()
+        if len(text) <= self._size * 1.5:
+            return [text] if text else []
+        lines = [part for line in text.split("\n") for part in self._short(line)]
+        header = ""
+        if block.kind == "table" and len(lines[0]) < self._size / 2:
+            header = lines[0] + "\n"
+        parts: list[str] = [""]
+        for line in lines:
+            if parts[-1].strip() and len(parts[-1]) + len(line) > self._size:
+                parts.append(header)
+            parts[-1] += line + "\n"
+        return [part.strip() for part in parts if part.strip()]
+
+    def _short(self, line: str) -> list[str]:
+        """Break a line that is longer than a chunk at a space."""
+        if len(line) <= self._size:
+            return [line]
+        return re.findall(rf".{{1,{self._size}}}(?:\s|$)|\S+", line)

@@ -1,0 +1,9 @@
+# What the columns of machines.csv mean. Code reads the rows, no model is asked.
+tables:
+  - file: machines.csv
+    type: Equipment
+    name: Tag
+    columns:
+      Pressure: {attribute: max_pressure}
+      Hall: {relation: LOCATED_IN, type: Room}
+      Tested on: {attribute: tested_on}

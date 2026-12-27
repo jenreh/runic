@@ -146,6 +146,46 @@ def test_prompt_contains_grounding(
     assert "Jane Doe founded ACME in 1999." in prompt
 
 
+def test_the_prompt_says_where_a_passage_and_a_relation_come_from(
+    monkeypatch: pytest.MonkeyPatch, rag_settings: RagSettings
+) -> None:
+    captured = _patch_agent(monkeypatch, model=TestModel(custom_output_text="ok"))
+    context = RetrievalContext(
+        query="q",
+        chunks=[
+            ChunkHit(
+                id="c1",
+                text="The device stands on the floor.",
+                source="gb7.pdf",
+                score=1.0,
+                title="GB-7",
+                section="1 Setup > 1.2 Place",
+                page=4,
+            )
+        ],
+        relations=[
+            RelationHit(
+                source_key="Equipment:gb 7",
+                source_name="GB-7",
+                target_key="Value:gb 7/pressure",
+                target_name="pressure",
+                target_value="16 bar",
+                rel_type="HAS_VALUE",
+                description="",
+                documents=["gb7.pdf"],
+            )
+        ],
+    )
+
+    PydanticAISynthesizer(rag_settings).synthesize("q", context)
+
+    assert (
+        "[chunk:c1] GB-7, 1 Setup > 1.2 Place, page 4 (source: gb7.pdf)"
+        in (captured[0])
+    )
+    assert "- GB-7 -[HAS_VALUE]-> pressure: 16 bar (read in gb7.pdf)" in captured[0]
+
+
 def test_synthesize_uses_function_model_over_query(
     monkeypatch: pytest.MonkeyPatch, rag_settings: RagSettings
 ) -> None:
