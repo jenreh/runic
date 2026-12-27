@@ -47,6 +47,7 @@ __all__ = [
     "GraphStore",
     "PassageSearch",
     "PassageStore",
+    "PdfReader",
     "QuestionReader",
     "Reranker",
     "Retriever",
@@ -106,6 +107,28 @@ class DocumentChunker(Protocol):
         """Return ordered chunks for the document at *path*.
 
         *source* tags the resulting chunks; it defaults to ``str(path)``.
+        """
+        ...
+
+
+@runtime_checkable
+class PdfReader(Protocol):
+    """Reads the text of a PDF page by page.
+
+    The built-in document path uses it for ``.pdf`` files. Unlike
+    :class:`DocumentParser` it keeps the page numbers.
+    """
+
+    def read_pages(
+        self,
+        path: str | Path,
+        *,
+        first_page: int | None = None,
+        last_page: int | None = None,
+    ) -> list[tuple[int, str]]:
+        """Return ``(page_number, text)`` pairs, page numbers 1-based.
+
+        The bounds are 1-based and inclusive, clamped to the document.
         """
         ...
 

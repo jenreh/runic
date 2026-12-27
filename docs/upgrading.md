@@ -15,6 +15,18 @@ changes only affect `runic.rag`, except the last one.
 | Tests or costs that depend on the prompt | [More text in the prompt](#passages-are-searched-directly) and [the cache](#the-cache-is-filled-again) |
 | Two model classes with the same labels | [The class of a loaded node](#the-class-of-a-loaded-node) |
 
+## After 0.9.1: another PDF reader
+
+The `graphrag` extra no longer installs PyMuPDF, which is licensed under the AGPL.
+runic now reads PDF files with pypdfium2.
+
+- If your own code imports `pymupdf` or `fitz`, add the dependency yourself.
+- To keep PyMuPDF as the reader, install `runic-py[graphrag,graphrag-pymupdf]` and set
+  `RUNIC_RAG_PDF_BACKEND=pymupdf`.
+- The two libraries do not return exactly the same text. If you ingest a PDF again with
+  pypdfium2, runic sees a changed text, replaces the old chunks and asks the model
+  again.
+
 ## A changed text replaces the old one
 
 Until now, a second `ingest_text()` with the same `source` and another text added its

@@ -78,6 +78,12 @@ Every field below maps to a `RUNIC_RAG_<FIELD>` variable (the two credential exc
 
 With an ontology file, its field `content.chunk_size` is used, and chunks do not overlap.
 
+### Documents
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `RUNIC_RAG_PDF_BACKEND` | The library that reads PDF files: `pypdfium2`, or `pymupdf` (AGPL, extra `graphrag-pymupdf`). See [choosing the PDF reader](./ingestion.md#choosing-the-pdf-reader). | `pypdfium2` |
+
 ### Resolution
 
 | Variable | Meaning | Default |

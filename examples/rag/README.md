@@ -33,7 +33,7 @@ the concept spec: [`spec/runic-graph-rag-concept.md`](../../spec/runic-graph-rag
    Each example uses its own graph name, so they never clobber one another.
 
 3. **Dependencies installed.** The Graph-RAG extras (`pydantic-ai-slim[openai]`,
-   `pydantic-settings`, `pymupdf`, `tiktoken`) are part of the project. Run
+   `pydantic-settings`, `pypdfium2`, `tiktoken`) are part of the project. Run
    examples with `uv` so they resolve against the project environment:
 
    ```bash

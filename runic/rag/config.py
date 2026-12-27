@@ -128,6 +128,10 @@ class RagSettings(BaseSettings):
     # The ontology file (YAML) of the project; None → the built-in types.
     ontology_file: str | None = None
 
+    # ── Documents ───────────────────────────────────────────────────────────
+    # "pymupdf" needs the extra graphrag-pymupdf and is licensed under the AGPL.
+    pdf_backend: Literal["pypdfium2", "pymupdf"] = "pypdfium2"
+
     # ── Chunking ────────────────────────────────────────────────────────────
     chunk_size: int = 1200
     chunk_overlap: int = 200

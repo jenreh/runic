@@ -346,7 +346,8 @@ dependency** — you only pull in what you use.
 | Amazon Neptune Analytics | `neptune-analytics` | `boto3` |
 | RelateDB | `relatedb` | `neo4j` (Bolt) |
 | All backends | `all` | all of the above |
-| Graph-RAG | `graphrag` | `pydantic-ai`, `pymupdf` (combine with a backend) |
+| Graph-RAG | `graphrag` | `pydantic-ai`, `pypdfium2` (combine with a backend) |
+| PyMuPDF as PDF reader (AGPL) | `graphrag-pymupdf` | `pymupdf` (combine with `graphrag`) |
 | Graph-RAG with Claude | `graphrag-anthropic` | `pydantic-ai` with `anthropic` (combine with `graphrag`) |
 | Graph-RAG with `.xlsx` tables | `graphrag-tables` | `openpyxl` (combine with `graphrag`) |
 

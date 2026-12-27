@@ -1,8 +1,8 @@
 """Dependency-light document loaders for runic.rag ingestion.
 
 These helpers turn on-disk documents into normalized plain text suitable for
-chunking. Plain-text and Markdown files are read directly; PDFs are parsed with
-PyMuPDF (imported as ``fitz``). All loaders collapse runs of whitespace so the
+chunking. Plain-text and Markdown files are read directly; PDFs are read through
+a :class:`~runic.rag.ports.PdfReader` (pypdfium2 by default). All loaders collapse runs of whitespace so the
 downstream chunker sees clean, predictable input.
 
 The ``load_*`` functions map a path to ``str`` (or, for :func:`load_pdf_pages`,
@@ -17,9 +17,9 @@ import logging
 import re
 from pathlib import Path
 
-import fitz
-
+from runic.rag.adapters.pdf import make_pdf_reader
 from runic.rag.domain import Block, ParsedDocument
+from runic.rag.ports import PdfReader
 
 log = logging.getLogger(__name__)
 
@@ -81,14 +81,18 @@ def load_pdf(
     *,
     first_page: int | None = None,
     last_page: int | None = None,
+    reader: PdfReader | None = None,
 ) -> str:
     """Extract normalized text from a PDF, optionally bounded by page range.
 
     *first_page* and *last_page* are 1-based and inclusive (matching how people
     refer to PDF pages); ``None`` means "from the start" / "to the end". Pages
     are joined with a blank line and the whole result is whitespace-normalized.
+    Without *reader* pypdfium2 reads the file.
     """
-    pages = load_pdf_pages(path, first_page=first_page, last_page=last_page)
+    pages = load_pdf_pages(
+        path, first_page=first_page, last_page=last_page, reader=reader
+    )
     joined = "\n\n".join(text for _, text in pages)
     return normalize_whitespace(joined)
 
@@ -98,52 +102,33 @@ def load_pdf_pages(
     *,
     first_page: int | None = None,
     last_page: int | None = None,
+    reader: PdfReader | None = None,
 ) -> list[tuple[int, str]]:
     """Return ``(page_number, text)`` pairs for a PDF, page numbers 1-based.
 
     Each page's text is whitespace-normalized independently so callers can do
     page-aware or bounded ingestion. *first_page* / *last_page* are 1-based and
-    inclusive; out-of-range bounds are clamped to the document.
+    inclusive; out-of-range bounds are clamped to the document. Without *reader*
+    pypdfium2 reads the file.
     """
-    spec = str(path)
-    with fitz.open(spec) as doc:
-        start, end = _resolve_page_range(doc.page_count, first_page, last_page)
-        results: list[tuple[int, str]] = []
-        for index in range(start, end):
-            text = normalize_whitespace(doc[index].get_text())
-            results.append((index + 1, text))
-    log.debug(
-        "Loaded PDF %s pages %d-%d (%d pages)", path, start + 1, end, len(results)
-    )
+    reader = reader or make_pdf_reader()
+    pages = reader.read_pages(path, first_page=first_page, last_page=last_page)
+    results = [(number, normalize_whitespace(text)) for number, text in pages]
+    log.debug("Loaded PDF %s (%d pages)", path, len(results))
     return results
-
-
-def _resolve_page_range(
-    page_count: int,
-    first_page: int | None,
-    last_page: int | None,
-) -> tuple[int, int]:
-    """Translate 1-based inclusive bounds to a 0-based half-open ``[start, end)``.
-
-    Bounds are clamped into ``[0, page_count]``; an inverted range yields an
-    empty slice (``start == end``).
-    """
-    start = 0 if first_page is None else max(first_page - 1, 0)
-    end = page_count if last_page is None else min(last_page, page_count)
-    start = min(start, page_count)
-    end = max(end, start)
-    return start, end
 
 
 # ── Documents with their structure ───────────────────────────────────────────
 
 
-def read_document(path: str | Path) -> ParsedDocument:
+def read_document(
+    path: str | Path, *, pdf_reader: PdfReader | None = None
+) -> ParsedDocument:
     """Read the document at *path* with its pages (PDF) or headings (Markdown)."""
     source = str(path)
     lowered = source.lower()
     if lowered.endswith(".pdf"):
-        pages = load_pdf_pages(path)
+        pages = load_pdf_pages(path, reader=pdf_reader)
         blocks = [Block(text=text, page=number) for number, text in pages if text]
         return ParsedDocument(
             source=source,

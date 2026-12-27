@@ -239,7 +239,7 @@ text = "\n\n".join(page_text for _, page_text in pages)
 report = rag.ingest_text(text, source="manager-magazin:pages-1-8")
 ```
 
-`load_pdf_pages(path, *, first_page=None, last_page=None)` returns a
+`load_pdf_pages(path, *, first_page=None, last_page=None, reader=None)` returns a
 `list[tuple[int, str]]` of `(page_number, text)` pairs, page numbers 1-based, so
 you can report or process pages individually. `first_page` / `last_page` are
 1-based and inclusive; `None` means "from the start" / "to the end".
@@ -250,6 +250,35 @@ To load an entire PDF as one string, use `load_pdf(path)`:
 text = documents.load_pdf("BusinessMagazin.pdf")
 report = rag.ingest_text(text, source="manager-magazin:all-pages")
 ```
+
+## Choosing the PDF reader
+
+A `PdfReader` reads the text of a PDF page by page. runic ships two:
+
+| `RUNIC_RAG_PDF_BACKEND` | Extra | Licence of the library |
+| --- | --- | --- |
+| `pypdfium2` (default) | `graphrag` | Apache-2.0 or BSD-3-Clause, with PDFium |
+| `pymupdf` | `graphrag-pymupdf` | AGPL-3.0 or commercial |
+
+Install the second one only if its licence fits your project:
+
+```bash
+uv add "runic-py[graphrag,graphrag-pymupdf]"
+export RUNIC_RAG_PDF_BACKEND=pymupdf
+```
+
+The setting applies to `ingest_document()` and the CLI. The functions in `documents`
+use pypdfium2 unless you pass `reader=`:
+
+```python
+from runic.rag.adapters import PyMuPDFReader, documents
+
+pages = documents.load_pdf_pages("manual.pdf", reader=PyMuPDFReader())
+```
+
+For another library, write a class with `read_pages(path, *, first_page=None,
+last_page=None)` that returns `(page_number, text)` pairs, and pass it as
+`GraphRAG.with_defaults(pdf_reader=...)`.
 
 ::: info
 The flagship PDF walkthrough is

@@ -43,6 +43,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from runic.ogm import Vector
+from runic.rag.adapters.pdf import make_pdf_reader
 from runic.rag.concurrency import (
     BudgetGuard,
     ContentCache,
@@ -81,6 +82,7 @@ if TYPE_CHECKING:
         EntityResolver,
         Extractor,
         GraphStore,
+        PdfReader,
         Writer,
     )
     from runic.rag.tables import TableMapping
@@ -156,6 +158,9 @@ class IngestionService:
         AND chunks documents directly in :meth:`ingest_document`, taking
         precedence over *document_parser*. Both default to ``None`` → the
         existing built-in document path is unchanged.
+    pdf_reader:
+        The :class:`~runic.rag.ports.PdfReader` of the built-in path. Without it
+        ``settings.pdf_backend`` names the adapter.
     """
 
     def __init__(
@@ -172,6 +177,7 @@ class IngestionService:
         document_parser: DocumentParser | None = None,
         document_chunker: DocumentChunker | None = None,
         subject_of: Callable[[ParsedDocument], Subject] | None = None,
+        pdf_reader: PdfReader | None = None,
     ) -> None:
         self._subject_of = subject_of or _title_as_subject
         self._store = store
@@ -183,6 +189,7 @@ class IngestionService:
         self._ontology = ontology or Ontology.default()
         self._document_parser = document_parser
         self._document_chunker = document_chunker
+        self._pdf_reader = pdf_reader or make_pdf_reader(settings.pdf_backend)
         self._budget = budget_guard or BudgetGuard(
             max_llm_calls=settings.max_llm_calls,
             max_tokens=settings.max_tokens,
@@ -239,7 +246,7 @@ class IngestionService:
             text = self._document_parser.parse(path)
             document = documents.parse_markdown(text, source=spec)
         else:
-            document = documents.read_document(path)
+            document = documents.read_document(path, pdf_reader=self._pdf_reader)
         return self.ingest_parsed(_with_metadata(document, metadata), subject=subject)
 
     def ingest_parsed(
