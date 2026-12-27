@@ -226,7 +226,8 @@ for fact in report.sample(24):   # compare these with the document
 
 Reasons are, for example, a pair of types that the ontology does not allow, or a
 quote that is not in the text. If a document states two different numbers for one
-attribute, runic stores the first one and reports the other.
+attribute, runic stores the first one and reports the other. If a document states two
+different texts, runic stores both of them completely, with "; " between them.
 
 ---
 

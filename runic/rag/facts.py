@@ -35,7 +35,6 @@ __all__ = [
 ]
 
 _QUOTE_LENGTH = 300
-_TEXT_LENGTH = 600
 _ITEM_LENGTH = 120
 _OTHER = "Other"
 _YES_NO = dict.fromkeys(("yes", "true", "ja", "wahr"), True) | dict.fromkeys(
@@ -301,8 +300,9 @@ class _Document:
     ) -> None:
         """Add the *values* that fit to *fields* and report the others.
 
-        Several texts are joined.  Of two different numbers, dates or answers only
-        one can be right, so the first one stays and a person decides.
+        Several texts are joined, and each one stays complete.  Of two different
+        numbers, dates or answers only one can be right, so the first one stays and
+        a person decides.
         """
         known = {a.name: a for a in attributes}
         for name, raw in values.items():
@@ -322,8 +322,8 @@ class _Document:
             elif stored is None:
                 fields[name] = value
             elif kind == "text":
-                texts = dict.fromkeys([*stored.split("; "), *value.split("; ")])
-                fields[name] = "; ".join(texts)[:_TEXT_LENGTH]
+                if f"; {value}; " not in f"; {stored}; ":
+                    fields[name] = f"{stored}; {value}"
             elif stored != value:
                 self._leave_out(
                     "another value than the one that is stored",

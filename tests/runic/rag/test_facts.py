@@ -382,6 +382,30 @@ def test_a_text_value_inside_another_one_is_kept() -> None:
     assert facts.things[0].fields == {"voltage": "110 V; 10 V"}
 
 
+_STEPS = " ".join(f"{n}. Check part {n} of the pump." for n in range(1, 31))
+_OTHER_STEPS = " ".join(f"{n}. Clean part {n} of the pump." for n in range(1, 31))
+
+
+@pytest.mark.parametrize(
+    ("texts", "stored"),
+    [
+        ([_STEPS, _STEPS], _STEPS),
+        ([_STEPS, _OTHER_STEPS, _STEPS], f"{_STEPS}; {_OTHER_STEPS}"),
+        (
+            ["width 10; height 5", "width 10; height 7"],
+            "width 10; height 5; width 10; height 7",
+        ),
+        (["open; closed; open", "open; closed; open"], "open; closed; open"),
+        (["width 10; height 5", "height 5"], "width 10; height 5"),
+    ],
+    ids=["same long text", "two long texts", "equal parts", "repeated part", "part"],
+)
+def test_every_text_value_is_stored_as_a_whole(texts: list[str], stored: str) -> None:
+    facts = _values(_with_attributes("remedy"), *({"remedy": t} for t in texts))
+    assert facts.things[0].fields == {"remedy": stored}
+    assert facts.left_out == []
+
+
 @pytest.mark.parametrize(
     ("name", "first", "second", "kept"),
     [
