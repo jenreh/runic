@@ -454,7 +454,8 @@ class IngestionService:
         # One model call per pass (initial + each gleaning pass); record real
         # usage only after success so a failed call costs nothing (tokens are a
         # tiktoken estimate of the per-pass input).
-        calls = 1 + max(0, self._settings.gleaning_passes)
+        passes = self._settings.gleaning_passes or 0
+        calls = getattr(extractor, "readings", 1 + max(0, passes))
         self._budget.record(llm_calls=calls, tokens=calls * estimate_tokens(chunk.text))
         self._cache.set(cache_content, extraction.model_dump(mode="json"))
         return extraction

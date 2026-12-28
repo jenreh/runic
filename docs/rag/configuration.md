@@ -106,7 +106,7 @@ With an ontology file, its field `content.chunk_size` is used, and chunks do not
 | --- | --- | --- |
 | `RUNIC_RAG_MAX_LLM_CALLS` | Hard cap on LLM calls per run (`0` = unlimited) | `0` |
 | `RUNIC_RAG_MAX_TOKENS` | Hard cap on tokens per run (`0` = unlimited) | `0` |
-| `RUNIC_RAG_GLEANING_PASSES` | Extra extraction passes per chunk to raise recall | `0` |
+| `RUNIC_RAG_GLEANING_PASSES` | Extra extraction passes per chunk to raise recall. Each one is another LLM call per chunk | `1` with an [ontology file](./ontology-file.md), else `0` |
 | `RUNIC_RAG_CACHE_DIR` | On-disk cache for LLM + embedding results | `.cache/runic-rag` |
 
 ### Retrieval

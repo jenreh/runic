@@ -32,7 +32,7 @@ def test_defaults_mirror_env_example() -> None:
     assert settings.requests_per_minute == 0
     assert settings.max_llm_calls == 0
     assert settings.max_tokens == 0
-    assert settings.gleaning_passes == 0
+    assert settings.gleaning_passes is None
     assert settings.cache_dir == ".cache/runic-rag"
     assert settings.max_hops == 2
     assert settings.top_k == 10

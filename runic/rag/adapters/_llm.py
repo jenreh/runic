@@ -20,7 +20,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any
 
-from pydantic_ai import Agent
+from pydantic_ai import Agent, NativeOutput
 
 from runic.rag.config import RagSettings
 from runic.rag.exceptions import ConfigError
@@ -34,8 +34,11 @@ log = logging.getLogger(__name__)
 __all__ = [
     "build_agent",
     "build_chat_model",
+    "output_form",
 ]
 
+# Ollama limits its answer to the format, but does not show the format to the model.
+_FORMAT = "Answer with JSON that fits this schema:\n\n{schema}"
 _DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434/v1"
 
 
@@ -94,6 +97,16 @@ def build_chat_model(settings: RagSettings) -> Model:
     return model
 
 
+def output_form(settings: RagSettings, output_type: Any) -> Any:
+    """Return how the model is asked for *output_type*.
+
+    Ollama keeps an answer to a format, but not the arguments of a tool call.
+    """
+    if settings.llm_provider != "ollama" or output_type is str:
+        return output_type
+    return NativeOutput(output_type, template=_FORMAT)
+
+
 def build_agent(
     settings: RagSettings,
     *,
@@ -108,4 +121,5 @@ def build_agent(
     model = build_chat_model(settings)
     if output_type is None:
         return Agent(model, system_prompt=system_prompt)
-    return Agent(model, output_type=output_type, system_prompt=system_prompt)
+    form = output_form(settings, output_type)
+    return Agent(model, output_type=form, system_prompt=system_prompt)

@@ -158,7 +158,9 @@ class RagSettings(BaseSettings):
     # ── Cost control (0 means unlimited) ────────────────────────────────────
     max_llm_calls: int = 0
     max_tokens: int = 0
-    gleaning_passes: int = 0
+    # Further readings of a passage for what was missed; None → 1 with an ontology
+    # file, else 0.
+    gleaning_passes: int | None = None
     cache_dir: str = ".cache/runic-rag"
 
     # ── Retrieval ───────────────────────────────────────────────────────────
