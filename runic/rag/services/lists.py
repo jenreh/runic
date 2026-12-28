@@ -28,8 +28,7 @@ from runic.rag.domain import (
     QuestionPlan,
     RetrievalContext,
 )
-from runic.rag.facts import flat
-from runic.rag.text import plain_name, rank_bm25
+from runic.rag.text import flat, plain_name, rank_bm25
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence

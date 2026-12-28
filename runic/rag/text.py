@@ -19,6 +19,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "content_words",
+    "flat",
     "fuse_ranks",
     "plain_name",
     "rank_bm25",
@@ -206,6 +207,11 @@ def plain_name(name: str) -> str:
     """Return *name* without case and signs, so spellings of one name are equal."""
     folded = unicodedata.normalize("NFKC", name).casefold()
     return " ".join(re.sub(r"[\W_]+", " ", folded).split())
+
+
+def flat(text: str) -> str:
+    """Return *text* without case, signs and spaces, to compare a quote."""
+    return re.sub(r"[\W_]+", "", text).casefold()
 
 
 def _stems(text: str) -> list[str]:

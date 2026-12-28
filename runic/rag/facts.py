@@ -14,14 +14,21 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import TYPE_CHECKING, Any
 
-from runic.rag.domain import ExtractedEntity, ExtractedRelation, LeftOut, ReadFact
-from runic.rag.text import plain_name
+from runic.rag.domain import (
+    ExtractedEntity,
+    ExtractedRelation,
+    Extraction,
+    LeftOut,
+    ReadFact,
+)
+from runic.rag.quotes import find_quote
+from runic.rag.text import flat, plain_name
 from runic.rag.units import read_number
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
 
-    from runic.rag.domain import Chunk, Extraction, Subject
+    from runic.rag.domain import Chunk, Subject
     from runic.rag.ontology_file import Attribute, OntologyFile
 
 __all__ = [
@@ -31,7 +38,6 @@ __all__ = [
     "Mention",
     "Thing",
     "convert",
-    "flat",
 ]
 
 _QUOTE_LENGTH = 300
@@ -136,9 +142,18 @@ def convert(value: object, kind: str, unit: str | None = None) -> Any:
     return text or None
 
 
-def flat(text: str) -> str:
-    """Return *text* without case, signs and spaces, to compare a quote."""
-    return re.sub(r"[\W_]+", "", text).casefold()
+def _with_words_of(extraction: Extraction, chunk: Chunk) -> Extraction:
+    """Return *extraction* with almost exact quotes replaced by the text of *chunk*."""
+    text = " ".join([*chunk.headings, chunk.text])
+
+    def exact[T: (ExtractedEntity, ExtractedRelation)](item: T) -> T:
+        quote = find_quote(item.quote, text)
+        return item if quote is None else item.model_copy(update={"quote": quote})
+
+    return Extraction(
+        entities=[exact(e) for e in extraction.entities],
+        relations=[exact(r) for r in extraction.relations],
+    )
 
 
 class FactBuilder:
@@ -211,6 +226,7 @@ class _Document:
         )
 
     def _read_chunk(self, chunk: Chunk, extraction: Extraction) -> None:
+        extraction = _with_words_of(extraction, chunk)
         text = flat(" ".join([*chunk.headings, chunk.text]))
         entities = [
             e for e in extraction.entities if self._usable_entity(e, chunk, text)

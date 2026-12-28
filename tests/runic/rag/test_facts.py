@@ -467,3 +467,18 @@ def test_another_name_of_the_subject_may_have_a_subtype() -> None:
         Subject(name="P-3", aliases=("the device",)),
     )
     assert [t.name for t in facts.things] == ["P-3"]
+
+
+def test_an_almost_exact_quote_is_stored_with_the_words_of_the_text() -> None:
+    found = Extraction(
+        entities=[
+            _entity("GB-7", "Equipment", "The machnie GB-7"),
+            _entity("hall 7", "Room"),
+        ],
+        relations=[_relation("GB-7", "LOCATED_IN", "hall 7", "machine... in hall 7")],
+    )
+    facts = _build((_chunk(), found))
+    assert facts.left_out == []
+    (relation,) = facts.relations
+    assert relation.quotes == ["machine GB-7 stands in hall 7"]
+    assert "The machine GB-7" in [m.quote for m in facts.mentions]

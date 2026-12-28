@@ -212,6 +212,13 @@ rag.query("How often is the guard checked?", only={"customer": "Pump Works"})
 and the model then uses the name of the subject. Use `Subject(name=..., many=True)`
 for a document about many things.
 
+### Exact quotes
+
+A fact is only written if its quote is in the passage. Small models often join two parts
+of a sentence with "..." or correct a misspelled word. Then runic stores the words that
+stand in the passage. It does not accept a quote with another number, with a word more or
+less, or with its parts in another order, because it could say something else.
+
 ### The report
 
 The report lists what was read but not written, with the reason:
