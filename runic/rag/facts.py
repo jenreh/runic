@@ -21,7 +21,7 @@ from runic.rag.domain import (
     LeftOut,
     ReadFact,
 )
-from runic.rag.quotes import find_quote
+from runic.rag.quotes import SECTION_LABEL, find_quote
 from runic.rag.text import flat, plain_name
 from runic.rag.units import read_number
 
@@ -143,17 +143,30 @@ def convert(value: object, kind: str, unit: str | None = None) -> Any:
 
 
 def _with_words_of(extraction: Extraction, chunk: Chunk) -> Extraction:
-    """Return *extraction* with almost exact quotes replaced by the text of *chunk*."""
+    """Return *extraction* with almost exact quotes replaced by the text of *chunk*.
+
+    A quote stays as it is, and so is left out, if a word that would be replaced is
+    also in a name or a value: "chlorite" is not proven by the word "chloride".
+    """
     text = " ".join([*chunk.headings, chunk.text])
 
-    def exact[T: (ExtractedEntity, ExtractedRelation)](item: T) -> T:
+    def exact[T: (ExtractedEntity, ExtractedRelation)](item: T, *names: str) -> T:
         quote = find_quote(item.quote, text)
-        return item if quote is None else item.model_copy(update={"quote": quote})
+        if quote is None:
+            return item
+        replaced = _words(item.quote.removeprefix(SECTION_LABEL)) - _words(quote)
+        if replaced & _words(*names, *map(str, item.attributes.values())):
+            return item
+        return item.model_copy(update={"quote": quote})
 
     return Extraction(
-        entities=[exact(e) for e in extraction.entities],
-        relations=[exact(r) for r in extraction.relations],
+        entities=[exact(e, e.name) for e in extraction.entities],
+        relations=[exact(r, r.source, r.target) for r in extraction.relations],
     )
+
+
+def _words(*texts: str) -> set[str]:
+    return {word for text in texts for word in plain_name(text).split()}
 
 
 class FactBuilder:

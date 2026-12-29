@@ -482,3 +482,43 @@ def test_an_almost_exact_quote_is_stored_with_the_words_of_the_text() -> None:
     (relation,) = facts.relations
     assert relation.quotes == ["machine GB-7 stands in hall 7"]
     assert "The machine GB-7" in [m.quote for m in facts.mentions]
+
+
+@pytest.mark.parametrize(
+    "found",
+    [
+        Extraction(entities=[_entity("sodium chlorite", "Material")]),
+        Extraction(
+            entities=[
+                _entity(
+                    "GB-7",
+                    "Equipment",
+                    "GB-7 is cleaned with sodium chlorite",
+                    remedy="sodium chlorite",
+                )
+            ]
+        ),
+        Extraction(
+            relations=[
+                ExtractedRelation(
+                    source="GB-7",
+                    source_type="Equipment",
+                    target="sodium chlorite",
+                    target_type="Material",
+                    rel_type="MADE_OF",
+                    quote="GB-7 is cleaned with sodium chlorite",
+                )
+            ]
+        ),
+    ],
+    ids=["name", "value", "end of a relation"],
+)
+def test_a_repaired_quote_does_not_prove_the_word_it_replaced(
+    found: Extraction,
+) -> None:
+    text = "GB-7 is cleaned with sodium chloride."
+    spec = _with_attributes("remedy")
+    facts = FactBuilder(spec).build([(_chunk(text), found)], Subject(name="GB-7"))
+    assert facts.things == []
+    assert facts.relations == []
+    assert _reasons(facts) == ["quote that is not in the text"]

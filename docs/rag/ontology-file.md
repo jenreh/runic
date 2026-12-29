@@ -222,6 +222,8 @@ A fact is only written if its quote is in the passage. Small models often join t
 of a sentence with "..." or correct a misspelled word. Then runic stores the words that
 stand in the passage. It does not accept a quote with another number, with a word more or
 less, or with its parts in another order, because it could say something else.
+It also leaves a fact out if a word that it would replace is part of a name or a value of
+that fact.
 
 ### The report
 
