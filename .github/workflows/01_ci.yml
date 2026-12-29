@@ -115,28 +115,25 @@ jobs:
         with:
           python-version-file: "packages/runic-rag-docling/.python-version"
 
-      # No --all-extras here: 'local' and 'server' are declared as conflicting
-      # extras (see the package's [tool.uv] block) and cannot be installed
-      # together. The default dev group already covers the whole unit suite --
-      # the only docling-dependent test importorskip's it -- so we stay on the
-      # light path instead of pulling docling + torch into CI.
+      # The package has no code any more, so its test needs none of the
+      # dependencies, which include docling and torch.
       - name: Install dependencies
-        run: uv sync
+        run: uv sync --only-dev
 
       - name: Run tests
-        run: uv run pytest
+        run: uv run --no-sync pytest
 
       - name: Run Ruff Format check
         if: always()
-        run: uv run ruff format --check .
+        run: uv run --no-sync ruff format --check .
 
       - name: Run Ruff Linter check
         if: always()
-        run: uv run ruff check .
+        run: uv run --no-sync ruff check .
 
       - name: Run Type check
         if: always()
-        run: uv run ty check .
+        run: uv run --no-sync ty check .
 
   dependency-review:
     name: Dependency Review

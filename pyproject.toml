@@ -65,10 +65,11 @@ all = [
     "boto3>=1.34,<2.0",
 ]
 graphrag = [
+    "docling>=2.159.2,<3",
+    "httpx>=0.29.0",
     # The SDK imports Agent; the provider extras add the client libraries.
-    "pydantic-ai-slim>=2.84.0",
+    "pydantic-ai-slim>=2.85.0",
     "pydantic-settings>=2.16.4",
-    "pypdfium2>=5.0.0,<6.0.0",
     "pyyaml>=6.0.2",
 ]
 graphrag-openai = [
@@ -87,8 +88,6 @@ graphrag-anthropic = [
     "runic-py[graphrag-local-embeddings]",
     "pydantic-ai-slim[anthropic]>=2.84.0",
 ]
-# PyMuPDF is AGPL-3.0 or commercial, so it is never part of another extra.
-graphrag-pymupdf = ["pymupdf>=2.3"]
 graphrag-tables = ["openpyxl>=3.1"]
 neptune = [
     "botocore>=1.34,<2.0",
@@ -104,22 +103,22 @@ relatedb = [
 dev = [
     "aiohttp==3.14.5",
     "anyio==4.16.0",
-    "boto3==1.45.8",
-    "bump-my-version==1.9.0",
+    "boto3==1.45.9",
+    "bump-my-version==1.9.1",
     "certifi==2026.11.20",
     "deepeval==4.3.7",
     "detect-secrets==1.5.0",
+    "docling==2.159.2",
     "falkordb==1.8.2",
     "falkordblite==1.0.0",
     "furo==2025.12.19",
+    "httpx==0.29.0",
     "neo4j==6.4.1",
     "openpyxl==3.1.5",
     "pre-commit==4.7.0",
     "psycopg[binary]==3.3.11",
-    "pydantic-ai-slim[anthropic,openai]==2.84.0",
+    "pydantic-ai-slim[anthropic,openai]==2.85.0",
     "pydantic-settings==2.16.4",
-    "pymupdf==2.3",
-    "pypdfium2==5.16.1",
     "pypress-toolkit==1.1.1",
     "pytest-asyncio==1.5.0",
     "pytest-cov==7.1.0",
@@ -131,6 +130,7 @@ dev = [
     "tiktoken==0.14.0",
     # Listed so that [tool.uv.sources] can pick the CPU build on Linux.
     "torch==2.16.0",
+    "torchvision==0.29.2",
     "ty==1.5.0",
     "virtualenv==21.19.0",
 ]
@@ -139,12 +139,20 @@ dev = [
 # deepeval caps rich below 15, but pypress-toolkit needs 15.
 # deepeval caps click below 8.4, but the patched transformers needs 8.4.2
 # (GHSA-p9cj-vqc4-6qf6).
-override-dependencies = ["click>=8.4.2", "rich==15.0.0"]
+# docling caps typer below 0.28, but pypress-toolkit needs 0.30.1.
+override-dependencies = ["click>=8.4.2", "rich==15.0.0", "typer>=0.30.1,<0.31"]
 
-# The default Linux build of torch brings gigabytes of CUDA libraries, which CI
-# does not need. This changes this repository only, not the published package.
+[tool.uv.audit]
+# Pillow comes with Docling and has a flaw in its module ImageMath, which nothing
+# here uses (CVE-2026-137940). uv reports it again when a fixed version exists.
+ignore-until-fixed = ["GHSA-rr9w-vmjp-9cg9"]
+
+# The default Linux builds of torch and torchvision bring gigabytes of CUDA
+# libraries, which CI does not need. This changes this repository only, not the
+# published package.
 [tool.uv.sources]
 torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+torchvision = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 
 [[tool.uv.index]]
 name = "pytorch-cpu"
@@ -341,6 +349,7 @@ asyncio_mode = "auto"
 markers = [
     "integration: requires a live graph backend (embedded FalkorDB via redislite by default; other backends via RUNIC_TEST_BACKENDS env var + docker-compose.test.yml)",
     "requires_multi_label: test requires multi-label node support (not available on Apache AGE)",
+    "docling_models: test converts a PDF, so it needs the models of Docling (skipped if they are not on this machine)",
     "requires_geo_update: test requires SET n.prop = point() support (not available on ArcadeDB via Bolt)",
 ]
 

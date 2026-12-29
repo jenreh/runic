@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from runic.rag.domain import Chunk, ParsedDocument
 
 __all__ = [
+    "HEADING_NUMBER",
     "SECTION_SEPARATOR",
     "ContentLayer",
     "build_content",
@@ -30,7 +31,7 @@ __all__ = [
 
 SECTION_SEPARATOR = " > "
 
-_NUMBERED = re.compile(r"(\d+(?:\.\d+)*)\.?\s+\S")
+HEADING_NUMBER = re.compile(r"(\d+(?:\.\d+)*)\.?\s+\S")
 
 type Row = dict[str, Any]
 
@@ -80,7 +81,7 @@ def full_headings(
     headings of the document so far.
     """
     headings = tuple(heading for heading in headings if heading)
-    match = _NUMBERED.match(headings[0]) if len(headings) == 1 else None
+    match = HEADING_NUMBER.match(headings[0]) if len(headings) == 1 else None
     if match is None:
         return headings
     number = match[1].split(".")

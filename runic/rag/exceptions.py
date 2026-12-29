@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 __all__ = [
     "BudgetExceededError",
     "ConfigError",
     "CorrectionError",
     "OntologyError",
     "RagError",
+    "ReadingError",
 ]
 
 
@@ -29,3 +32,10 @@ class CorrectionError(RagError):
 
 class OntologyError(RagError):
     """Raised when an ontology file cannot be read or breaks a rule."""
+
+
+class ReadingError(RagError):
+    """Raised when a file cannot be read, with its name and the reason."""
+
+    def __init__(self, path: str | Path, reason: str) -> None:
+        super().__init__(f"{Path(path).name} cannot be read: {reason}")

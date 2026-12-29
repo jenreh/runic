@@ -14,7 +14,37 @@ changes only affect `runic.rag`, except the last one.
 | An existing graph | [New indexes](#new-indexes-and-the-content-layer) and [names with digits](#names-with-digits-stay-apart) |
 | Tests or costs that depend on the prompt | [More text in the prompt](#chunks-are-searched-directly) and [the cache](#the-cache-is-filled-again) |
 | Code or settings with the word `passage` | [One name for passage and chunk](#after-0110-one-name-for-passage-and-chunk) |
+| `runic-rag-docling`, PDF files, or a reader of your own | [Docling is a part of runic](#after-0110-docling-is-a-part-of-runic) |
 | Two model classes with the same labels | [The class of a loaded node](#the-class-of-a-loaded-node) |
+
+## After 0.11.0: Docling is a part of runic
+
+runic now reads PDF, Office, HTML and Markdown files with Docling. You no longer need the
+add-on `runic-rag-docling`. See [Reading documents](./rag/docling.md) for the settings.
+
+| Before | Now |
+| --- | --- |
+| package `runic-rag-docling` | Remove it. The extra `graphrag` of `runic-py` includes Docling. |
+| `build_graphrag(settings, docling_settings)` | `GraphRAG.with_defaults(settings=settings, reader=DoclingReader(docling_settings))` |
+| `DoclingChunker`, `DoclingParser` | `DoclingReader` from `runic.rag` |
+| ports `DocumentParser`, `DocumentChunker` and `PdfReader` | [`DocumentReader`](./rag/custom-ports.md#example-a-reader-for-a-cloud-service) |
+| arguments `document_parser=`, `document_chunker=` and `pdf_reader=` | `reader=` |
+| `load_pdf()`, `load_pdf_pages()` | `ingest_document()`, with [`page_range`](./rag/ingestion.md#reading-a-part-of-a-pdf) for some pages |
+| `load_markdown()` | `read_document()` or `parse_markdown()` |
+| `RUNIC_RAG_PDF_BACKEND`, extra `graphrag-pymupdf` | Remove them. runic stops if the setting is still there. |
+| `RUNIC_DOCLING_MAX_TOKENS`, `RUNIC_DOCLING_TOKENIZER`, `RUNIC_DOCLING_MERGE_PEERS` | Remove them, they have no effect. runic cuts the chunks itself, see `RUNIC_RAG_CHUNK_SIZE`. |
+
+- The installation is larger, because Docling needs `torch`. On Linux this can be several
+  gigabytes, see [Models for PDF files](./rag/docling.md#models-for-pdf-files). `runic-py`
+  without a Graph-RAG extra stays small.
+- Docling downloads its models when you read the first PDF.
+- runic now finds the headings, tables and captions of a file, so the text of the chunks
+  changes. The next ingestion of a PDF, Office, HTML or Markdown file replaces its old chunks
+  and asks the text model again.
+- A file that does not exist or is broken raises a `ReadingError`, not a `FileNotFoundError`
+  or an error of a PDF library.
+- The mode `server` uses the address `/v1/convert/file` of `docling-serve`. Before, it was
+  `/v1alpha/convert/file`.
 
 ## After 0.11.0: one name for passage and chunk
 
@@ -44,26 +74,16 @@ labels and relations in the graph do not change, because they already used this 
 - Run `python -m runic.rag generate` again for a generated package, because `--check`
   reports it as outdated.
 
-## After 0.9.1: another PDF reader
+## After 0.9.1: PyMuPDF is no longer installed
 
-The `graphrag` extra no longer installs PyMuPDF, which is licensed under the AGPL.
-runic now reads PDF files with pypdfium2.
-
-- If your own code imports `pymupdf` or `fitz`, add the dependency yourself.
-- To keep PyMuPDF as the reader, install `runic-py[graphrag-openai,graphrag-pymupdf]` and set
-  `RUNIC_RAG_PDF_BACKEND=pymupdf`.
-- The two libraries do not return exactly the same text. If you ingest a PDF again with
-  pypdfium2, runic sees a changed text, replaces the old chunks and asks the model
-  again.
+The `graphrag` extra no longer installs PyMuPDF, which is licensed under the AGPL. If your
+own code imports `pymupdf` or `fitz`, add the dependency yourself.
 
 ## After 0.9.1: the OpenAI package has its own extra
 
 The `graphrag` extra no longer installs the OpenAI client. Install
 `runic-py[graphrag-openai]` in its place, also if you use Ollama. `graphrag-anthropic`
 no longer installs the OpenAI package.
-
-`runic-rag-docling` no longer picks a provider. Add its `openai` or `anthropic` extra,
-for example `runic-rag-docling[local,openai]`.
 
 ## After 0.9.1: Claude uses local embeddings
 

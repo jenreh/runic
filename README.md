@@ -313,9 +313,10 @@ classes and migrations from the file:
 python -m runic.rag generate ontology.yaml my_graph
 ```
 
-Every stage is a port with a default adapter you can swap — custom ontologies, chunkers,
-extractors, or retrievers — and the optional **`runic-rag-docling`** add-on plugs Docling in for
-layout-aware parsing and chunking of PDFs and office documents.
+runic reads PDF, Office, HTML and Markdown files with
+[Docling](https://github.com/docling-project/docling), so every chunk knows its chapter and page, and
+tables keep their rows. Every stage is a port with a default adapter you can swap, e.g. the reader, the
+ontology, the extractor or a retriever.
 
 ```bash
 uv add "runic-py[graphrag-openai,falkordb]"   # Graph-RAG extras + a backend driver
@@ -346,8 +347,7 @@ dependency** — you only pull in what you use.
 | Amazon Neptune Analytics | `neptune-analytics` | `boto3` |
 | RelateDB | `relatedb` | `neo4j` (Bolt) |
 | All backends | `all` | all of the above |
-| Graph-RAG with OpenAI or Ollama | `graphrag-openai` | `graphrag`, `pydantic-ai` with `openai` (combine with a backend) |
-| PyMuPDF as PDF reader (AGPL) | `graphrag-pymupdf` | `pymupdf` (combine with `graphrag-openai`) |
+| Graph-RAG with OpenAI or Ollama | `graphrag-openai` | `graphrag` with Docling, `pydantic-ai` with `openai` (combine with a backend) |
 | Graph-RAG with Claude | `graphrag-anthropic` | `graphrag-local-embeddings`, `pydantic-ai` with `anthropic` (combine with a backend) |
 | Graph-RAG with local embeddings | `graphrag-local-embeddings` | `graphrag`, `sentence-transformers` (combine with `graphrag-openai`) |
 | Graph-RAG with `.xlsx` tables | `graphrag-tables` | `openpyxl` (combine with `graphrag-openai`) |

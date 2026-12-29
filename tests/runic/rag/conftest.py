@@ -12,6 +12,7 @@ import logging
 import os
 import secrets
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 
@@ -20,12 +21,29 @@ from runic.rag.config import RagSettings
 __all__ = ["falkordb_driver", "rag_settings"]
 
 
+def pytest_runtest_setup(item: pytest.Item) -> None:
+    """Skip a test that would have to download the models of Docling."""
+    if item.get_closest_marker("docling_models") and not _has_docling_models():
+        pytest.skip("the models of Docling are not on this machine")
+
+
+def _has_docling_models() -> bool:
+    if os.environ.get("DOCLING_ARTIFACTS_PATH"):
+        return True
+    from huggingface_hub.constants import HF_HUB_CACHE
+
+    names = ("docling-layout-heron", "docling-models")
+    folders = [Path(HF_HUB_CACHE, f"models--docling-project--{n}") for n in names]
+    return all(folder.exists() for folder in folders)
+
+
 @pytest.fixture
-def rag_settings() -> RagSettings:
+def rag_settings(tmp_path: Path) -> RagSettings:
     """A small, deterministic settings object for unit tests (no network)."""
     graph = f"rag_test_{secrets.token_hex(8)}"
     return RagSettings(
         _env_file=None,  # a developer's .env must not change what the tests see
+        cache_dir=str(tmp_path / "rag-cache"),  # never the cache of the project
         gleaning_passes=0,  # a scripted model has one answer per chunk
         embedding_dim=16,
         backend="falkordb",

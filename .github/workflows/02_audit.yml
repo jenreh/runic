@@ -43,13 +43,9 @@ jobs:
         with:
           python-version-file: "packages/runic-rag-docling/.python-version"
 
-      # The 'local'/'server' extras pull docling + torch and their transitive
-      # advisories; they are conflicting extras and are not part of the gate.
       - name: Audit runic-rag-docling
         working-directory: packages/runic-rag-docling
-        run: >
-          uv audit --frozen --preview-features audit-command
-          --no-extra local --no-extra server
+        run: uv audit --frozen --preview-features audit-command
 
   betterleaks:
     name: Betterleaks Secret Scan

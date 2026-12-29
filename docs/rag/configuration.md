@@ -82,7 +82,7 @@ With an ontology file, its field `content.chunk_size` is used, and chunks do not
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `RUNIC_RAG_PDF_BACKEND` | The library that reads PDF files: `pypdfium2`, or `pymupdf` (AGPL, extra `graphrag-pymupdf`). See [choosing the PDF reader](./ingestion.md#choosing-the-pdf-reader). | `pypdfium2` |
+| `RUNIC_RAG_READER` | The adapter that reads the files. Docling is the only one that comes with runic, and it has [settings of its own](./docling.md#settings). | `docling` |
 
 ### Resolution
 
@@ -293,7 +293,7 @@ python -m runic.rag query "Who founded the company and when?" --mode hybrid
 # - [chunk-3] docs/whitepaper.pdf
 ```
 
-`ingest` auto-detects `.txt`, `.md`, and `.pdf` and routes through the document adapters. `--mode` is one of `auto` (default), `local`, `hybrid`, `chunks`, or `list` — any other value raises `ValueError`.
+`ingest` reads all [file types](./docling.md#file-types) of `ingest_document()`. `--mode` is one of `auto` (default), `local`, `hybrid`, `chunks`, or `list` — any other value raises `ValueError`.
 
 `generate` turns an [ontology file](./ontology-file.md) into a Python package. It needs no database and no settings:
 
@@ -303,7 +303,7 @@ python -m runic.rag generate ontology.yaml pump_graph --check   # for CI, writes
 ```
 
 ::: warning
-`ingest --source S` bypasses PDF/MD parsing and loads the file as **plain text** under the source tag `S`. Format auto-detection only happens on the plain `ingest <path>` (no `--source`) path, which calls `ingest_document()`. Pass a PDF without `--source` to get it parsed.
+`ingest --source S` loads the file as **plain text** under the source tag `S`. It does not use the reader, so do not pass a PDF or an Office file with `--source`.
 :::
 
 ---

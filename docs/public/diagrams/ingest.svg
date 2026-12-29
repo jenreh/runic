@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1376 768" width="1376" height="768" role="img" aria-labelledby="title desc" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
   <title id="title">Ingestion pipeline</title>
-  <desc id="desc">Text is chunked into small pieces, an LLM extracts entities and relations constrained by the ontology, identical entities are merged, and Entity and Chunk nodes with RELATES_TO and MENTIONS edges are written to the knowledge graph.</desc>
+  <desc id="desc">Docling reads a file. The text is chunked into small pieces, an LLM extracts entities and relations constrained by the ontology, identical entities are merged, and Entity and Chunk nodes with RELATES_TO and MENTIONS edges are written to the knowledge graph.</desc>
   <style>
     @media (prefers-color-scheme: dark) {
       [fill="#ffffff"] { fill: #12151c; }
@@ -22,10 +22,12 @@
   <rect width="1376" height="768" rx="16" fill="#ffffff"/>
   <rect x="38" y="34" width="1300" height="694" rx="22" fill="#f8fafc" stroke="#c3cad5" stroke-width="1.5"/>
   <text x="69" y="81" font-size="28" fill="#111827" font-weight="700" text-anchor="start" xml:space="preserve">INGEST</text>
-  <text x="69" y="115" font-size="22" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">rag.ingest_text(text, source="...")</text>
+  <text x="69" y="115" font-size="22" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">rag.ingest_document(path)   rag.ingest_text(text, source="...")</text>
   <path d="M69 132H1307" fill="none" stroke="#c3cad5" stroke-width="1.5" stroke-linejoin="round"/>
   <g transform="translate(150 200) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M-26 -36h34l18 18v54h-52z" fill="#dbe7fb"/><path d="M8 -36v18h18" fill="#a9c4f0"/><path d="M-14 -4h28M-14 10h28M-14 24h18"/></g>
-  <text x="150" y="273" font-size="25" fill="#111827" font-weight="700" text-anchor="middle" xml:space="preserve">TEXT</text>
+  <text x="150" y="273" font-size="25" fill="#111827" font-weight="700" text-anchor="middle" xml:space="preserve">FILE OR TEXT</text>
+  <text x="150" y="314" font-size="22" fill="#111827" text-anchor="middle" xml:space="preserve">Docling reads</text>
+  <text x="150" y="345" font-size="22" fill="#111827" text-anchor="middle" xml:space="preserve">a file first</text>
   <rect x="275" y="151" width="242" height="480" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
   <g transform="translate(396 201) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M-38 -16h20l9 9v27h-29z" fill="#a9c4f0"/><path d="M-6 2h14M2 -26v56M2 -26h10M2 30h10"/><rect x="18" y="-36" width="20" height="18" rx="2" fill="#b7a7e6"/><rect x="18" y="-7" width="20" height="18" rx="2" fill="#b7a7e6"/><rect x="18" y="22" width="20" height="18" rx="2" fill="#b7a7e6"/></g>
   <text x="396" y="273" font-size="25" fill="#111827" font-weight="700" text-anchor="middle" xml:space="preserve">1. CHUNK</text>

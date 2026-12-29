@@ -42,12 +42,10 @@ if TYPE_CHECKING:
     from runic.rag.ports import (
         Chunker,
         ChunkSearch,
-        DocumentChunker,
-        DocumentParser,
+        DocumentReader,
         Embedder,
         EntityResolver,
         Extractor,
-        PdfReader,
         QuestionReader,
         Reranker,
         Retriever,
@@ -92,15 +90,9 @@ class GraphRAG:
         Retrieval-side ports.
     settings:
         Runtime configuration shared by both services.
-    document_parser, document_chunker:
-        Optional file-oriented ingestion ports forwarded to
-        :class:`~runic.rag.services.IngestionService`. Both default to ``None``
-        (the unchanged built-in :meth:`ingest_document` path); inject e.g. the
-        ``runic-rag-docling`` adapters here to parse/chunk documents
-        structure-aware. The core imports no document backend.
-    pdf_reader:
-        Reads ``.pdf`` files in the built-in document path. Without it
-        ``settings.pdf_backend`` names the adapter.
+    reader:
+        Finds the structure of a file in :meth:`ingest_document`. The default is
+        the reader that ``settings.reader`` names, which is Docling.
     chunk_search:
         Searches the chunks directly, in every query mode. Without it a query
         only sees the chunks of the entities it finds.
@@ -126,12 +118,10 @@ class GraphRAG:
         synthesizer: Synthesizer,
         settings: RagSettings,
         budget: BudgetGuard | None = None,
-        document_parser: DocumentParser | None = None,
-        document_chunker: DocumentChunker | None = None,
         chunk_search: ChunkSearch | None = None,
         subject_of: Callable[[ParsedDocument], Subject] | None = None,
         questions: QuestionReader | None = None,
-        pdf_reader: PdfReader | None = None,
+        reader: DocumentReader | None = None,
     ) -> None:
         self._settings = settings
         self._ontology = ontology
@@ -145,10 +135,8 @@ class GraphRAG:
             settings=settings,
             budget_guard=budget,
             ontology=ontology,
-            document_parser=document_parser,
-            document_chunker=document_chunker,
             subject_of=subject_of,
-            pdf_reader=pdf_reader,
+            reader=reader,
         )
         spec = ontology.spec
         self._corrections = (
@@ -205,14 +193,12 @@ class GraphRAG:
         *,
         settings: RagSettings | None = None,
         ontology: Ontology | None = None,
-        document_parser: DocumentParser | None = None,
-        document_chunker: DocumentChunker | None = None,
         extractor: Extractor | None = None,
         embedder: Embedder | None = None,
         synthesizer: Synthesizer | None = None,
         subject_of: Callable[[ParsedDocument], Subject] | None = None,
         questions: QuestionReader | None = None,
-        pdf_reader: PdfReader | None = None,
+        reader: DocumentReader | None = None,
     ) -> GraphRAG:
         """Build a fully-wired :class:`GraphRAG` with the production adapters.
 
@@ -223,14 +209,8 @@ class GraphRAG:
         embedder, the two-stage resolver, the four retrievers (vector, fulltext,
         local, high-level), the RRF reranker, and the pydantic-ai synthesizer.
 
-        *document_parser* / *document_chunker* are optional, already-built
-        file-oriented ports forwarded to the constructor; both default to
-        ``None`` (the unchanged built-in document path). This path imports no
-        document backend — an add-on (e.g. ``runic-rag-docling``) builds the
-        port and passes it in, so the default stack stays dependency-light.
-
-        *extractor*, *embedder*, *synthesizer* and *questions* replace the default
-        adapter of that name. With an ontology file the defaults are the block
+        *extractor*, *embedder*, *synthesizer*, *questions* and *reader* replace the
+        default adapter of that name. With an ontology file the defaults are the block
         chunker, the extractor for the types of the file and a model that plans
         the questions, and *subject_of* says what a document is about.
         """
@@ -290,9 +270,7 @@ class GraphRAG:
             synthesizer=synthesizer or PydanticAISynthesizer(settings, budget=budget),
             settings=settings,
             budget=budget,
-            document_parser=document_parser,
-            document_chunker=document_chunker,
-            pdf_reader=pdf_reader,
+            reader=reader,
             subject_of=subject_of,
             questions=questions
             or (OntologyQuestions(settings, spec, budget=budget) if spec else None),

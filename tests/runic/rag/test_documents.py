@@ -1,7 +1,4 @@
-"""Unit tests for the document loaders (no network).
-
-The PDF tests write a tiny PDF to a temp file.
-"""
+"""Unit tests for reading plain text."""
 
 from __future__ import annotations
 
@@ -9,14 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from runic.rag.adapters.documents import (
-    load_markdown,
-    load_pdf,
-    load_pdf_pages,
-    load_text,
-    normalize_whitespace,
-)
-from tests.runic.rag.pdf_files import write_pdf
+from runic.rag.adapters.documents import load_text, normalize_whitespace
 
 # ── normalize_whitespace ─────────────────────────────────────────────────────
 
@@ -41,7 +31,7 @@ def test_normalize_empty_string() -> None:
     assert normalize_whitespace("") == ""
 
 
-# ── load_text / load_markdown ────────────────────────────────────────────────
+# ── load_text ────────────────────────────────────────────────────────────────
 
 
 def test_load_text_round_trip(tmp_path: Path) -> None:
@@ -56,61 +46,6 @@ def test_load_text_accepts_str_path(tmp_path: Path) -> None:
     assert load_text(str(path)) == "just text"
 
 
-def test_load_markdown_round_trip(tmp_path: Path) -> None:
-    path = tmp_path / "doc.md"
-    path.write_text("# Title\n\nSome   **bold**   text.\n", encoding="utf-8")
-    assert load_markdown(path) == "# Title\n\nSome **bold** text."
-
-
 def test_load_text_missing_file_raises(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         load_text(tmp_path / "nope.txt")
-
-
-# ── load_pdf / load_pdf_pages ────────────────────────────────────────────────
-
-
-def test_load_pdf_extracts_text(tmp_path: Path) -> None:
-    path = tmp_path / "doc.pdf"
-    write_pdf(path, ["Hello PDF World"])
-    text = load_pdf(path)
-    assert "Hello PDF World" in text
-
-
-def test_load_pdf_pages_returns_numbered_pages(tmp_path: Path) -> None:
-    path = tmp_path / "multi.pdf"
-    write_pdf(path, ["First page body", "Second page body"])
-    pages = load_pdf_pages(path)
-    assert [num for num, _ in pages] == [1, 2]
-    assert "First page body" in pages[0][1]
-    assert "Second page body" in pages[1][1]
-
-
-def test_load_pdf_page_range_is_inclusive_one_based(tmp_path: Path) -> None:
-    path = tmp_path / "multi.pdf"
-    write_pdf(path, ["Alpha", "Bravo", "Charlie"])
-    pages = load_pdf_pages(path, first_page=2, last_page=3)
-    assert [num for num, _ in pages] == [2, 3]
-    assert "Bravo" in pages[0][1]
-    assert "Charlie" in pages[1][1]
-
-
-def test_load_pdf_range_clamps_out_of_bounds(tmp_path: Path) -> None:
-    path = tmp_path / "multi.pdf"
-    write_pdf(path, ["Alpha", "Bravo"])
-    pages = load_pdf_pages(path, first_page=0, last_page=99)
-    assert [num for num, _ in pages] == [1, 2]
-
-
-def test_load_pdf_inverted_range_is_empty(tmp_path: Path) -> None:
-    path = tmp_path / "multi.pdf"
-    write_pdf(path, ["Alpha", "Bravo", "Charlie"])
-    assert load_pdf_pages(path, first_page=3, last_page=1) == []
-
-
-def test_load_pdf_first_page_only(tmp_path: Path) -> None:
-    path = tmp_path / "multi.pdf"
-    write_pdf(path, ["Alpha", "Bravo"])
-    text = load_pdf(path, last_page=1)
-    assert "Alpha" in text
-    assert "Bravo" not in text

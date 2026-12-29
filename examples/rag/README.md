@@ -33,7 +33,7 @@ the concept spec: [`spec/runic-graph-rag-concept.md`](../../spec/runic-graph-rag
    Each example uses its own graph name, so they never clobber one another.
 
 3. **Dependencies installed.** The Graph-RAG extras (`pydantic-ai-slim[openai]`,
-   `pydantic-settings`, `pypdfium2`, `tiktoken`) are part of the project. Run
+   `pydantic-settings`, `docling`, `tiktoken`) are part of the project. Run
    examples with `uv` so they resolve against the project environment:
 
    ```bash
@@ -79,8 +79,8 @@ Run any of them with `uv run python examples/rag/<file>`.
 
 This is the example to read if you only read one. It:
 
-- Loads a **bounded page range** of a large PDF
-  (`runic.rag.adapters.documents.load_pdf_pages`), defaulting to a modest
+- Reads a **page range** of a large PDF with Docling
+  (`DoclingSettings(page_range=...)`), defaulting to a modest
   ~8-page slice so a run is cheap; a clearly-commented switch
   (`INGEST_WHOLE_DOC` / `MM_INGEST_WHOLE_DOC=1`) ingests the whole magazine.
 - Caps cost with a `BudgetGuard` (via `RUNIC_RAG_MAX_LLM_CALLS` / the

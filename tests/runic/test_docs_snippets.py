@@ -6,10 +6,9 @@ existed — so a rename in ``runic/`` could leave every published example
 pointing at a name that no longer resolves, with a green test run.
 
 Blocks are parsed, never *executed*, so the guard is fast and side-effect
-free.  Imports are resolved for every ``runic`` package the repo ships, add-ons
-under ``packages/`` included.  Fragments that are prose rather than code (a
-constructor signature, a method-chain excerpt) belong in a ``text`` fence, not a
-``python`` one.
+free.  Imports are resolved for ``runic`` itself.  Fragments that are prose rather
+than code (a constructor signature, a method-chain excerpt) belong in a ``text``
+fence, not a ``python`` one.
 """
 
 from __future__ import annotations
@@ -17,7 +16,6 @@ from __future__ import annotations
 import ast
 import importlib
 import re
-import sys
 from pathlib import Path
 from typing import NamedTuple
 
@@ -27,21 +25,6 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 _DOCS = _REPO_ROOT / "docs"
 _SKIP_DIRS = {"node_modules", ".vitepress"}
 _FENCE = re.compile(r"^(\s*)```([A-Za-z0-9_+-]*)\s*$")
-
-# Optional add-ons such as ``runic_rag_docling`` ship as separate distributions
-# under ``packages/`` and are not installed into the root env.  Their public
-# surface is importable from source anyway — the heavy extras behind them
-# (docling, docling-core) are imported lazily — so put those source roots on the
-# path and hold their docs snippets to the same standard as everything else.
-_PACKAGE_ROOTS = sorted(
-    package.parent
-    for package in (_REPO_ROOT / "packages").glob("*/*/__init__.py")
-    if package.parent.parent.joinpath("pyproject.toml").exists()
-)
-for _root in _PACKAGE_ROOTS:
-    _entry = str(_root.parent)
-    if _entry not in sys.path:
-        sys.path.insert(0, _entry)
 
 
 class _Block(NamedTuple):

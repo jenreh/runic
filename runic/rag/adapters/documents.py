@@ -1,33 +1,30 @@
-"""Dependency-light document loaders for runic.rag ingestion.
+"""Turn files and texts into documents that the ingestion can use.
 
-These helpers turn on-disk documents into normalized plain text suitable for
-chunking. Plain-text and Markdown files are read directly; PDFs are read through
-a :class:`~runic.rag.ports.PdfReader` (pypdfium2 by default). All loaders collapse runs of whitespace so the
-downstream chunker sees clean, predictable input.
-
-The ``load_*`` functions map a path to ``str`` (or, for :func:`load_pdf_pages`,
-to per-page text). The ``read_*`` and ``parse_*`` functions keep the structure:
-they return a :class:`~runic.rag.domain.ParsedDocument` whose blocks know their
-page or the headings above them.
+A :class:`~runic.rag.ports.DocumentReader` finds the structure of a file.  Plain text
+has none, so it needs no reader.
 """
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
+import tempfile
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from runic.rag.adapters.pdf import make_pdf_reader
-from runic.rag.config import RagSettings
-from runic.rag.domain import Block, ParsedDocument
-from runic.rag.ports import PdfReader
+from runic.rag.adapters.readers import make_reader
+from runic.rag.domain import Block, DocumentLayout, ParsedDocument
+from runic.rag.exceptions import ReadingError
+from runic.rag.layout import parsed_document
+
+if TYPE_CHECKING:
+    from runic.rag.concurrency import ContentCache
+    from runic.rag.ports import DocumentReader
 
 log = logging.getLogger(__name__)
 
 __all__ = [
-    "load_markdown",
-    "load_pdf",
-    "load_pdf_pages",
     "load_text",
     "normalize_whitespace",
     "parse_markdown",
@@ -39,9 +36,6 @@ __all__ = [
 _HSPACE_RE = re.compile(r"[^\S\n]+")
 # Collapse three-or-more newlines (paragraph gaps) to exactly two.
 _BLANK_LINES_RE = re.compile(r"\n{3,}")
-
-_HEADING_RE = re.compile(r"(#{1,6})\s+(.+?)\s*#*$")
-_FENCE_RE = re.compile(r"\s*(```|~~~)")
 
 
 def normalize_whitespace(text: str) -> str:
@@ -66,80 +60,50 @@ def load_text(path: str | Path) -> str:
     return normalize_whitespace(raw)
 
 
-def load_markdown(path: str | Path) -> str:
-    """Read a Markdown file at *path* and return normalized text.
-
-    Markdown is treated as plain text here; structure-aware parsing is left to
-    the chunker. Whitespace is normalized like :func:`load_text`.
-    """
-    raw = Path(path).read_text(encoding="utf-8")
-    log.debug("Loaded markdown file %s (%d chars)", path, len(raw))
-    return normalize_whitespace(raw)
-
-
-def load_pdf(
-    path: str | Path,
-    *,
-    first_page: int | None = None,
-    last_page: int | None = None,
-    reader: PdfReader | None = None,
-) -> str:
-    """Extract normalized text from a PDF, optionally bounded by page range.
-
-    *first_page* and *last_page* are 1-based and inclusive (matching how people
-    refer to PDF pages); ``None`` means "from the start" / "to the end". Pages
-    are joined with a blank line and the whole result is whitespace-normalized.
-    Without *reader* the setting ``pdf_backend`` names the adapter.
-    """
-    pages = load_pdf_pages(
-        path, first_page=first_page, last_page=last_page, reader=reader
-    )
-    joined = "\n\n".join(text for _, text in pages)
-    return normalize_whitespace(joined)
-
-
-def load_pdf_pages(
-    path: str | Path,
-    *,
-    first_page: int | None = None,
-    last_page: int | None = None,
-    reader: PdfReader | None = None,
-) -> list[tuple[int, str]]:
-    """Return ``(page_number, text)`` pairs for a PDF, page numbers 1-based.
-
-    Each page's text is whitespace-normalized independently so callers can do
-    page-aware or bounded ingestion. *first_page* / *last_page* are 1-based and
-    inclusive; out-of-range bounds are clamped to the document. Without *reader* the
-    setting ``pdf_backend`` names the adapter.
-    """
-    reader = reader or make_pdf_reader(RagSettings().pdf_backend)
-    pages = reader.read_pages(path, first_page=first_page, last_page=last_page)
-    results = [(number, normalize_whitespace(text)) for number, text in pages]
-    log.debug("Loaded PDF %s (%d pages)", path, len(results))
-    return results
-
-
-# ── Documents with their structure ───────────────────────────────────────────
-
-
 def read_document(
-    path: str | Path, *, pdf_reader: PdfReader | None = None
+    path: str | Path,
+    *,
+    reader: DocumentReader | None = None,
+    cache: ContentCache | None = None,
 ) -> ParsedDocument:
-    """Read the document at *path* with its pages (PDF) or headings (Markdown)."""
+    """Read the file at *path* with its headings, tables and pages.
+
+    Docling reads the files that *reader* does not support.  A ``.txt`` file, and one
+    that no reader supports, is plain text.  With *cache* an unchanged file is read
+    only once.  Every failure is a :class:`~runic.rag.exceptions.ReadingError`.
+    """
     source = str(path)
-    lowered = source.lower()
-    if lowered.endswith(".pdf"):
-        pages = load_pdf_pages(path, reader=pdf_reader)
-        blocks = [Block(text=text, page=number) for number, text in pages if text]
-        return ParsedDocument(
-            source=source,
-            title=Path(source).stem,
-            blocks=blocks,
-            media_type="application/pdf",
-        )
-    if lowered.endswith((".md", ".markdown")):
-        return parse_markdown(load_markdown(path), source=source)
-    return parse_text(load_text(path), source=source)
+    try:
+        if (chosen := _reader_for(source, reader)) is None:
+            return parse_text(load_text(path), source=source)
+        layout = _read_layout(Path(path), chosen, cache)
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ReadingError(path, str(exc)) from exc
+    return parsed_document(layout, source=source)
+
+
+def _reader_for(source: str, chosen: DocumentReader | None) -> DocumentReader | None:
+    if source.lower().endswith(".txt"):
+        return None
+    if chosen is not None and chosen.supports(source):
+        return chosen
+    docling = make_reader()
+    return docling if docling.supports(source) else None
+
+
+def _read_layout(
+    path: Path, reader: DocumentReader, cache: ContentCache | None
+) -> DocumentLayout:
+    if cache is None or not cache.enabled:
+        return reader.read(path)
+    content = hashlib.sha256(path.read_bytes()).hexdigest()
+    key = "\x1f".join(["layout", reader.fingerprint, path.suffix.lower(), content])
+    if (stored := cache.get(key)) is not None:
+        log.debug("The layout of %s comes from the cache", path)
+        return DocumentLayout.model_validate_json(stored)
+    layout = reader.read(path)
+    cache.set(key, layout.model_dump_json(exclude_defaults=True))
+    return layout
 
 
 def parse_text(text: str, *, source: str, title: str = "") -> ParsedDocument:
@@ -153,40 +117,12 @@ def parse_text(text: str, *, source: str, title: str = "") -> ParsedDocument:
 
 
 def parse_markdown(text: str, *, source: str, title: str = "") -> ParsedDocument:
-    """Return Markdown as a document with one block for each heading.
+    """Return Markdown as a document that knows its sections and tables.
 
-    A block begins with its heading, so the joined blocks are the whole text.
     Without *title* the first heading of the first level is the title.
     """
-    path: dict[int, str] = {}
-    blocks: list[Block] = []
-    lines: list[str] = []
-    first_title = ""
-    fenced = False
-
-    def close() -> None:
-        body = "\n".join(lines).strip()
-        if body:
-            headings = tuple(path[level] for level in sorted(path))
-            blocks.append(Block(text=body, headings=headings))
-        lines.clear()
-
-    for line in text.split("\n"):
-        if _FENCE_RE.match(line):
-            fenced = not fenced
-        heading = None if fenced else _HEADING_RE.match(line)
-        if heading is not None:
-            close()
-            level = len(heading[1])
-            path = {n: name for n, name in path.items() if n < level}
-            path[level] = heading[2]
-            if level == 1 and not first_title:
-                first_title = heading[2]
-        lines.append(line)
-    close()
-    return ParsedDocument(
-        source=source,
-        title=title or first_title or Path(source).stem or source,
-        blocks=blocks,
-        media_type="text/markdown",
-    )
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "text.md"
+        path.write_text(text, encoding="utf-8")
+        layout = make_reader().read(path)
+    return parsed_document(layout, source=source, title=title)

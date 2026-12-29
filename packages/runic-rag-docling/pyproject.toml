@@ -1,69 +1,34 @@
 [project]
 name = "runic-rag-docling"
 version = "0.4.1"
-description = "Docling document parsing and chunking for runic Graph-RAG: ingest PDF, DOCX, PPTX, XLSX and HTML into a knowledge graph."
+description = "Not needed any more: runic-py reads documents with Docling itself."
 readme = "README.md"
 requires-python = ">=3.14"
 license = "Apache-2.0"
 license-files = ["LICENSE.md"]
 authors = [{ name = "Jens Rehpöhler" }]
-keywords = [
-    "docling",
-    "graphrag",
-    "graph-rag",
-    "rag",
-    "retrieval-augmented-generation",
-    "knowledge-graph",
-    "document-parsing",
-    "chunking",
-    "pdf",
-    "graph-database",
-    "llm",
-    "runic",
-]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 7 - Inactive",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.14",
-    "Topic :: Database",
-    "Topic :: Scientific/Engineering :: Artificial Intelligence",
-    "Topic :: Software Development :: Libraries :: Python Modules",
-    "Topic :: Text Processing",
-    "Typing :: Typed",
 ]
 
-dependencies = [
-    "runic-py[graphrag]>=0.10.0",
-    "pydantic-settings>=2.16.4",
-]
-
-[project.optional-dependencies]
-# The model provider: pick one. ``anthropic`` brings local embeddings with it;
-# ``local-embeddings`` adds them to ``openai``.
-openai = ["runic-py[graphrag-openai]"]
-anthropic = ["runic-py[graphrag-anthropic]"]
-local-embeddings = ["runic-py[graphrag-local-embeddings]"]
-local = ["docling>=2.159.2"]
-server = ["httpx>=0.29.0", "docling-core[chunking]>=2.110.0"]
+dependencies = ["runic-py[graphrag]>=0.11.0"]
 
 [project.urls]
 Homepage = "https://runic.rehpoehler.de"
-Documentation = "https://runic.rehpoehler.de/en/latest/rag/docling.html"
+Documentation = "https://runic.rehpoehler.de/en/latest/upgrading.html"
 Repository = "https://github.com/jenreh/runic"
 Issues = "https://github.com/jenreh/runic/issues"
 Changelog = "https://github.com/jenreh/runic/releases"
 
 [dependency-groups]
 dev = [
-    "runic-py[graphrag-openai]",
     "bump-my-version==1.9.0",
     "pytest>=9.2.0",
-    "pytest-httpserver>=1.2.1",
-    "httpx>=0.29.0",
     "ruff>=0.17.8",
-    "setuptools>=84.2.1",
     "ty>=1.5.0",
 ]
 
@@ -81,11 +46,10 @@ filename = "pyproject.toml"
 search = 'version = "{current_version}"'
 replace = 'version = "{new_version}"'
 
-[tool.uv]
-# The ``local`` and ``server`` install extras are mutually exclusive (full
-# ``docling`` + torch vs. the light ``docling-core`` client); declaring them as
-# conflicting lets uv resolve each in its own fork instead of together (ADR-022).
-conflicts = [[{ extra = "local" }, { extra = "server" }]]
+[tool.uv.audit]
+# Pillow comes with Docling and has a flaw in its module ImageMath, which nothing
+# here uses (CVE-2026-137940). uv reports it again when a fixed version exists.
+ignore-until-fixed = ["GHSA-rr9w-vmjp-9cg9"]
 
 [tool.uv.sources]
 runic-py = { path = "../..", editable = true }
@@ -105,14 +69,8 @@ include = ["/runic_rag_docling", "/README.md", "/LICENSE.md", "/pyproject.toml"]
 exclude = [".venv*"]
 
 [tool.pytest.ini_options]
-# ``tests`` is a package; put the package root on the path so ``tests.fakes``
-# imports resolve regardless of the invocation directory.
 pythonpath = ["."]
 testpaths = ["tests"]
-addopts = "--import-mode=importlib"
-markers = [
-    "integration: opt-in tests that require a real 'docling' install (skipped otherwise)",
-]
 
 [tool.ruff]
 indent-width = 4
@@ -210,11 +168,3 @@ docstring-code-line-length = "dynamic"
 
 [tool.ty.environment]
 python-version = "3.14"
-
-[tool.ty.rules]
-# The lazy ``# ty: ignore[import-not-found]`` directives on optional imports
-# (docling, docling-core, httpx) are intentional: they keep the gate clean when
-# those packages are absent. When a dev env *does* have one installed (e.g.
-# httpx via the dev group), ty would otherwise flag the directive as unused —
-# so we silence that meta-rule rather than churn the directives per environment.
-unused-ignore-comment = "ignore"

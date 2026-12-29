@@ -40,6 +40,8 @@ _RENAMED = {
     "top_passages": "top_chunks",
     "passages_per_document": "chunks_per_document",
 }
+# Settings that no longer exist, with the reason.
+_REMOVED = {"pdf_backend": "Docling reads PDF files now."}
 
 
 class RagSettings(BaseSettings):
@@ -147,8 +149,8 @@ class RagSettings(BaseSettings):
     ontology_file: str | None = None
 
     # ── Documents ───────────────────────────────────────────────────────────
-    # "pymupdf" needs the extra graphrag-pymupdf and is licensed under the AGPL.
-    pdf_backend: Literal["pypdfium2", "pymupdf"] = "pypdfium2"
+    # Reads the files. Its own settings have their own prefix, e.g. RUNIC_DOCLING_.
+    reader: Literal["docling"] = "docling"
 
     # ── Chunking ────────────────────────────────────────────────────────────
     chunk_size: int = 1200
@@ -196,15 +198,21 @@ class RagSettings(BaseSettings):
     @model_validator(mode="before")
     @classmethod
     def _reject_old_names(cls, given: dict[str, Any]) -> dict[str, Any]:
-        """Stop if a setting is given under a name that it no longer has."""
+        """Stop if a setting is given that has a new name or no longer exists."""
         variables = {name.upper() for name in os.environ}
-        for old, new in _RENAMED.items():
+        for old in (*_RENAMED, *_REMOVED):
             variable = f"{_PREFIX}{old.upper()}"
-            if old in given or variable in variables:
+            if old not in given and variable not in variables:
+                continue
+            if new := _RENAMED.get(old):
                 raise ConfigError(
                     f"The setting {old} is now called {new}. "
                     f"Rename {variable} to {_PREFIX}{new.upper()}."
                 )
+            raise ConfigError(
+                f"The setting {old} no longer exists. {_REMOVED[old]} "
+                f"Remove {variable}."
+            )
         return given
 
     @model_validator(mode="after")

@@ -1,0 +1,34 @@
+"""Configuration of the Docling reader."""
+
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+__all__ = ["DoclingSettings"]
+
+type _Page = Annotated[int, Field(ge=1)]
+
+
+class DoclingSettings(BaseSettings):
+    """Settings from the environment, with the prefix ``RUNIC_DOCLING_``.
+
+    ``local`` runs Docling in this process, and ``server`` sends the files to a
+    ``docling-serve`` instance at ``server_url``.  ``ocr`` also reads text in
+    pictures and scans.  ``page_range`` holds the first and the last page to read,
+    counted from 1.  ``timeout`` is the longest wait for the server in seconds.
+    """
+
+    # A shared ``.env`` also has the settings of other programs.
+    model_config = SettingsConfigDict(
+        env_prefix="RUNIC_DOCLING_", env_file=".env", extra="ignore"
+    )
+
+    mode: Literal["local", "server"] = "local"
+    server_url: str | None = None
+    api_key: SecretStr | None = None
+    ocr: bool = False
+    page_range: tuple[_Page, _Page] | None = None
+    timeout: float = 120.0

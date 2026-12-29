@@ -56,7 +56,7 @@ tasks:
     desc: Audit locked dependencies for known vulnerabilities (uv audit)
     cmds:
       - uv audit --frozen --preview-features audit-command
-      - cd packages/runic-rag-docling && UV_PYTHON=3.14 uv audit --frozen --preview-features audit-command --no-extra local --no-extra server
+      - cd packages/runic-rag-docling && UV_PYTHON=3.14 uv audit --frozen --preview-features audit-command
 
   secrets:
     desc: Scan git history for leaked secrets (betterleaks)

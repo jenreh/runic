@@ -16,8 +16,8 @@ from runic.rag.adapters.extraction import PydanticAIExtractor
 from runic.rag.adapters.local_embedding import SentenceTransformerEmbedder
 from runic.rag.adapters.ontology_extraction import OntologyExtractor
 from runic.rag.adapters.chunks import ChunkRetriever
-from runic.rag.adapters.pdf import PyMuPDFReader, Pypdfium2Reader, make_pdf_reader
 from runic.rag.adapters.questions import OntologyQuestions
+from runic.rag.adapters.readers import DoclingReader, DoclingSettings, make_reader
 from runic.rag.adapters.reranking import CrossEncoderReranker, RRFReranker
 from runic.rag.adapters.resolution import (
     LlmTiebreaker,
@@ -37,6 +37,8 @@ __all__ = [
     "BlockChunker",
     "ChunkRetriever",
     "CrossEncoderReranker",
+    "DoclingReader",
+    "DoclingSettings",
     "FulltextRetriever",
     "HighLevelRetriever",
     "LlmTiebreaker",
@@ -46,10 +48,8 @@ __all__ = [
     "OntologyQuestions",
     "OpenAIEmbedder",
     "ParagraphChunker",
-    "PyMuPDFReader",
     "PydanticAIExtractor",
     "PydanticAISynthesizer",
-    "Pypdfium2Reader",
     "RRFReranker",
     "SentenceTransformerEmbedder",
     "ThemeKeywords",
@@ -58,6 +58,6 @@ __all__ = [
     "build_agent",
     "build_chat_model",
     "documents",
-    "make_pdf_reader",
+    "make_reader",
     "normalize_text",
 ]

@@ -35,14 +35,12 @@ def with_defaults(
     *,
     settings: RagSettings | None = None,
     ontology: Ontology | None = None,
-    document_parser: DocumentParser | None = None,
-    document_chunker: DocumentChunker | None = None,
     extractor: Extractor | None = None,
     embedder: Embedder | None = None,
     synthesizer: Synthesizer | None = None,
     subject_of: Callable[[ParsedDocument], Subject] | None = None,
     questions: QuestionReader | None = None,
-    pdf_reader: PdfReader | None = None,
+    reader: DocumentReader | None = None,
 ) -> GraphRAG: ...
 ```
 
@@ -54,14 +52,10 @@ optional — the driverless form is the documented default:
 - `settings` — `None` calls `load_settings()` (reads the environment + `.env`).
 - `ontology` — `None` uses the file in `settings.ontology_file`, or
   `Ontology.default()` without one.
-- `document_parser`, `document_chunker` — `None` (the default) keeps the
-  built-in `ingest_document` path. Pass already-built file-oriented ports
-  (e.g. from the [runic-rag-docling](./docling.md) add-on) to parse/chunk
-  documents structure-aware. This path imports no document backend.
 - `extractor`, `embedder`, `synthesizer`, `questions` — replace the default adapter
   of that name.
-- `pdf_reader` — reads `.pdf` files. `None` uses `settings.pdf_backend`, see
-  [choosing the PDF reader](./ingestion.md#choosing-the-pdf-reader).
+- `reader` — reads the files in `ingest_document`. `None` uses `settings.reader`, which
+  is [Docling](./docling.md). Docling also reads the files that `reader` does not support.
 - `subject_of` — says what a document is about, for documents that are ingested
   without `subject`. It is only used with an [ontology file](./ontology-file.md).
 
@@ -93,9 +87,7 @@ def __init__(
     synthesizer: Synthesizer,
     settings: RagSettings,
     budget: BudgetGuard | None = None,
-    document_parser: DocumentParser | None = None,
-    document_chunker: DocumentChunker | None = None,
-    pdf_reader: PdfReader | None = None,
+    reader: DocumentReader | None = None,
 ) -> None: ...
 ```
 
@@ -103,9 +95,8 @@ Every collaborator is an injected port, so the whole pipeline is swappable and
 unit-testable with fakes. `driver_or_store` may be an OGM driver (wrapped in a
 `GraphStore`) or an already-built store. `retrievers` maps a retriever name to a
 `Retriever`; the planner expects the keys `"vector"`, `"fulltext"`, `"local"`,
-and `"highlevel"`. `document_parser` and `document_chunker` are the optional
-file-oriented ingestion ports (both default `None`); they are forwarded to the
-ingestion service and only consulted by `ingest_document` — see [Ports](#ports).
+and `"highlevel"`. `reader` reads the files in `ingest_document`
+and is Docling by default.
 
 ### Verbs
 
@@ -217,6 +208,24 @@ A contiguous slice of source text produced by a chunker.
 | `seq` | `int` | Ordinal position within the source. |
 | `source` | `str` | Origin tag (file path or caller-supplied source). |
 | `title`, `headings`, `page`, `kind`, `language` | | Where the chunk stands in its document. |
+
+#### `DocumentLayout` and `LayoutItem`
+
+What a [reader](./docling.md) found in a file. `DocumentLayout` has the `items` in reading
+order, the `language` and the `media_type`. A `LayoutItem` has these fields. A reader leaves
+a field empty if the file does not provide the value.
+
+| Field | Meaning |
+| --- | --- |
+| `role` | `title`, `heading`, `paragraph`, `list`, `table`, `figure`, `caption`, `page_header` or `page_footer` |
+| `text` | The text. An item of a list includes its sign or number. |
+| `level` | The level of a heading below the title, from 1 down |
+| `page` | The page, counted from 1 |
+| `bbox` | The left, top, right and bottom edge as shares of the page from 0 to 1, counted from the top left corner |
+| `caption` | The caption of a table or figure |
+| `rows`, `header_rows` | The cells of a table, and how many of the first rows are its header |
+| `image`, `image_type` | The picture and its media type |
+| `description` | A text that a model wrote about the picture |
 
 #### `ParsedDocument` and `Block`
 
@@ -451,9 +460,7 @@ contract each port must honour.
 | Port | Method | Description |
 |---|---|---|
 | `Chunker` | `split(text: str, *, source: str) -> list[Chunk]` | Split raw text into ordered domain chunks. |
-| `DocumentParser` | `supports(source: str) -> bool`; `parse(path: str \| Path) -> str` | Optional, file-oriented: turn a document file into normalized text fed to the `Chunker`. |
-| `DocumentChunker` | `supports(source: str) -> bool`; `chunk_document(path: str \| Path, *, source: str \| None = None) -> list[Chunk]` | Optional, file-oriented: read a document file once and emit ordered chunks directly. |
-| `PdfReader` | `read_pages(path, *, first_page=None, last_page=None) -> list[tuple[int, str]]` | Read a PDF page by page; see [choosing the PDF reader](./ingestion.md#choosing-the-pdf-reader). |
+| `DocumentReader` | `supports(source: str) -> bool`; `read(path: str \| Path) -> DocumentLayout`; `fingerprint -> str` (property) | Find the headings, paragraphs, tables and figures in a file. |
 | `Extractor` | `extract(chunk: Chunk, *, entity_types: list[str]) -> Extraction` | Extract entities and relations from one chunk. |
 | `Embedder` | `dimension -> int` (property); `embed(text: str) -> list[float]`; `embed_batch(texts: list[str]) -> list[list[float]]` | Turn text into dense vectors; batch order matches input. |
 | `EntityResolver` | `canonical_key(entity: ExtractedEntity) -> str`; `find_duplicate(entity, embedding, store) -> str \| None` | Decide canonical identity and detect existing duplicates. |
@@ -466,11 +473,8 @@ contract each port must honour.
 | `QuestionReader` | `plan(...)`; `fitting(...)`; `choose(...)`; `group(...)`; `missing(...)`; `misfits(...)` | The model that plans a question and reads the lines of a list. |
 | `GraphStore` | `bootstrap_schema()`; `writer() -> AbstractContextManager[Writer]`; `vector_search(...)`; `fulltext_search(...)`; `get_entities(keys)`; `expand(keys, *, max_hops)`; `chunks_for_entities(keys, *, limit)` | The backend-isolating graph port; hides dialect differences. |
 
-`DocumentParser` and `DocumentChunker` are **optional**, file-oriented ports
-consulted by `ingest_document` in the order `document_chunker`, then
-`document_parser`, then the built-in loader — the first one whose `supports()`
-returns `True` wins, and `ingest_text()` never touches them. Both default to
-`None`; the core imports no document backend.
+Only `ingest_document` uses the `DocumentReader`. `ingest_text` and `ingest_parsed` need
+none. A reader raises a `ReadingError` for every failure.
 
 The concrete `GraphStore` adapter is also exported as `GraphStoreAdapter`
 (`= runic.rag.store.GraphStore`) for advanced wiring.
@@ -488,6 +492,7 @@ constructor to override any of them.
 |---|---|
 | `Chunker` | `ParagraphChunker` |
 | `Extractor` | `PydanticAIExtractor` |
+| `DocumentReader` | `DoclingReader`, with `DoclingSettings` |
 | `Embedder` | `OpenAIEmbedder` |
 | `EntityResolver` | `TwoStageResolver` |
 | `Retriever` (`"vector"`) | `VectorRetriever` |
@@ -509,11 +514,6 @@ exported alternatives. Pass them to the constructor, or choose the embedder with
 `RUNIC_RAG_EMBEDDING_PROVIDER` (`ollama` or `sentence-transformers`).
 :::
 
-The `DocumentParser` and `DocumentChunker` ports have **no built-in core
-adapter** — they are provided by the optional
-[runic-rag-docling](./docling.md) add-on and injected via the `document_parser`
-/ `document_chunker` parameters.
-
 ---
 
 ## Exceptions
@@ -525,6 +525,7 @@ adapter** — they are provided by the optional
 | `RagError` | `Exception` | Base class for all `runic.rag` errors. |
 | `BudgetExceededError` | `RagError` | A cost budget (LLM calls or tokens) is exceeded. |
 | `ConfigError` | `RagError` | Configuration is missing or invalid. |
+| `ReadingError` | `RagError` | A file cannot be read. The text names the file and the reason. |
 | `OntologyError` | `RagError` | An ontology file or a table mapping is wrong. The text names every problem. |
 | `CorrectionError` | `RagError` | A file with corrections is wrong. The text names the line. |
 

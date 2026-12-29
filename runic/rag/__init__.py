@@ -10,6 +10,8 @@ needed to extend or test the pipeline.
 from __future__ import annotations
 
 from runic.rag.adapters import (
+    DoclingReader,
+    DoclingSettings,
     BlockChunker,
     CrossEncoderReranker,
     FulltextRetriever,
@@ -35,10 +37,12 @@ from runic.rag.domain import (
     Chunk,
     ChunkHit,
     Citation,
+    DocumentLayout,
     EntityHit,
     ExtractedEntity,
     ExtractedRelation,
     Extraction,
+    LayoutItem,
     LeftOut,
     ListItem,
     ParsedDocument,
@@ -55,6 +59,7 @@ from runic.rag.exceptions import (
     CorrectionError,
     OntologyError,
     RagError,
+    ReadingError,
 )
 from runic.rag.facade import GraphRAG
 from runic.rag.models import (
@@ -76,9 +81,7 @@ from runic.rag.ontology import Ontology
 from runic.rag.ontology_file import OntologyFile, load_ontology
 from runic.rag.ports import (
     Chunker,
-    DocumentChunker,
-    DocumentParser,
-    PdfReader,
+    DocumentReader,
     Embedder,
     EntityResolver,
     Extractor,
@@ -105,6 +108,8 @@ __all__ = [  # noqa: RUF022
     "OntologyFile",
     "load_ontology",
     # Domain value objects
+    "DocumentLayout",
+    "LayoutItem",
     "Answer",
     "Block",
     "Chunk",
@@ -131,6 +136,7 @@ __all__ = [  # noqa: RUF022
     "CorrectionError",
     "OntologyError",
     "RagError",
+    "ReadingError",
     # OGM models
     "ChunkNode",
     "Concept",
@@ -146,6 +152,8 @@ __all__ = [  # noqa: RUF022
     "Product",
     "RelationEdge",
     # Default adapters
+    "DoclingReader",
+    "DoclingSettings",
     "BlockChunker",
     "CrossEncoderReranker",
     "FulltextRetriever",
@@ -165,9 +173,7 @@ __all__ = [  # noqa: RUF022
     "VectorRetriever",
     # Ports + store
     "Chunker",
-    "DocumentChunker",
-    "DocumentParser",
-    "PdfReader",
+    "DocumentReader",
     "Embedder",
     "EntityResolver",
     "Extractor",

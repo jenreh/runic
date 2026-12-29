@@ -87,18 +87,15 @@ print(
 )
 ```
 
-`ingest_document(path)` loads a file and dispatches by extension before running
-the same pipeline. `source` is set to the string form of `path`.
-
-| Extension | Loader |
-| --- | --- |
-| `.pdf` | `documents.load_pdf` |
-| `.md` / `.markdown` | `documents.load_markdown` |
-| anything else | `documents.load_text` |
+`ingest_document(path)` reads a file with its headings, tables and pages before it runs the
+same pipeline. It reads PDF, Office, HTML and Markdown files with Docling, and every other
+file as plain text. `source` is set to the string form of `path`.
 
 ```python
 report = rag.ingest_document("docs/whitepaper.pdf")
 ```
+
+[Reading documents](./docling.md) lists the file types and the settings.
 
 With an ontology file you can also pass `subject`, which says what the document is
 about, and `metadata`, e.g. the customer. See
@@ -123,13 +120,6 @@ report = rag.ingest_parsed(document)
 
 To read tables without a model, use `rag.ingest_rows()`. See
 [Tables without a model](./ontology-file.md#tables-without-a-model).
-
-::: tip
-For structure-aware parsing — complex PDFs, tables, scanned pages, or Office
-formats — the optional [Docling add-on](./docling.md) implements the
-file-oriented `DocumentParser` / `DocumentChunker` ports and plugs straight into
-`ingest_document()`, while the core stays dependency-light for plain text.
-:::
 
 Both verbs return an `IngestionReport` — a frozen value object with the counts
 written this run:
@@ -222,70 +212,25 @@ The full runnable version is
 
 ---
 
-## Loading PDFs
+## Reading a part of a PDF
 
-For text/Markdown/PDF on disk, `ingest_document()` is the one-liner. When you
-need a **bounded** slice of a large PDF — to keep a run cheap or to ingest one
-section — use the loaders in `runic.rag.adapters.documents` directly and feed the
-text to `ingest_text()`.
+To keep a run cheap, read only some pages of a large PDF. The reader has an option for it:
 
 ```python
-from runic.rag.adapters import documents
+from runic.rag import DoclingReader, DoclingSettings, GraphRAG, RagSettings
 
-# 1-based, inclusive page range; out-of-range bounds are clamped to the doc.
-pages = documents.load_pdf_pages(
-    "BusinessMagazin.pdf", first_page=1, last_page=8
-)
-text = "\n\n".join(page_text for _, page_text in pages)
-
-report = rag.ingest_text(text, source="manager-magazin:pages-1-8")
+reader = DoclingReader(DoclingSettings(page_range=(1, 8)))
+rag = GraphRAG.with_defaults(settings=RagSettings(), reader=reader)
+report = rag.ingest_document("BusinessMagazin.pdf")
 ```
 
-`load_pdf_pages(path, *, first_page=None, last_page=None, reader=None)` returns a
-`list[tuple[int, str]]` of `(page_number, text)` pairs, page numbers 1-based, so
-you can report or process pages individually. `first_page` / `last_page` are
-1-based and inclusive; `None` means "from the start" / "to the end".
-
-To load an entire PDF as one string, use `load_pdf(path)`:
-
-```python
-text = documents.load_pdf("BusinessMagazin.pdf")
-report = rag.ingest_text(text, source="manager-magazin:all-pages")
-```
-
-## Choosing the PDF reader
-
-A `PdfReader` reads the text of a PDF page by page. runic ships two:
-
-| `RUNIC_RAG_PDF_BACKEND` | Extra | Licence of the library |
-| --- | --- | --- |
-| `pypdfium2` (default) | `graphrag` | Apache-2.0 or BSD-3-Clause, with PDFium |
-| `pymupdf` | `graphrag-pymupdf` | AGPL-3.0 or commercial |
-
-Install the second one only if its licence fits your project:
-
-```bash
-uv add "runic-py[graphrag-openai,graphrag-pymupdf]"
-export RUNIC_RAG_PDF_BACKEND=pymupdf
-```
-
-The setting applies to `ingest_document()` and the CLI. The functions in `documents`
-use pypdfium2 unless you pass `reader=`:
-
-```python
-from runic.rag.adapters import PyMuPDFReader, documents
-
-pages = documents.load_pdf_pages("manual.pdf", reader=PyMuPDFReader())
-```
-
-For another library, write a class with `read_pages(path, *, first_page=None,
-last_page=None)` that returns `(page_number, text)` pairs, and pass it as
-`GraphRAG.with_defaults(pdf_reader=...)`.
+Both numbers belong to the range, and the first page is 1. For all options see
+[Reading documents](./docling.md#settings).
 
 ::: info
-The flagship PDF walkthrough is
+The PDF walkthrough is
 [examples/rag/04_manager_magazin_pdf.py](https://github.com/jenreh/runic/blob/main/examples/rag/04_manager_magazin_pdf.py),
-which ingests the same slice under two ontologies and compares the results.
+which ingests the same pages under two ontologies and compares the results.
 :::
 
 ---
@@ -379,7 +324,7 @@ The full environment-variable table (`RUNIC_RAG_*`) lives in
 - [Document parsing with Docling](./docling.md) — structure-aware parsing of complex PDFs, tables, and scans
 - [Designing & optimizing ontologies](./ontologies.md) — tune what the extractor pulls out of each chunk
 - [Configuration & deployment](./configuration.md) — the full `RUNIC_RAG_*` settings reference
-- [API Reference](./api.md) — `IngestionReport`, `documents.load_pdf_pages`, and the rest of the surface
+- [API Reference](./api.md) — `IngestionReport`, `DoclingReader`, and the rest of the surface
 - [examples/rag/03_multiple_documents.py](https://github.com/jenreh/runic/blob/main/examples/rag/03_multiple_documents.py) — multi-document ingestion + dedup proof
 - [examples/rag/04_manager_magazin_pdf.py](https://github.com/jenreh/runic/blob/main/examples/rag/04_manager_magazin_pdf.py) — bounded PDF ingestion with a cost budget
 :::

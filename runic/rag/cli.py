@@ -52,7 +52,9 @@ def bootstrap() -> None:
 
 @app.command()
 def ingest(
-    path: str = typer.Argument(..., help="Path to a .txt, .md, or .pdf document."),
+    path: str = typer.Argument(
+        ..., help="Path to a PDF, Office, HTML, Markdown or text file."
+    ),
     source: str | None = typer.Option(
         None, "--source", help="Override the source tag (defaults to the path)."
     ),

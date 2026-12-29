@@ -18,8 +18,9 @@ from pydantic import SecretStr
 
 from runic.rag.adapters import OllamaEmbedder, OpenAIEmbedder
 from runic.rag.config import RagSettings
-from runic.rag.exceptions import ConfigError
+from runic.rag.exceptions import ConfigError, ReadingError
 from runic.rag.facade import GraphRAG
+from tests.runic.rag.fakes import CloudReader
 
 
 def test_build_embedder_selects_ollama() -> None:
@@ -63,3 +64,16 @@ def test_the_settings_can_name_the_ontology_file(
     rag = GraphRAG.with_defaults(object(), settings=settings)
     assert rag.ontology.spec is not None
     assert rag.ontology.spec.id == "pump-station"
+
+
+def test_the_facade_passes_the_reader_on(
+    rag_settings: RagSettings, tmp_path: Path
+) -> None:
+    """So an application can use a service of its own with the default stack."""
+    page = tmp_path / "page.html"
+    page.write_text("<p>", encoding="utf-8")
+    reader = CloudReader(fails=True)
+    rag = GraphRAG.with_defaults(object(), settings=rag_settings, reader=reader)
+
+    with pytest.raises(ReadingError):
+        rag.ingest_document(page)

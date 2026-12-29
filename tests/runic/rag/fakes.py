@@ -5,10 +5,21 @@ from __future__ import annotations
 import hashlib
 import math
 from collections.abc import Callable
+from html.parser import HTMLParser
+from pathlib import Path
 
-from runic.rag.domain import Chunk, Extraction, RetrievalContext
+from runic.rag.domain import (
+    Chunk,
+    DocumentLayout,
+    Extraction,
+    LayoutItem,
+    LayoutRole,
+    RetrievalContext,
+)
+from runic.rag.exceptions import ReadingError
 
 __all__ = [
+    "CloudReader",
     "FakeEmbedder",
     "FakeExtractor",
     "FakeReranker",
@@ -98,3 +109,86 @@ class FakeReranker:
             chunks=list(first.chunks[:top_k]),
             relations=list(first.relations),
         )
+
+
+class CloudReader:
+    """A :class:`~runic.rag.ports.DocumentReader` that is like a cloud service.
+
+    It reads simple HTML files.  Like such a service it finds headings without a
+    level, puts a caption into the text and returns no pictures.  Everything stands
+    on page 1.
+    """
+
+    def __init__(
+        self,
+        *,
+        suffixes: tuple[str, ...] = (".html",),
+        version: str = "1",
+        fails: bool = False,
+    ) -> None:
+        self._fails = fails
+        self._suffixes = suffixes
+        self.fingerprint = f"cloud|{version}"
+        self.calls = 0
+
+    def supports(self, source: str) -> bool:
+        """Return whether *source* has one of the suffixes."""
+        return source.lower().endswith(self._suffixes)
+
+    def read(self, path: str | Path) -> DocumentLayout:
+        """Return what is on the page at *path*."""
+        self.calls += 1
+        if self._fails or not self.supports(str(path)):
+            raise ReadingError(path, "the service cannot read it")
+        page = _HtmlPage()
+        page.feed(Path(path).read_text(encoding="utf-8"))
+        return DocumentLayout(items=page.items, media_type="text/html")
+
+
+class _HtmlPage(HTMLParser):
+    """Collects one item for each element of a page."""
+
+    _ROLES: dict[str, LayoutRole] = {
+        "h1": "title",
+        "h2": "heading",
+        "h3": "heading",
+        "p": "paragraph",
+        "caption": "paragraph",
+        "li": "list",
+        "title": "page_header",
+    }
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.items: list[LayoutItem] = []
+        self._text = ""
+        self._rows: list[tuple[str, ...]] = []
+
+    def handle_starttag(
+        self,
+        tag: str,
+        attrs: list[tuple[str, str | None]],  # noqa: ARG002
+    ) -> None:
+        """Begin the text of *tag*; a tag such as ``b`` belongs to the text."""
+        if tag in self._ROLES or tag in {"th", "td"}:
+            self._text = ""
+        if tag == "tr":
+            self._rows.append(())
+
+    def handle_data(self, data: str) -> None:
+        """Add *data* to the text of the open element."""
+        self._text += data
+
+    def handle_endtag(self, tag: str) -> None:
+        """Add the item of *tag*."""
+        if tag in {"th", "td"}:
+            self._rows[-1] = (*self._rows[-1], self._text)
+        elif tag == "table":
+            rows = tuple(self._rows)
+            self.items.append(
+                LayoutItem(role="table", rows=rows, header_rows=1, page=1)
+            )
+            self._rows = []
+        elif role := self._ROLES.get(tag):
+            text = f"- {self._text}" if tag == "li" else self._text
+            self.items.append(LayoutItem(role=role, text=text, page=1))

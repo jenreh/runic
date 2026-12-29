@@ -43,7 +43,8 @@ from typing import TYPE_CHECKING, Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from runic.ogm import Vector
-from runic.rag.adapters.pdf import make_pdf_reader
+from runic.rag.adapters.documents import parse_text, read_document
+from runic.rag.adapters.readers import make_reader
 from runic.rag.concurrency import (
     BudgetGuard,
     ContentCache,
@@ -77,13 +78,11 @@ if TYPE_CHECKING:
     from runic.rag.facts import GraphFacts
     from runic.rag.ports import (
         Chunker,
-        DocumentChunker,
-        DocumentParser,
+        DocumentReader,
         Embedder,
         EntityResolver,
         Extractor,
         GraphStore,
-        PdfReader,
         Writer,
     )
     from runic.rag.tables import TableMapping
@@ -148,20 +147,9 @@ class IngestionService:
     ontology:
         The entity-type vocabulary handed to the extractor. Defaults to the
         generic built-in ontology.
-    document_parser:
-        Optional :class:`~runic.rag.ports.DocumentParser`. When set (and it
-        :meth:`~runic.rag.ports.DocumentParser.supports` the path) it parses
-        documents to text in :meth:`ingest_document`; otherwise the built-in
-        loaders are used. Never touched by :meth:`ingest`.
-    document_chunker:
-        Optional :class:`~runic.rag.ports.DocumentChunker`. When set (and it
-        :meth:`~runic.rag.ports.DocumentChunker.supports` the path) it parses
-        AND chunks documents directly in :meth:`ingest_document`, taking
-        precedence over *document_parser*. Both default to ``None`` → the
-        existing built-in document path is unchanged.
-    pdf_reader:
-        The :class:`~runic.rag.ports.PdfReader` of the built-in path. Without it
-        ``settings.pdf_backend`` names the adapter.
+    reader:
+        Finds the structure of a file. The default is the reader that
+        ``settings.reader`` names.
     """
 
     def __init__(
@@ -175,10 +163,8 @@ class IngestionService:
         settings: RagSettings,
         budget_guard: BudgetGuard | None = None,
         ontology: Ontology | None = None,
-        document_parser: DocumentParser | None = None,
-        document_chunker: DocumentChunker | None = None,
         subject_of: Callable[[ParsedDocument], Subject] | None = None,
-        pdf_reader: PdfReader | None = None,
+        reader: DocumentReader | None = None,
     ) -> None:
         self._subject_of = subject_of or _title_as_subject
         self._store = store
@@ -188,9 +174,7 @@ class IngestionService:
         self._resolver = resolver
         self._settings = settings
         self._ontology = ontology or Ontology.default()
-        self._document_parser = document_parser
-        self._document_chunker = document_chunker
-        self._pdf_reader = pdf_reader or make_pdf_reader(settings.pdf_backend)
+        self._reader = reader or make_reader(settings.reader)
         self._budget = budget_guard or BudgetGuard(
             max_llm_calls=settings.max_llm_calls,
             max_tokens=settings.max_tokens,
@@ -211,8 +195,6 @@ class IngestionService:
         so counts stay stable and no duplicates are created. Changed text with a
         known *source* replaces the old text.
         """
-        from runic.rag.adapters.documents import parse_text
-
         return self.ingest_parsed(parse_text(text, source=source))
 
     def ingest_document(
@@ -222,33 +204,13 @@ class IngestionService:
         subject: Subject | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> IngestionReport:
-        """Load a document at *path* and ingest it; return the write counts.
+        """Read the file at *path* and ingest it; return the write counts.
 
-        Three-stage dispatch: an injected
-        :class:`~runic.rag.ports.DocumentChunker` that :meth:`supports` the path
-        parses AND chunks it directly (fused, structure-aware); else an injected
-        :class:`~runic.rag.ports.DocumentParser` that supports it parses to text
-        for the regular :class:`~runic.rag.ports.Chunker`; else the dependency-
-        light built-in loaders handle it (the default). ``source`` is the string
-        form of *path*.  See :meth:`ingest_parsed` for *subject* and *metadata*.
+        ``source`` is the string form of *path*.  An unchanged file is read only
+        once if ``settings.cache_dir`` is set.  See :meth:`ingest_parsed` for
+        *subject* and *metadata*.
         """
-        from runic.rag.adapters import documents
-
-        spec = str(path)
-        if self._document_chunker is not None and self._document_chunker.supports(spec):
-            chunks = self._document_chunker.chunk_document(path, source=spec)
-            document = ParsedDocument(source=spec, title=Path(spec).stem)
-            document = _with_metadata(document, metadata)
-            document, subject = self._named(document, subject)
-            chunks = [
-                chunk.model_copy(update={"title": document.title}) for chunk in chunks
-            ]
-            return self._ingest_chunks(document, chunks, subject)
-        if self._document_parser is not None and self._document_parser.supports(spec):
-            text = self._document_parser.parse(path)
-            document = documents.parse_markdown(text, source=spec)
-        else:
-            document = documents.read_document(path, pdf_reader=self._pdf_reader)
+        document = read_document(path, reader=self._reader, cache=self._cache)
         return self.ingest_parsed(_with_metadata(document, metadata), subject=subject)
 
     def ingest_parsed(

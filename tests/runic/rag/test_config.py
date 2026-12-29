@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from pydantic import ValidationError
 
 from runic.rag.config import RagSettings, load_settings, reveal_secret
 from runic.rag.exceptions import ConfigError
@@ -121,6 +122,21 @@ def test_an_old_name_is_refused_as_an_argument(old: str, new: str) -> None:
     changes: dict[str, Any] = {old: 5}
     with pytest.raises(ConfigError, match=new):
         RagSettings(**changes)
+
+
+def test_a_setting_that_no_longer_exists_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("RUNIC_RAG_PDF_BACKEND", "pymupdf")
+    with pytest.raises(ConfigError, match=r"Docling.*RUNIC_RAG_PDF_BACKEND"):
+        RagSettings()
+
+
+def test_the_reader_can_be_chosen(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert RagSettings().reader == "docling"
+    monkeypatch.setenv("RUNIC_RAG_READER", "unknown")
+    with pytest.raises(ValidationError, match="docling"):
+        RagSettings()
 
 
 def test_a_variable_of_another_program_is_no_old_name(

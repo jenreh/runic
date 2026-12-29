@@ -7,7 +7,7 @@ deliberately decoupled from the OGM node models in :mod:`runic.rag.models`
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -17,11 +17,14 @@ __all__ = [
     "Chunk",
     "ChunkHit",
     "Citation",
+    "DocumentLayout",
     "EntityHit",
     "ExtractedEntity",
     "ExtractedRelation",
     "Extraction",
     "ItemGroup",
+    "LayoutItem",
+    "LayoutRole",
     "LeftOut",
     "ListItem",
     "ParsedDocument",
@@ -38,6 +41,60 @@ class _Frozen(BaseModel):
     """Base for all frozen RAG value objects."""
 
     model_config = ConfigDict(frozen=True)
+
+
+# ── What a reader finds in a file ──────────────────────────────────────────
+
+type LayoutRole = Literal[
+    "title",
+    "heading",
+    "paragraph",
+    "list",
+    "table",
+    "figure",
+    "caption",
+    "page_header",
+    "page_footer",
+]
+type _Share = Annotated[float, Field(ge=0, le=1)]
+
+
+class _Layout(_Frozen):
+    """Base for the layout types, which can hold pictures and are cached as JSON."""
+
+    model_config = ConfigDict(ser_json_bytes="base64", val_json_bytes="base64")
+
+
+class LayoutItem(_Layout):
+    """One thing on a page, as a reader found it, e.g. a paragraph or a table.
+
+    A field stays empty if the source does not provide it, because a reader never
+    guesses.  ``level`` is the level of a heading below the title, from 1 down.
+    ``bbox`` holds the left, top, right and bottom edge as shares of the page,
+    counted from its top left corner.  An item of a list includes its sign or
+    number in ``text``.  The first ``header_rows`` of the ``rows`` of a table are
+    its header.  ``description`` is a text that a model wrote about a picture.
+    """
+
+    role: LayoutRole
+    text: str = ""
+    level: int | None = Field(default=None, ge=1)
+    page: int | None = None
+    bbox: tuple[_Share, _Share, _Share, _Share] | None = None
+    caption: str = ""
+    rows: tuple[tuple[str, ...], ...] = ()
+    header_rows: int = Field(default=0, ge=0)
+    image: bytes | None = None
+    image_type: str | None = None
+    description: str = ""
+
+
+class DocumentLayout(_Layout):
+    """What a :class:`~runic.rag.ports.DocumentReader` found, in reading order."""
+
+    items: list[LayoutItem] = Field(default_factory=list)
+    language: str | None = None
+    media_type: str | None = None
 
 
 # ── Ingestion-side value objects ───────────────────────────────────────────

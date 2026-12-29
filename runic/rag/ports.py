@@ -14,6 +14,7 @@ from runic.rag.domain import (
     Answer,
     Chunk,
     ChunkHit,
+    DocumentLayout,
     EntityHit,
     ExtractedEntity,
     Extraction,
@@ -41,13 +42,11 @@ __all__ = [
     "ChunkStore",
     "Chunker",
     "ContentWriter",
-    "DocumentChunker",
-    "DocumentParser",
+    "DocumentReader",
     "Embedder",
     "EntityResolver",
     "Extractor",
     "GraphStore",
-    "PdfReader",
     "QuestionReader",
     "Reranker",
     "Retriever",
@@ -69,66 +68,27 @@ class Chunker(Protocol):
 
 
 @runtime_checkable
-class DocumentParser(Protocol):
-    """Parses a document file into normalized text (e.g. Markdown).
+class DocumentReader(Protocol):
+    """Finds headings, paragraphs, tables and figures in a file.
 
-    Unlike :class:`Chunker` (text → chunks), this is file-oriented: it turns an
-    original document (PDF/DOCX/…) into text that then feeds the existing
-    :class:`Chunker`. Only consulted by ``ingest_document`` for paths it
-    :meth:`supports`.
+    It only says what it found.  :mod:`runic.rag.layout` decides what becomes a
+    section or a block, and that is the same for every reader.
     """
+
+    @property
+    def fingerprint(self) -> str:
+        """Name the version and the options, because a change of them reads again."""
+        ...
 
     def supports(self, source: str) -> bool:
-        """Return whether this parser handles the file at *source*."""
+        """Return whether this reader reads files with the suffix of *source*."""
         ...
 
-    def parse(self, path: str | Path) -> str:
-        """Return the normalized text of the document at *path*."""
-        ...
+    def read(self, path: str | Path) -> DocumentLayout:
+        """Return the complete layout of the file at *path*.
 
-
-@runtime_checkable
-class DocumentChunker(Protocol):
-    """Parses AND chunks a document file into ordered Chunks (fused).
-
-    A structure-aware, file-oriented port: it reads an original document
-    (PDF/DOCX/…) once and emits ordered :class:`~runic.rag.domain.Chunk`
-    objects directly, without a text re-parse. Only consulted by
-    ``ingest_document`` for paths it :meth:`supports`.
-    """
-
-    def supports(self, source: str) -> bool:
-        """Return whether this chunker handles the file at *source*."""
-        ...
-
-    def chunk_document(
-        self, path: str | Path, *, source: str | None = None
-    ) -> list[Chunk]:
-        """Return ordered chunks for the document at *path*.
-
-        *source* tags the resulting chunks; it defaults to ``str(path)``.
-        """
-        ...
-
-
-@runtime_checkable
-class PdfReader(Protocol):
-    """Reads the text of a PDF page by page.
-
-    The built-in document path uses it for ``.pdf`` files. Unlike
-    :class:`DocumentParser` it keeps the page numbers.
-    """
-
-    def read_pages(
-        self,
-        path: str | Path,
-        *,
-        first_page: int | None = None,
-        last_page: int | None = None,
-    ) -> list[tuple[int, str]]:
-        """Return ``(page_number, text)`` pairs, page numbers 1-based.
-
-        The bounds are 1-based and inclusive, clamped to the document.
+        A service with jobs waits for the result in here.  Every failure is a
+        :class:`~runic.rag.exceptions.ReadingError`, also if a page is missing.
         """
         ...
 
