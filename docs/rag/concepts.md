@@ -158,7 +158,7 @@ A short, honest contrast:
 
 ::: info See also
 
-- [Quickstart](../quickstart.md) — the smallest end-to-end loop: ingest a document and ask a question.
+- [Quickstart](./quickstart.md) — the smallest end-to-end loop: ingest a document and ask a question.
 - [Designing & optimizing ontologies](./ontologies.md) — tune the entity vocabulary for your domain.
 - [Ontology files and typed graphs](./ontology-file.md) — typed edges, tables without a model, complete lists and corrections by hand.
 - [Retrieval & answers](./retrieval.md) — the retrieval modes and the `Answer` shape.

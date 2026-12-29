@@ -29,6 +29,15 @@ if TYPE_CHECKING:
 __all__ = ["ContentWrites"]
 
 _BATCH = 500
+# All nodes of a document know its source.  The document itself goes last, so an
+# interrupted removal can be repeated.
+_DOCUMENT_LABELS = (
+    "Chunk",
+    "ContentElement",
+    "ContentSection",
+    "ContentPage",
+    "ContentDocument",
+)
 
 
 class ContentWrites(ValueWrites):
@@ -39,12 +48,13 @@ class ContentWrites(ValueWrites):
     _multi_label: bool
 
     def write_content(self, layer: ContentLayer) -> None:
-        """MERGE the document with its sections and pages, and link its chunks.
+        """MERGE the document with everything in it, and link its chunks.
 
         The chunks themselves are written with ``add_chunk`` before.
         """
         self._merge_nodes("ContentDocument", [layer.document])
         self._merge_nodes("ContentSection", layer.sections)
+        self._merge_nodes("ContentElement", layer.elements)
         self._merge_nodes("ContentPage", layer.pages)
         for (source, edge, target), rows in layer.edges.items():
             self._run_rows(
@@ -242,7 +252,7 @@ class ContentWrites(ValueWrites):
                 "AND size(coalesce(r.corrections, [])) = 0 DELETE r",
                 {"keys": list(some)},
             )
-        for label in ("Chunk", "ContentSection", "ContentPage", "ContentDocument"):
+        for label in _DOCUMENT_LABELS:
             run(f"MATCH (n:{label} {{source: $source}}) DETACH DELETE n", params)
         for some in batched(keys, _BATCH, strict=False):
             run(

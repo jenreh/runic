@@ -31,6 +31,7 @@ from runic.rag._dialects import (
     _Dialect,
     _is_index_missing,
     _parse_bolt_uri,
+    uses_tls,
 )
 from runic.rag.chunks import RELATION_COLUMNS, ChunkReads, relation_hit
 from runic.rag.config import reveal_secret
@@ -40,6 +41,7 @@ from runic.rag.domain import ChunkHit, EntityHit, RelationHit, ScoredKey
 from runic.rag.gaps import find_gaps
 from runic.rag.list_store import ListReads
 from runic.rag.ontology import Ontology
+from runic.rag.text import content_words
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Sequence
@@ -392,6 +394,7 @@ class GraphStore(ChunkReads, ListReads):
                 database=s.neo4j_database,
                 username=s.neo4j_username or "neo4j",
                 password=reveal_secret(s.neo4j_password),
+                encrypted=uses_tls(s.neo4j_uri, unstated=True),
             )
         if backend == "memgraph":
             host, port = _parse_bolt_uri(s.memgraph_uri or "bolt://localhost:7687")
@@ -402,10 +405,10 @@ class GraphStore(ChunkReads, ListReads):
                 database=s.memgraph_database,
                 username=s.memgraph_username or "",
                 password=reveal_secret(s.memgraph_password),
+                encrypted=uses_tls(s.memgraph_uri),
             )
         if backend == "relatedb":
-            uri = s.relatedb_uri or "bolt://localhost:7687"
-            host, port = _parse_bolt_uri(uri)
+            host, port = _parse_bolt_uri(s.relatedb_uri or "bolt://localhost:7687")
             return create_adapter(
                 "relatedb",
                 host=host,
@@ -413,7 +416,7 @@ class GraphStore(ChunkReads, ListReads):
                 database=s.relatedb_database,
                 username=s.relatedb_username,
                 password=reveal_secret(s.relatedb_password),
-                encrypted="+s" in uri.partition("://")[0],
+                encrypted=uses_tls(s.relatedb_uri),
             )
         if backend == "arcadedb":
             return create_adapter(
@@ -638,7 +641,7 @@ class GraphStore(ChunkReads, ListReads):
         for any other label it matches the single *prop* field. Used on backends
         with no native fulltext index (Memgraph/ArcadeDB/AGE).
         """
-        terms = [t for t in query.lower().split() if t]
+        terms = content_words(query)
         if not terms:
             return []
         key_prop = "canonical_key" if label == "Entity" else "id"

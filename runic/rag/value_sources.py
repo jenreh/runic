@@ -95,5 +95,7 @@ class ValueWrites:
     def _set_fields(self, match: str, rows: list[dict[str, Any]]) -> None:
         if rows:
             self._session.execute(
-                f"UNWIND $rows AS x {match} SET n += x.fields", {"rows": rows}
+                # Apache AGE takes a map here only from a variable.
+                f"UNWIND $rows AS x {match} WITH n, x.fields AS given SET n += given",
+                {"rows": rows},
             )

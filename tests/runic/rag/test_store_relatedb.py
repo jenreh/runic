@@ -139,13 +139,13 @@ class TestFulltextSearch:
         assert store.fulltext_search(label="Entity", prop="name", query=raw, k=4) == []
         assert driver.calls == []
 
-    def test_other_backends_send_the_query_unchanged(self) -> None:
+    def test_neo4j_gets_plain_words_too(self) -> None:
         driver = _Driver()
         store = GraphStore(driver, _settings(backend="neo4j"))
 
         store.fulltext_search(label="Entity", prop="name", query="a AND (b)", k=4)
 
-        assert driver.calls[0][1] == {"q": "a AND (b)"}
+        assert driver.calls[0][1] == {"q": "a and b"}
 
 
 class TestIndexMissing:

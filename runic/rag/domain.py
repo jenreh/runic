@@ -7,9 +7,9 @@ deliberately decoupled from the OGM node models in :mod:`runic.rag.models`
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 __all__ = [
     "Answer",
@@ -57,6 +57,8 @@ type LayoutRole = Literal[
     "page_footer",
 ]
 type _Share = Annotated[float, Field(ge=0, le=1)]
+# The left, top, right and bottom edge as shares of the page.
+type Box = tuple[_Share, _Share, _Share, _Share]
 
 
 class _Layout(_Frozen):
@@ -80,7 +82,7 @@ class LayoutItem(_Layout):
     text: str = ""
     level: int | None = Field(default=None, ge=1)
     page: int | None = None
-    bbox: tuple[_Share, _Share, _Share, _Share] | None = None
+    bbox: Box | None = None
     caption: str = ""
     rows: tuple[tuple[str, ...], ...] = ()
     header_rows: int = Field(default=0, ge=0)
@@ -101,16 +103,40 @@ class DocumentLayout(_Layout):
 
 
 class Block(_Frozen):
-    """A part of a document as the reader found it, e.g. a section or a table.
+    """A part of a document as the author wrote it, e.g. a paragraph or a table.
 
-    ``headings`` are the headings above it, from the chapter down.  ``page`` stays
-    ``None`` for a document without pages.
+    ``kind`` is ``text``, ``heading``, ``table`` or ``figure``.  ``headings`` are the
+    headings above it, from the chapter down.  A ``heading`` block begins a new
+    section and is the last of its own ``headings``.  ``page`` stays ``None`` for a
+    document without pages, and ``bbox`` is the place on the page.
+
+    The first ``header_lines`` of a table are repeated in each of its chunks.
+    ``description`` is what a model saw in a picture, and ``described_by`` names the
+    model.  The picture itself is never written anywhere.
     """
 
     text: str
     headings: tuple[str, ...] = ()
     page: int | None = None
     kind: str = "text"
+    caption: str = ""
+    header_lines: int = Field(default=1, ge=0)
+    bbox: Box | None = None
+    description: str = ""
+    described_by: str | None = None
+    image: bytes | None = Field(default=None, exclude=True, repr=False)
+    image_type: str | None = None
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        if self.kind == "heading" and not self.headings:
+            raise ValueError("a heading is the last of its own headings")
+        return self
+
+    @property
+    def full_text(self) -> str:
+        """The text with the caption above it."""
+        return "\n".join(filter(None, [self.caption, self.text]))
 
 
 class ParsedDocument(_Frozen):
@@ -145,6 +171,7 @@ class Chunk(_Frozen):
     """A contiguous slice of source text produced by a chunker.
 
     The fields after ``source`` say where the chunk stands in its document.
+    ``blocks`` holds the positions of its blocks in ``ParsedDocument.blocks``.
     """
 
     id: str
@@ -156,6 +183,7 @@ class Chunk(_Frozen):
     page: int | None = None
     kind: str = "text"
     language: str | None = None
+    blocks: tuple[int, ...] = ()
 
 
 class ExtractedEntity(_Frozen):

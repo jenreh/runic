@@ -1,21 +1,26 @@
 """The content layer: what a document consists of, without any ontology or model.
 
 Every ingested document gets the same nodes: the document, its sections, its
-pages when it has any, and its chunks in reading order.  A search can then
-walk from a chunk to the text around it.  The functions here only compute the
-rows; :class:`runic.rag.content_store.ContentWrites` writes them.
+elements, which are the paragraphs, tables and figures, its pages when it has any,
+and its chunks.  Sections, elements and chunks lead to the next one in reading
+order, so a search can walk from a chunk to the text around it.  The functions here
+only compute the rows; :class:`runic.rag.content_store.ContentWrites` writes them.
 """
 
 from __future__ import annotations
 
 import hashlib
 import re
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from itertools import accumulate
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from runic.rag.domain import Chunk, ParsedDocument
+    from collections.abc import Sequence
+
+    from runic.rag.domain import Block, Chunk, ParsedDocument
 
 __all__ = [
     "HEADING_NUMBER",
@@ -24,6 +29,7 @@ __all__ = [
     "build_content",
     "document_id",
     "full_headings",
+    "heading_paths",
     "locate_chunks",
     "section_path",
     "text_hash",
@@ -34,6 +40,8 @@ SECTION_SEPARATOR = " > "
 HEADING_NUMBER = re.compile(r"(\d+(?:\.\d+)*)\.?\s+\S")
 
 type Row = dict[str, Any]
+# The label and the id of a node.
+type Ref = tuple[str, str]
 
 
 @dataclass
@@ -47,10 +55,11 @@ class ContentLayer:
     document: Row
     chunks: list[Chunk]
     sections: list[Row] = field(default_factory=list)
+    elements: list[Row] = field(default_factory=list)
     pages: list[Row] = field(default_factory=list)
     edges: dict[tuple[str, str, str], list[Row]] = field(default_factory=dict)
 
-    def link(self, source: tuple[str, str], edge: str, target: tuple[str, str]) -> None:
+    def link(self, source: Ref, edge: str, target: Ref) -> None:
         """Add an edge between two nodes, each given as ``(label, id)``."""
         rows = self.edges.setdefault((source[0], edge, target[0]), [])
         rows.append({"a": source[1], "b": target[1]})
@@ -94,33 +103,71 @@ def full_headings(
     return seen[match[1]]
 
 
-def locate_chunks(document: ParsedDocument, chunks: list[Chunk]) -> list[Chunk]:
-    """Give chunks of a plain text chunker the place in *document* where they begin.
-
-    Such a chunker sees only the joined text.  Chunks are in reading order, so
-    the search for the first line of a chunk goes on from the block in which the
-    chunk before it began.
-    """
+def heading_paths(blocks: Sequence[Block]) -> list[tuple[str, ...]]:
+    """Return all headings above each of *blocks*, from the chapter down."""
     seen: dict[str, tuple[str, ...]] = {}
-    paths = [full_headings(block.headings, seen) for block in document.blocks]
+    return [full_headings(block.headings, seen) for block in blocks]
+
+
+def locate_chunks(document: ParsedDocument, chunks: list[Chunk]) -> list[Chunk]:
+    """Give the chunks of a plain text chunker their place in *document*.
+
+    Such a chunker sees only the joined text of the blocks.  A chunk gets the page and
+    the headings of the block in which it begins.  Chunks are in reading order, so
+    the search for one goes on from the place where the chunk before it began.
+    """
+    paths = heading_paths(document.blocks)
+    # The chunker may have changed the spaces, so they do not count.
+    texts = [_without_spaces(block.full_text) for block in document.blocks]
+    starts = list(accumulate(map(len, texts), initial=0))[:-1]
+    whole = "".join(texts)
     located: list[Chunk] = []
-    current = 0
+    begin = end = 0
     for chunk in chunks:
-        first_line = chunk.text.split("\n", 1)[0].strip()
-        for index in range(current, len(document.blocks)):
-            if first_line in document.blocks[index].text:
-                current = index
-                break
-        place: dict[str, Any] = {"title": document.title, "language": document.language}
-        if document.blocks:
-            block = document.blocks[current]
+        begin, end = _find(chunk.text, whole, begin, end)
+        first = max(0, bisect_right(starts, begin) - 1)
+        last = max(first + 1, bisect_left(starts, end))
+        blocks = tuple(n for n in range(len(texts))[first:last] if texts[n])
+        place: dict[str, Any] = {
+            "title": document.title,
+            "language": document.language,
+            "blocks": blocks,
+        }
+        if blocks:
+            kinds = [document.blocks[n].kind for n in blocks]
             place |= {
-                "headings": paths[current],
-                "page": block.page,
-                "kind": block.kind,
+                "headings": paths[blocks[0]],
+                "page": document.blocks[blocks[0]].page,
+                "kind": next((kind for kind in kinds if kind != "heading"), "text"),
             }
         located.append(chunk.model_copy(update=place))
     return located
+
+
+def _without_spaces(text: str) -> str:
+    return "".join(text.split())
+
+
+def _find(text: str, whole: str, begin: int, end: int) -> tuple[int, int]:
+    """Return where *text* stands in *whole*, from *begin* on.
+
+    *end* is the end of the chunk before it, where most chunks begin.
+    """
+    piece = _without_spaces(text)
+    start = end if whole.startswith(piece, end) else whole.find(piece, begin)
+    if start >= 0:
+        return start, start + len(piece)
+    # The chunker changed the text, so only some of its lines can be found.
+    lines = filter(None, map(_without_spaces, text.splitlines()))
+    found = [
+        (start, start + len(line))
+        for line in lines
+        if (start := whole.find(line, begin)) >= 0
+    ]
+    if not found:
+        return begin, begin + 1
+    first = min(found)
+    return first[0], max(first[1], found[-1][1])
 
 
 def build_content(
@@ -140,7 +187,6 @@ def build_content(
     fields of the project.  With *many* the document describes more than one thing.
     """
     root = document_id(document.source)
-    body = [f"{chunk.text}\x1e{chunk.page}\x1e{chunk.headings}" for chunk in chunks]
     layer = ContentLayer(
         document={
             "id": root,
@@ -149,7 +195,13 @@ def build_content(
             "language": document.language,
             "media_type": document.media_type,
             "text_hash": text_hash(
-                version, rules, document.title, str(many), repr(metadata or {}), *body
+                version,
+                rules,
+                document.title,
+                str(many),
+                repr(metadata or {}),
+                *map(_block_mark, document.blocks),
+                *(f"{c.text}\x1e{c.page}\x1e{c.headings}" for c in chunks),
             ),
             "many_things": many,
             "ontology_version": version,
@@ -158,53 +210,139 @@ def build_content(
         },
         chunks=chunks,
     )
-    sections: dict[tuple[str, ...], str] = {}
-    pages: dict[int, str] = {}
-    for previous, chunk in zip([None, *chunks], chunks, strict=False):
-        above = _section_of(layer, chunk, root, sections)
-        layer.link(above, "HAS_CHUNK", ("Chunk", chunk.id))
-        if chunk.page is not None:
-            if chunk.page not in pages:
-                pages[chunk.page] = f"{root}-p{chunk.page}"
-                layer.pages.append(
-                    {
-                        "id": pages[chunk.page],
-                        "number": chunk.page,
-                        "source": document.source,
-                    }
-                )
-                layer.link(
-                    ("ContentDocument", root),
-                    "HAS_PAGE",
-                    ("ContentPage", pages[chunk.page]),
-                )
-            layer.link(
-                ("ContentPage", pages[chunk.page]), "HAS_CHUNK", ("Chunk", chunk.id)
-            )
-        if previous is not None:
-            layer.link(("Chunk", previous.id), "NEXT_CHUNK", ("Chunk", chunk.id))
+    outline = _Outline(layer)
+    places = _add_elements(layer, outline, document.blocks)
+    _add_chunks(layer, outline, document.blocks, places)
     return layer
 
 
-def _section_of(
-    layer: ContentLayer, chunk: Chunk, root: str, sections: dict[tuple[str, ...], str]
-) -> tuple[str, str]:
-    """Return the innermost section of *chunk*, creating missing ones."""
-    above = ("ContentDocument", root)
-    for level in range(1, len(chunk.headings) + 1):
-        path = chunk.headings[:level]
-        if path not in sections:
-            sections[path] = f"{root}-s{len(sections)}"
-            layer.sections.append(
-                {
-                    "id": sections[path],
-                    "title": path[-1],
-                    "path": section_path(path),
-                    "level": level,
-                    "seq": len(sections) - 1,
-                    "source": chunk.source,
-                }
+def _block_mark(block: Block) -> str:
+    """Return everything of *block* that decides which nodes it leads to."""
+    parts = (block.kind, block.text, block.caption, block.page, block.headings)
+    return "\x1e".join(map(str, parts))
+
+
+@dataclass
+class _Section:
+    """The document or a section, with the newest section of each title in it."""
+
+    node: Ref
+    inside: dict[str, _Section] = field(default_factory=dict)
+    last: _Section | None = None
+
+
+class _Outline:
+    """Adds the sections and pages of a document, each when it is needed."""
+
+    def __init__(self, layer: ContentLayer) -> None:
+        self._layer = layer
+        self._root = _Section(("ContentDocument", layer.document["id"]))
+        self._pages: dict[int, Ref] = {}
+
+    def at(self, path: tuple[str, ...]) -> _Section:
+        """Return the section with the headings *path*, or the document without any."""
+        section = self._root
+        for level, title in enumerate(path, 1):
+            section = section.inside.get(title) or self._add(section, path[:level])
+        return section
+
+    def enter(self, path: tuple[str, ...]) -> _Section:
+        """Begin a new section, also if there is one with the same headings."""
+        return self._add(self.at(path[:-1]), path)
+
+    def page(self, number: int) -> Ref:
+        """Return the page with this *number*."""
+        if number not in self._pages:
+            document = self._layer.document
+            page = ("ContentPage", f"{document['id']}-p{number}")
+            self._layer.pages.append(
+                {"id": page[1], "number": number, "source": document["source"]}
             )
-            layer.link(above, "HAS_SECTION", ("ContentSection", sections[path]))
-        above = ("ContentSection", sections[path])
-    return above
+            self._layer.link(self._root.node, "HAS_PAGE", page)
+            self._pages[number] = page
+        return self._pages[number]
+
+    def _add(self, parent: _Section, path: tuple[str, ...]) -> _Section:
+        document, sections = self._layer.document, self._layer.sections
+        section = _Section(("ContentSection", f"{document['id']}-s{len(sections)}"))
+        sections.append(
+            {
+                "id": section.node[1],
+                "title": path[-1],
+                "path": section_path(path),
+                "level": len(path),
+                "seq": len(sections),
+                "source": document["source"],
+            }
+        )
+        self._layer.link(parent.node, "HAS_SECTION", section.node)
+        if parent.last is not None:
+            self._layer.link(parent.last.node, "NEXT_SECTION", section.node)
+        parent.inside[path[-1]] = parent.last = section
+        return section
+
+
+@dataclass(frozen=True)
+class _Place:
+    """Where a block stands. A heading and an empty block have no element."""
+
+    section: Ref
+    element: Ref | None = None
+
+
+def _add_elements(
+    layer: ContentLayer, outline: _Outline, blocks: Sequence[Block]
+) -> list[_Place]:
+    """Add the sections and the elements, and return the place of each block."""
+    places: list[_Place] = []
+    last: Ref | None = None
+    for block, path in zip(blocks, heading_paths(blocks), strict=True):
+        if block.kind == "heading":
+            places.append(_Place(outline.enter(path).node))
+            continue
+        section = outline.at(path).node
+        if block.kind != "figure" and not block.full_text.strip():
+            places.append(_Place(section))
+            continue
+        number = len(layer.elements)
+        element = ("ContentElement", f"{layer.document['id']}-e{number}")
+        layer.elements.append(
+            {
+                "id": element[1],
+                "kind": block.kind,
+                "text": block.text,
+                "caption": block.caption,
+                "page": block.page,
+                "bbox": list(block.bbox) if block.bbox else None,
+                "seq": number,
+                "source": layer.document["source"],
+            }
+        )
+        layer.link(section, "HAS_ELEMENT", element)
+        if last is not None:
+            layer.link(last, "NEXT_ELEMENT", element)
+        places.append(_Place(section, element))
+        last = element
+    return places
+
+
+def _add_chunks(
+    layer: ContentLayer,
+    outline: _Outline,
+    blocks: Sequence[Block],
+    places: Sequence[_Place],
+) -> None:
+    """Link each chunk with its elements, sections and pages, and with the next one."""
+    for previous, chunk in zip([None, *layer.chunks], layer.chunks, strict=False):
+        node = ("Chunk", chunk.id)
+        # A heading at the end of a chunk belongs to the text of the next one.
+        held = [n for n in chunk.blocks if places[n].element] or chunk.blocks[:1]
+        sections = [places[n].section for n in held]
+        elements = [e for n in held if (e := places[n].element) is not None]
+        numbers = [blocks[n].page for n in held] or [chunk.page]
+        pages = [outline.page(number) for number in numbers if number is not None]
+        sections = sections or [outline.at(chunk.headings).node]
+        for place in dict.fromkeys([*sections, *elements, *pages]):
+            layer.link(place, "HAS_CHUNK", node)
+        if previous is not None:
+            layer.link(("Chunk", previous.id), "NEXT_CHUNK", node)

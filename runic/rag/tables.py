@@ -38,6 +38,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 from runic.rag.content import document_id
 from runic.rag.domain import (
+    Block,
     Chunk,
     ExtractedEntity,
     ExtractedRelation,
@@ -103,8 +104,9 @@ class _TablesFile(_Strict):
 
 @dataclass(frozen=True)
 class TableContent:
-    """The chunks of the tables in one file and what each row says."""
+    """The tables of one file, their chunks, and what each row says."""
 
+    blocks: list[Block] = field(default_factory=list)
     chunks: list[Chunk] = field(default_factory=list)
     found: list[tuple[Chunk, Extraction]] = field(default_factory=list)
     left_out: list[LeftOut] = field(default_factory=list)
@@ -156,8 +158,9 @@ def read_table(
 ) -> TableContent:
     """Read the tables of the file at *path*.
 
-    Every row becomes one line of text.  Lines are joined into chunks of about
-    *size* characters, so a row can be found by a search too.
+    Every table is one block, and every row becomes one line of text.  Lines are
+    joined into chunks of about *size* characters, so a row can be found by a search
+    too.
     """
     source = str(path)
     root = document_id(source)
@@ -168,7 +171,12 @@ def read_table(
             rows = [list(column) for column in zip(*rows, strict=True)]
         body = _Body(table, rows)
         content.left_out.extend(body.left_out())
-        for lines, extractions in body.chunks(size):
+        headings = (table.sheet,) if table.sheet else ()
+        parts = list(body.chunks(size))
+        text = "\n".join(line for lines, _ in parts for line in lines)
+        position = len(content.blocks)
+        content.blocks.append(Block(text=text, headings=headings, kind="table"))
+        for lines, extractions in parts:
             number = len(content.chunks)
             chunk = Chunk(
                 id=f"{root}-c{number}",
@@ -176,8 +184,9 @@ def read_table(
                 seq=number,
                 source=source,
                 title=title,
-                headings=(table.sheet,) if table.sheet else (),
+                headings=headings,
                 kind="table",
+                blocks=(position,),
             )
             content.chunks.append(chunk)
             content.found.extend((chunk, extraction) for extraction in extractions)

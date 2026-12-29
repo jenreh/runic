@@ -7,13 +7,14 @@ from typing import Any
 
 import pytest
 
-from runic.rag.adapters.chunking import ParagraphChunker
+from runic.rag.adapters.chunking import BlockChunker, ParagraphChunker
 from runic.rag.adapters.resolution import TwoStageResolver
 from runic.rag.concurrency import ContentCache
 from runic.rag.config import RagSettings
 from runic.rag.domain import ExtractedEntity, Extraction
 from runic.rag.services.ingestion import IngestionService
 from runic.rag.store import GraphStore
+from tests._backends import rag_connection
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
 
 pytestmark = pytest.mark.integration
@@ -23,11 +24,11 @@ pytestmark = pytest.mark.integration
 def built(graph_driver: Any, tmp_path: Path) -> tuple[IngestionService, GraphStore]:
     settings = RagSettings(
         embedding_dim=16,
-        backend="falkordb",
         openai_api_key="sk-test",
         cache_dir=str(tmp_path / "cache"),
         chunk_size=40,
         chunk_overlap=0,
+        **rag_connection(graph_driver),
     )
     store = GraphStore(graph_driver, settings)
     store.bootstrap_schema()
@@ -79,6 +80,85 @@ def test_markdown_gets_sections(built: Any, tmp_path: Path) -> None:
         store, "MATCH (c:Chunk) RETURN c.section_path ORDER BY c.seq DESC LIMIT 1"
     )
     assert last == [["Guide > City"]]
+
+
+_MANUAL = f"""# Pump PS-7
+
+Intro.
+
+## 1 Safety
+
+Switch it off. See section 2.1.
+
+## 2 Data
+
+### 2.1 Pressures
+
+Table 1: Pressures
+
+| Name | Bar |
+| --- | --- |
+{"\n".join(f"| valve {n} | {n} |" for n in range(80))}
+
+![The pump from the side](pump.png)
+
+## 2 Data
+
+Alice wrote this chapter again.
+"""
+
+
+@pytest.mark.parametrize("by_blocks", [True, False])
+def test_a_file_becomes_the_whole_structure(
+    built: Any, tmp_path: Path, by_blocks: bool
+) -> None:
+    service, store = built
+    if by_blocks:
+        service._chunker = BlockChunker(size=300)  # noqa: SLF001
+    path = tmp_path / "manual.md"
+    path.write_text(_MANUAL, encoding="utf-8")
+    service.ingest_document(path)
+
+    sections = (
+        "MATCH (s:ContentSection) RETURN s.path AS path, s.seq AS seq ORDER BY seq"
+    )
+    assert [name for name, _ in _rows(store, sections)] == [
+        "Pump PS-7",
+        "Pump PS-7 > 1 Safety",
+        "Pump PS-7 > 2 Data",
+        "Pump PS-7 > 2 Data > 2.1 Pressures",
+        "Pump PS-7 > 2 Data",
+    ]
+    elements = (
+        "MATCH (s:ContentSection)-[:HAS_ELEMENT]->(e:ContentElement) "
+        "RETURN s.seq AS section, e.kind AS kind, e.caption AS caption, e.seq AS seq "
+        "ORDER BY seq"
+    )
+    assert [row[:3] for row in _rows(store, elements)] == [
+        [0, "text", ""],
+        [1, "text", ""],
+        [3, "table", "Table 1: Pressures"],
+        [3, "figure", "The pump from the side"],
+        [4, "text", ""],
+    ]
+    count = "MATCH (a:{0})-[r:{1}]->(b:{0}) RETURN count(r) AS n"
+    assert _rows(store, count.format("ContentSection", "NEXT_SECTION")) == [[2]]
+    assert _rows(store, count.format("ContentElement", "NEXT_ELEMENT")) == [[4]]
+    assert _rows(store, "MATCH (:Chunk)-[m:MENTIONS]->(e) RETURN count(m)") == [[1]]
+    assert store.find_gaps() == {}
+    if by_blocks:
+        parts = _rows(store, "MATCH (c:Chunk {kind: 'table'}) RETURN c.text")
+        head = "Table 1: Pressures\nName | Bar\n"
+        assert len(parts) > 1
+        assert all(text.startswith(head) for (text,) in parts)
+        assert _rows(store, "MATCH (c:Chunk) WHERE c.seq = 0 RETURN c.text") == [
+            ["Intro."]
+        ]
+
+    everything = "MATCH (n) OPTIONAL MATCH (n)-[r]->() RETURN count(n), count(r)"
+    before = _rows(store, everything)
+    service.ingest_document(path)
+    assert _rows(store, everything) == before
 
 
 def test_changed_text_with_the_same_source_replaces_the_old_text(built: Any) -> None:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -10,8 +11,14 @@ import yaml
 
 from runic.rag.adapters.ontology_extraction import attribute_names
 from runic.rag.exceptions import OntologyError
+from runic.rag.models import Chunk, ContentDocument, Entity, FactEdge
 from runic.rag.ontology import Ontology
-from runic.rag.ontology_file import Attribute, OntologyFile, load_ontology
+from runic.rag.ontology_file import (
+    _RUNIC_FIELDS,
+    Attribute,
+    OntologyFile,
+    load_ontology,
+)
 
 FILE = Path(__file__).parent / "data" / "pump-station.ontology.yaml"
 
@@ -61,6 +68,14 @@ def test_passage_is_an_older_word_for_chunk_in_a_file() -> None:
     assert old.digest() == load_ontology(FILE).digest()
 
 
+def _name_attribute(data: dict[str, Any], name: str) -> None:
+    data["types"][0]["attributes"][1].update(name=name)
+
+
+def _name_relation(data: dict[str, Any], name: str) -> None:
+    data["relations"][0].update(name=name)
+
+
 def test_the_hash_ignores_comments_but_not_content() -> None:
     spec = load_ontology(FILE)
     same = OntologyFile.model_validate(yaml.safe_load(FILE.read_text()))
@@ -79,13 +94,31 @@ def test_the_hash_ignores_comments_but_not_content() -> None:
         ),
         (lambda d: d["types"][0]["attributes"][1].update(name="sources"), "sources"),
         (lambda d: d["types"][0]["attributes"][1].update(name="chunks"), "chunks"),
-        (
-            lambda d: d["types"][0]["attributes"][1].update(name="passages"),
-            "passages",
+        *(
+            (partial(_name_attribute, name=name), name)
+            for name in (
+                "passages",
+                "elements",
+                "described_by",
+                "document_relations",
+                "extraction_status",
+                "extraction_subject",
+            )
         ),
         (lambda d: d["types"][0].update(key="missing"), "missing"),
         (lambda d: d["types"][2].update(name="Chunk"), "Chunk"),
+        (lambda d: d["types"][2].update(name="ContentElement"), "ContentElement"),
         (lambda d: d["relations"][0].update(name="HAS_CHUNK"), "HAS_CHUNK"),
+        *(
+            (partial(_name_relation, name=name), name)
+            for name in (
+                "HAS_ELEMENT",
+                "NEXT_ELEMENT",
+                "NEXT_SECTION",
+                "CROSS_REFERENCES",
+                "RELATED_DOCUMENT",
+            )
+        ),
         (lambda d: d["relations"][0]["pairs"].append(["Equipment", "Pipe"]), "Pipe"),
         (lambda d: d["questions"][0].update(paths=[["Room", "MADE_OF", "Room"]]), "q1"),
         (lambda d: d["types"].append(dict(d["types"][0], id="t99")), "Equipment"),
@@ -105,6 +138,11 @@ def test_a_wrong_file_is_refused_with_a_clear_message(
         load_ontology(path)
 
 
+@pytest.mark.parametrize("model", [Chunk, ContentDocument, Entity, FactEdge])
+def test_no_attribute_can_replace_a_field_of_runic(model: type) -> None:
+    assert set(model.__annotations__) <= _RUNIC_FIELDS
+
+
 def test_a_file_that_is_not_an_ontology_is_refused(tmp_path: Path) -> None:
     path = tmp_path / "list.yaml"
     path.write_text("- one\n- two\n")
@@ -121,7 +159,8 @@ def test_an_ontology_from_a_file_has_typed_classes() -> None:
     machine.max_pressure = 16.0
     assert machine.max_pressure == 16.0
     names = {model.__name__ for model in ontology.schema_models()}
-    assert {"Entity", "Chunk", "ContentDocument", "Room"} <= names
+    content = {"ContentDocument", "ContentSection", "ContentElement", "ContentPage"}
+    assert {"Entity", "Chunk", "Room", *content} <= names
 
 
 def test_an_ontology_without_a_file_has_no_spec() -> None:

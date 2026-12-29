@@ -166,7 +166,7 @@ def _read_slice() -> ParsedDocument:
     log.info("Reading %s ...", f"pages {pages}" if pages else "all pages")
     reader = DoclingReader(DoclingSettings(page_range=pages))
     document = read_document(PDF_PATH, reader=reader)
-    log.info("Found %d sections and tables", len(document.blocks))
+    log.info("Found %d headings, paragraphs and tables", len(document.blocks))
     return document
 
 

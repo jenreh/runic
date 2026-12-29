@@ -112,7 +112,10 @@ _FULLTEXT_OPERATORS = re.compile(r'[+\-!(){}\[\]^"~*?:\\/&|]')
 
 
 def _plain_words(query: str) -> str:
-    """Reduce *query* to words RelateDB's fulltext syntax cannot reject.
+    """Reduce *query* to words that the fulltext syntax cannot reject.
+
+    Neo4j and RelateDB read ``PS-7?`` as a pattern and ``PS-7:`` as a field, so a
+    whole question finds nothing.
 
     Operator characters become spaces, and lower-casing turns ``AND``, ``OR``
     and ``NOT`` into ordinary words; matching ignores case.
@@ -156,6 +159,7 @@ _DIALECTS: dict[str, _Dialect] = {
         normalize=_clamp01,
         native_vector=True,
         vector_write=lambda param: param,
+        fulltext_query=_plain_words,
     ),
     # RelateDB: SEARCH clause; score is a similarity; raw-list vector write.
     "relatedb": _Dialect(
@@ -231,6 +235,16 @@ def _is_index_missing(exc: Exception) -> bool:
     if any(marker in text for marker in _HARD_ERROR_MARKERS):
         return False
     return "index" in text
+
+
+def uses_tls(uri: str | None, *, unstated: bool = False) -> bool:
+    """Return whether the address of a Bolt server asks for TLS.
+
+    ``bolt://`` and ``neo4j://`` mean a connection without TLS, and no address means
+    a local server. *unstated* is the answer for an address without a scheme.
+    """
+    scheme, found, _ = (uri or "bolt://").partition("://")
+    return scheme.lower() not in {"bolt", "neo4j"} if found else unstated
 
 
 def _parse_bolt_uri(uri: str) -> tuple[str, int]:

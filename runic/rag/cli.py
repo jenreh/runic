@@ -56,17 +56,11 @@ def ingest(
         ..., help="Path to a PDF, Office, HTML, Markdown or text file."
     ),
     source: str | None = typer.Option(
-        None, "--source", help="Override the source tag (defaults to the path)."
+        None, "--source", help="The name of the document in the graph (the path)."
     ),
 ) -> None:
     """Ingest a document at PATH into the knowledge graph."""
-    rag = _build()
-    if source is None:
-        report = rag.ingest_document(path)
-    else:
-        from runic.rag.adapters import documents
-
-        report = rag.ingest_text(documents.load_text(path), source=source)
+    report = _build().ingest_document(path, source=source)
     typer.echo(
         f"Ingested {path}: {report.chunks} chunks, {report.entities} entities, "
         f"{report.relations} relations, {report.mentions} mentions."

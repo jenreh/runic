@@ -7,6 +7,7 @@ from pydantic import ValidationError
 
 from runic.rag.domain import (
     Answer,
+    Block,
     Chunk,
     ChunkHit,
     Citation,
@@ -24,6 +25,34 @@ def test_chunk_is_frozen() -> None:
     chunk = Chunk(id="c1", text="hello", seq=0, source="doc.txt")
     with pytest.raises(ValidationError):
         chunk.text = "changed"  # ty: ignore[invalid-assignment]
+
+
+def test_a_block_needs_only_its_text() -> None:
+    block = Block(text="Use oil B.")
+    assert (block.kind, block.caption, block.header_lines) == ("text", "", 1)
+    assert block.full_text == "Use oil B."
+
+
+def test_the_full_text_of_a_table_begins_with_its_caption() -> None:
+    table = Block(text="Name | Bar", kind="table", caption="Table 1: Pressures")
+    assert table.full_text == "Table 1: Pressures\nName | Bar"
+    assert Block(text="", kind="figure", caption="The pump").full_text == "The pump"
+
+
+def test_the_picture_of_a_block_is_never_written() -> None:
+    block = Block(text="", kind="figure", image=b"\x89PNG\xff", image_type="image/png")
+    assert block.image == b"\x89PNG\xff"
+    assert "image" not in block.model_dump()
+    assert "PNG" not in block.model_dump_json() + repr(block)
+
+
+def test_a_heading_block_names_its_own_section() -> None:
+    with pytest.raises(ValidationError, match="heading"):
+        Block(text="Safety", kind="heading")
+
+
+def test_a_chunk_knows_its_blocks_if_the_chunker_says_so() -> None:
+    assert Chunk(id="c", text="x", seq=0, source="s").blocks == ()
 
 
 def test_extracted_entity_defaults() -> None:

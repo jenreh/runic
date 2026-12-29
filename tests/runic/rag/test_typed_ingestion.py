@@ -24,6 +24,7 @@ from runic.rag.ontology import Ontology
 from runic.rag.ontology_file import Attribute, OntologyFile, load_ontology
 from runic.rag.services.ingestion import IngestionService
 from runic.rag.store import GraphStore
+from tests._backends import rag_connection
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
 
 pytestmark = pytest.mark.integration
@@ -76,9 +77,9 @@ def service(
     ) -> Any:
         settings = RagSettings(
             embedding_dim=16,
-            backend="falkordb",
             openai_api_key="sk-test",
             cache_dir=str(tmp_path),
+            **rag_connection(graph_driver),
         )
         ontology = Ontology.from_spec(spec or load_ontology(FILE))
         store = GraphStore(
@@ -113,6 +114,7 @@ def _rows(store: GraphStore, cypher: str) -> list[list[Any]]:
     return [list(row) for row in store._driver.execute(cypher, {}).rows]  # noqa: SLF001
 
 
+@pytest.mark.requires_multi_label
 def test_things_get_labels_and_attributes_and_relations_their_own_type(
     service: Any,
 ) -> None:
@@ -143,7 +145,7 @@ def test_every_thing_leads_to_its_text_and_from_there_to_the_document(
     ingestion.ingest_parsed(_document("GB-7 stands in hall 7."))
     assert _rows(
         store,
-        "MATCH (e:Room)<-[m:MENTIONS]-(c:Chunk)<-[:HAS_CHUNK]-(s:ContentSection)"
+        "MATCH (e:Entity {type: 'Room'})<-[m:MENTIONS]-(c:Chunk)<-[:HAS_CHUNK]-(s:ContentSection)"
         "<-[:HAS_SECTION]-(d:ContentDocument) "
         "RETURN m.quote, c.page, c.section_path, d.source",
     ) == [["hall 7", 1, "1 Setup", "gb7.pdf"]]
@@ -155,10 +157,12 @@ def test_a_second_ingestion_changes_nothing(service: Any) -> None:
     first = ingestion.ingest_parsed(document)
     count = "MATCH (n) OPTIONAL MATCH (n)-[r]->() RETURN count(DISTINCT n), count(r)"
     before = _rows(store, count)
-    created = _rows(store, "MATCH (e:Room) RETURN e.created_at")
+    created = _rows(store, "MATCH (e:Entity {type: 'Room'}) RETURN e.created_at")
     assert ingestion.ingest_parsed(document) == first
     assert _rows(store, count) == before
-    assert _rows(store, "MATCH (e:Room) RETURN e.created_at") == created
+    assert (
+        _rows(store, "MATCH (e:Entity {type: 'Room'}) RETURN e.created_at") == created
+    )
     assert _rows(store, "MATCH ()-[r:LOCATED_IN]->() RETURN size(r.sources)") == [[1]]
 
 
@@ -209,9 +213,9 @@ def test_the_subject_names_the_chunks(service: Any) -> None:
         _document("The shaft is new."), subject=Subject(name="GB-9")
     )
     assert _rows(store, "MATCH (c:Chunk) RETURN c.title") == [["GB-9"]]
-    assert _rows(store, "MATCH (e:Component) RETURN e.canonical_key") == [
-        ["Component:gb 9/shaft"]
-    ]
+    assert _rows(
+        store, "MATCH (e:Entity {type: 'Component'}) RETURN e.canonical_key"
+    ) == [["Component:gb 9/shaft"]]
 
 
 def test_relations_are_followed_in_both_directions(service: Any) -> None:
@@ -308,6 +312,14 @@ def test_a_graph_after_an_ingestion_has_no_gaps(service: Any) -> None:
             "MATCH ()-[n:NEXT_CHUNK]->() DELETE n",
             "chunks without the one before",
         ),
+        (
+            "MATCH ()-[h:HAS_ELEMENT]->() DELETE h",
+            "elements without a section or a document",
+        ),
+        (
+            "MATCH (:ContentElement)-[h:HAS_CHUNK]->() DELETE h",
+            "elements without a chunk",
+        ),
     ],
 )
 def test_a_gap_is_found(service: Any, damage: str, gap: str) -> None:
@@ -315,6 +327,20 @@ def test_a_gap_is_found(service: Any, damage: str, gap: str) -> None:
     ingestion.ingest_parsed(_document("GB-7 stands in hall 7.", "The shaft of GB-7."))
     store._driver.execute(damage, {})  # noqa: SLF001
     assert store.find_gaps().get(gap, 0) > 0
+
+
+def test_a_figure_without_a_text_is_no_gap(service: Any) -> None:
+    ingestion, store = service()
+    figure = Block(text="", kind="figure", headings=("1 Setup",), page=1)
+    document = _document("GB-7 stands in hall 7.")
+    ingestion.ingest_parsed(
+        document.model_copy(update={"blocks": [*document.blocks, figure]})
+    )
+    assert store.find_gaps() == {}
+    store._driver.execute(  # noqa: SLF001
+        "MATCH (e:ContentElement {kind: 'figure'}) SET e.caption = 'The pump'", {}
+    )
+    assert store.find_gaps() == {"elements without a chunk": 1}
 
 
 # ── A document that is read again ───────────────────────────────────────────
@@ -367,7 +393,9 @@ def test_another_model_replaces_the_facts_of_the_first_one(service: Any) -> None
     rooms[:] = ["hall seven"]
     ingestion._extractor.fingerprint = "large model"  # noqa: SLF001
     ingestion.ingest_parsed(_document("GB-7 stands in hall 7."))
-    assert _rows(store, "MATCH (e:Room) RETURN e.name") == [["hall seven"]]
+    assert _rows(store, "MATCH (e:Entity {type: 'Room'}) RETURN e.name") == [
+        ["hall seven"]
+    ]
 
 
 # ── Values ──────────────────────────────────────────────────────────────────
@@ -411,7 +439,7 @@ def test_an_attribute_may_have_any_name(service: Any, name: str) -> None:
     ingestion.ingest_parsed(_document("GB-7 and GB-8 have a shaft."))
     assert _rows(
         store,
-        f"MATCH (e:Equipment) RETURN e.canonical_key, e.name, e.{name} ORDER BY e.name",
+        f"MATCH (e:Entity {{type: 'Equipment'}}) RETURN e.canonical_key, e.name, e.{name} ORDER BY e.name",
     ) == [["Equipment:gb 7", "GB-7", "steel"], ["Equipment:gb 8", "GB-8", "steel"]]
 
 
@@ -424,14 +452,13 @@ def test_an_attribute_of_a_relation_may_have_any_name(service: Any) -> None:
     report = ingestion.ingest_parsed(_document("GB-7 has a shaft."))
     assert report.relations == 1
     assert _rows(
-        store, "MATCH (:Component)-[r:PART_OF]->(e) RETURN e.name, r.a, r.b"
+        store,
+        "MATCH (:Entity {type: 'Component'})-[r:PART_OF]->(e) RETURN e.name, r.a, r.b",
     ) == [["GB-7", "two", "two"]]
 
 
 def _pressure(store: GraphStore) -> Any:
-    ((value,),) = _rows(
-        store, "MATCH (e:Equipment {name: 'GB-7'}) RETURN e.max_pressure"
-    )
+    ((value,),) = _rows(store, "MATCH (e:Entity {name: 'GB-7'}) RETURN e.max_pressure")
     return value
 
 
@@ -471,7 +498,7 @@ def stated(service: Any) -> Any:
 
 def test_a_value_goes_with_the_last_document_that_states_it(stated: Any) -> None:
     ingestion, store = stated
-    quantity = "MATCH (:Component)-[r:PART_OF]->() RETURN r.quantity"
+    quantity = "MATCH (:Entity {type: 'Component'})-[r:PART_OF]->() RETURN r.quantity"
     ingestion.ingest_parsed(_state("old.pdf", "GB-7: 16"))
     ingestion.ingest_parsed(_state("b.pdf", "GB-7"))
     assert (_pressure(store), _rows(store, quantity)) == (16.0, [[16.0]])
@@ -514,7 +541,7 @@ def test_a_bare_name_does_not_replace_a_description(service: Any) -> None:
         return Extraction(entities=[thing])
 
     ingestion, store = service(read)
-    found = "MATCH (e:Equipment) RETURN e.description, e.method, e.embedding"
+    found = "MATCH (e:Entity {type: 'Equipment'}) RETURN e.description, e.method, e.embedding"
     ingestion.ingest_parsed(_document("GB-7", source="list.csv"))
     assert _rows(store, found)[0][:2] == ["GB-7", "table"]
     ingestion.ingest_parsed(_document("GB-7 drives the conveyor."))
@@ -533,4 +560,4 @@ def test_metadata_is_converted_to_its_unit(service: Any) -> None:
     ingestion, store = service(spec=spec)
     report = ingestion.ingest_parsed(_document("GB-7", metadata={"limit": "100 kPa"}))
     assert report.left_out == []
-    assert _rows(store, "MATCH (d:ContentDocument) RETURN d.limit") == [[1.0]]
+    assert _rows(store, "MATCH (d:ContentDocument) RETURN d.`limit` AS v") == [[1.0]]

@@ -134,6 +134,46 @@ respects `chunk_size` for exactly this reason. If your strategy can produce big
 chunks, cap their size or split oversized sections further.
 :::
 
+### A chunker that uses the structure
+
+A chunker with the method `split` gets the whole text of a document, with its headings and
+captions. runic then looks for the text of each chunk in the document to find its sections
+and pages. If your chunker changes the text, e.g. shortens it, runic may not find the right
+place.
+
+Add the method `split_document` to get the [blocks](./api.md#parseddocument-and-block) of the
+document instead. runic uses this method if it exists. Name the blocks of each chunk in
+`blocks`:
+
+```python
+from runic.rag import Chunk, ParsedDocument
+
+
+class BlockByBlock(HeadingChunker):
+    """Make one chunk from each paragraph and each table."""
+
+    def split_document(self, document: ParsedDocument) -> list[Chunk]:
+        return [
+            Chunk(
+                id=_chunk_id(document.source, position, block.full_text),
+                text=block.full_text,
+                seq=position,
+                source=document.source,
+                title=document.title,
+                headings=block.headings,
+                page=block.page,
+                kind=block.kind,
+                blocks=(position,),
+            )
+            for position, block in enumerate(document.blocks)
+            if block.kind != "heading" and block.full_text
+        ]
+```
+
+`full_text` is the text of a block with its caption above it. With an ontology file, runic
+uses its `BlockChunker`, which works the same way. It joins short paragraphs of the same
+section and page, and repeats the header of a long table.
+
 ---
 
 ## Example: a custom synthesizer

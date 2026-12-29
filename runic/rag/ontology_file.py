@@ -54,14 +54,20 @@ _RUNIC_FIELDS = frozenset(
         "confidence",
         "corrections",
         "created_at",
+        "described_by",
         "description",
+        "document_relations",
         "documents",
+        "elements",
         "embedding",
         "embedding_model",
+        "extraction_status",
+        "extraction_subject",
         "id",
         "kind",
         "labels",
         "language",
+        "many_things",
         "media_type",
         "mentions",
         "method",
@@ -93,10 +99,29 @@ _RUNIC_FIELDS = frozenset(
     ]
 )
 _RUNIC_TYPES = frozenset(
-    {"Entity", "Chunk", "ContentDocument", "ContentSection", "ContentPage"}
+    [
+        "Entity",
+        "Chunk",
+        "ContentDocument",
+        "ContentSection",
+        "ContentElement",
+        "ContentPage",
+    ]
 )
 _RUNIC_RELATIONS = frozenset(
-    ["HAS_SECTION", "HAS_PAGE", "HAS_CHUNK", "NEXT_CHUNK", "MENTIONS", "RELATES_TO"]
+    [
+        "HAS_SECTION",
+        "HAS_ELEMENT",
+        "HAS_PAGE",
+        "HAS_CHUNK",
+        "NEXT_SECTION",
+        "NEXT_ELEMENT",
+        "NEXT_CHUNK",
+        "CROSS_REFERENCES",
+        "RELATED_DOCUMENT",
+        "MENTIONS",
+        "RELATES_TO",
+    ]
 )
 # The languages that RediSearch, the word index of FalkorDB, has word endings for.
 _WORD_LANGUAGES = {

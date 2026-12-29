@@ -201,16 +201,19 @@ class IngestionService:
         self,
         path: str | Path,
         *,
+        source: str | None = None,
         subject: Subject | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> IngestionReport:
         """Read the file at *path* and ingest it; return the write counts.
 
-        ``source`` is the string form of *path*.  An unchanged file is read only
-        once if ``settings.cache_dir`` is set.  See :meth:`ingest_parsed` for
-        *subject* and *metadata*.
+        *source* identifies the document, by default it is the string form of *path*.
+        An unchanged file is read only once if ``settings.cache_dir`` is set.  See
+        :meth:`ingest_parsed` for *subject* and *metadata*.
         """
-        document = read_document(path, reader=self._reader, cache=self._cache)
+        document = read_document(
+            path, source=source, reader=self._reader, cache=self._cache
+        )
         return self.ingest_parsed(_with_metadata(document, metadata), subject=subject)
 
     def ingest_parsed(
@@ -236,6 +239,7 @@ class IngestionService:
         document = ParsedDocument(source=str(path), title=Path(path).stem)
         document, subject = self._named(document, None)
         content = read_table(path, tables, title=document.title, size=size)
+        document = document.model_copy(update={"blocks": content.blocks})
         subject = subject.model_copy(update={"many": True})
         report = self._store_chunks(
             document, content.chunks, content.found, subject, rules=repr(tables)
@@ -265,9 +269,12 @@ class IngestionService:
 
     def _split(self, document: ParsedDocument) -> list[Chunk]:
         if isinstance(self._chunker, BlockSplitter):
-            return self._chunker.split_document(document)
-        text = "\n\n".join(block.text for block in document.blocks)
-        chunks = self._chunker.split(text, source=document.source)
+            chunks = self._chunker.split_document(document)
+            if all(chunk.blocks for chunk in chunks):
+                return chunks
+        else:
+            texts = filter(None, (block.full_text for block in document.blocks))
+            chunks = self._chunker.split("\n\n".join(texts), source=document.source)
         return locate_chunks(document, chunks)
 
     def _ingest_chunks(

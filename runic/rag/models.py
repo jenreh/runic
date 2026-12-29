@@ -8,9 +8,10 @@ The labels here (``Entity``, ``Chunk``) and edge types (``RELATES_TO``,
 ``MENTIONS``) form the canonical RAG schema that :mod:`runic.rag.ontology`
 extends with dynamic subtypes.
 
-``ContentDocument``, ``ContentSection`` and ``ContentPage`` are the content layer.
-It is the same for every ontology: each entity leads through ``MENTIONS`` to the
-chunks about it, and each chunk leads to its neighbours, page and section.
+``ContentDocument``, ``ContentSection``, ``ContentElement`` and ``ContentPage`` are
+the content layer.  It is the same for every ontology: each entity leads through
+``MENTIONS`` to the chunks about it, and each chunk leads to its neighbours, page,
+section and elements.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ __all__ = [
     "Chunk",
     "Concept",
     "ContentDocument",
+    "ContentElement",
     "ContentPage",
     "ContentSection",
     "Entity",
@@ -178,6 +180,9 @@ class ContentDocument(
     sections: list[ContentSection] = Relation(
         relationship="HAS_SECTION", direction="OUTGOING", target="ContentSection"
     )
+    elements: list[ContentElement] = Relation(
+        relationship="HAS_ELEMENT", direction="OUTGOING", target="ContentElement"
+    )
     pages: list[ContentPage] = Relation(
         relationship="HAS_PAGE", direction="OUTGOING", target="ContentPage"
     )
@@ -187,7 +192,10 @@ class ContentDocument(
 
 
 class ContentSection(Node, labels=["ContentSection"], primary_label="ContentSection"):
-    """A section of a document; ``path`` holds all headings from the chapter down."""
+    """A section of a document; ``path`` holds all headings from the chapter down.
+
+    ``following`` and ``previous`` stand under the same heading.
+    """
 
     id: str = Field(primary_key=True, index=True)
     title: str
@@ -199,8 +207,45 @@ class ContentSection(Node, labels=["ContentSection"], primary_label="ContentSect
     sections: list[ContentSection] = Relation(
         relationship="HAS_SECTION", direction="OUTGOING", target="ContentSection"
     )
+    elements: list[ContentElement] = Relation(
+        relationship="HAS_ELEMENT", direction="OUTGOING", target="ContentElement"
+    )
     chunks: list[Chunk] = Relation(
         relationship="HAS_CHUNK", direction="OUTGOING", target="Chunk"
+    )
+    following: ContentSection | None = Relation(
+        relationship="NEXT_SECTION", direction="OUTGOING", target="ContentSection"
+    )
+    previous: ContentSection | None = Relation(
+        relationship="NEXT_SECTION", direction="INCOMING", target="ContentSection"
+    )
+
+
+class ContentElement(Node, labels=["ContentElement"], primary_label="ContentElement"):
+    """What the author wrote: a paragraph, a list, a table or a figure.
+
+    ``kind`` is ``text``, ``table`` or ``figure``.  ``bbox`` holds the left, top, right
+    and bottom edge as shares of the page.  Short paragraphs share a chunk, and a long
+    table has several.  A figure without a text has none.
+    """
+
+    id: str = Field(primary_key=True, index=True)
+    kind: str
+    text: str = Field(default="")
+    caption: str = Field(default="")
+    page: int | None = None
+    bbox: list[float] | None = None
+    seq: int
+    source: str = Field(index=True)
+
+    chunks: list[Chunk] = Relation(
+        relationship="HAS_CHUNK", direction="OUTGOING", target="Chunk"
+    )
+    following: ContentElement | None = Relation(
+        relationship="NEXT_ELEMENT", direction="OUTGOING", target="ContentElement"
+    )
+    previous: ContentElement | None = Relation(
+        relationship="NEXT_ELEMENT", direction="INCOMING", target="ContentElement"
     )
 
 

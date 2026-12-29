@@ -25,6 +25,7 @@ from runic.rag.exceptions import ConfigError
 from runic.rag.facade import GraphRAG
 from runic.rag.ontology import Ontology
 from runic.rag.services.lists import same_value
+from tests._backends import rag_connection
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
 
 FILE = Path(__file__).parent / "data" / "pump-station.ontology.yaml"
@@ -159,9 +160,9 @@ class _Echo:
 def ask(graph_driver: Any, tmp_path: Path) -> Callable[..., Answer]:
     settings = RagSettings(
         embedding_dim=16,
-        backend="falkordb",
         openai_api_key="sk-test",
         cache_dir=str(tmp_path),
+        **rag_connection(graph_driver),
     )
     ready: list[bool] = []
 
@@ -498,9 +499,9 @@ def test_the_list_mode_needs_an_ontology_file(
 ) -> None:
     settings = RagSettings(
         embedding_dim=16,
-        backend="falkordb",
         openai_api_key="sk-test",
         cache_dir=str(tmp_path),
+        **rag_connection(graph_driver),
     )
     rag = GraphRAG.with_defaults(
         graph_driver,
@@ -530,8 +531,8 @@ def test_a_value_has_the_unit_of_its_own_type(ask: Any, tmp_path: Path) -> None:
         text = text.replace(before, after)
     file.write_text(text, encoding="utf-8")
     powers = [
-        "MATCH (e:Equipment {name: 'GB-8'}) SET e.power = 5",
-        "MATCH (e:Component {name: 'seal'}) SET e.power = 7",
+        "MATCH (e:Entity {name: 'GB-8'}) SET e.power = 5",
+        "MATCH (e:Entity {name: 'seal'}) SET e.power = 7",
     ]
     reader = _Reader(QuestionPlan(kind="list", types=["Equipment", "Component"]))
     answer = ask(reader, ontology=file, change=powers)

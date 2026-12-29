@@ -36,16 +36,18 @@ Reading has two steps. First the reader says what it found, as a list of neutral
 - A signal word such as "WARNING" is not a heading. In a file with pages, a whole sentence in bold is not a heading either.
 - If a heading has no level, its number shows the level, e.g. "4.2" is below "4".
 - The caption of a table or figure is searchable text. If the reader found no caption, runic uses a line beside it that begins with a word such as "Table 1:".
+- The items of a list stay together.
+- A table can continue on the next page without its header. runic then repeats the caption and the header there, if both parts have the same number of columns.
 - The first title names the document. Without a title, the name of the file does.
 
-The result is a [`ParsedDocument`](./api.md#parseddocument-and-block). Its blocks know the headings above them and their page. You can look at it without a database:
+The result is a [`ParsedDocument`](./api.md#parseddocument-and-block). It has one block for each heading, paragraph, list, table and figure, and each block knows the headings above it and its page. You can look at it without a database:
 
 ```python
 from runic.rag.adapters.documents import read_document
 
 document = read_document("manual.pdf")
 for block in document.blocks:
-    print(block.page, block.headings, block.kind)
+    print(block.page, block.kind, block.headings, block.caption or block.text[:60])
 ```
 
 Text inside a picture, such as the labels in a drawing, is not read. runic does not load pictures that a file only links to.

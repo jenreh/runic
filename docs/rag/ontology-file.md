@@ -148,18 +148,27 @@ without an ontology file.
 
 | Node | Content | Edges from this node |
 | --- | --- | --- |
-| `ContentDocument` | Source, title, language, a hash of the text and the metadata. | `HAS_SECTION`, `HAS_PAGE`, `HAS_CHUNK` |
-| `ContentSection` | A heading with its level. | `HAS_SECTION`, `HAS_CHUNK` |
+| `ContentDocument` | Source, title, language, a hash of the text and the metadata. | `HAS_SECTION`, `HAS_ELEMENT`, `HAS_PAGE`, `HAS_CHUNK` |
+| `ContentSection` | A heading with its level. | `HAS_SECTION`, `HAS_ELEMENT`, `HAS_CHUNK`, `NEXT_SECTION` |
+| `ContentElement` | What the author wrote. `kind` is `text` for a paragraph or a list, `table` or `figure`. It has the text, the caption, the page and the place on the page. | `HAS_CHUNK`, `NEXT_ELEMENT` |
 | `ContentPage` | A page, if the document has pages. | `HAS_CHUNK` |
-| `Chunk` | A part of the text with its embedding, section and page. | `NEXT_CHUNK`, `MENTIONS` |
+| `Chunk` | The text that a search finds, with its embedding, section and page. | `NEXT_CHUNK`, `MENTIONS` |
+
+An element and a chunk are not the same. Short paragraphs share a chunk, and a long table
+has several chunks. A figure without a caption is an element without a chunk, because it
+has no text that a search could find.
+
+`NEXT_SECTION` connects the sections under the same heading. `NEXT_ELEMENT` and
+`NEXT_CHUNK` go through the whole document in reading order. An element that stands before
+the first heading belongs to the document itself.
 
 Every thing leads to its chunks through `MENTIONS`, and this edge has the quote.
 Every relation lists the ids of its chunks in `sources`, with one quote for each.
 So a search can start at a chunk and use the graph, or start at a thing and read
 the text.
 
-`rag.find_gaps()` checks this. It returns the number of things, relations and
-chunks without their connection, and an empty dictionary if there are none.
+`rag.find_gaps()` checks this. It returns the number of things, relations, elements
+and chunks without their connection, and an empty dictionary if there are none.
 
 runic also sets these fields on things and relations:
 
@@ -374,8 +383,10 @@ then apply the corrections again.
 
 ## Limits
 
-- The typed graph is tested with FalkorDB. Apache AGE stores only one label for each
-  node, so a thing there has the label `Entity` and its type in the property `type`.
+- The typed graph is tested with FalkorDB, Neo4j, Memgraph, ArcadeDB, Apache AGE and
+  RelateDB, but not with the two Neptune backends. Apache AGE stores only one label
+  for each node, so a thing there has the label `Entity` and its type in the property
+  `type`. A query with `{type: 'Pump'}` works on all of them.
 - An existing graph with `RELATES_TO` edges is not converted. Ingest the documents
   again into a new graph.
 

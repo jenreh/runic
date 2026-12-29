@@ -16,7 +16,7 @@ from runic.rag.content import HEADING_NUMBER
 from runic.rag.domain import Block, LayoutItem, ParsedDocument
 
 if TYPE_CHECKING:
-    from runic.rag.domain import DocumentLayout
+    from runic.rag.domain import Box, DocumentLayout
 
 __all__ = ["parsed_document"]
 
@@ -66,58 +66,45 @@ def parsed_document(
     """
     blocks = _Blocks()
     items = [item for item in layout.items if item.role not in _RUNNING]
-    for item in _with_captions(_without_contents(items)):
+    items = _with_whole_lists(_with_captions(_without_contents(items)))
+    for item in _with_continued_tables(items):
         blocks.add(item)
     return ParsedDocument(
         source=source,
         title=title or blocks.title or Path(source).stem or source,
-        blocks=blocks.finish(),
+        blocks=blocks.blocks,
         language=layout.language,
         media_type=layout.media_type,
     )
 
 
 class _Blocks:
-    """Collects the text of each section and page, and each table, as a block."""
+    """Turns each item into a block that knows its section."""
 
     def __init__(self) -> None:
         self.title = ""
-        self._blocks: list[Block] = []
+        self.blocks: list[Block] = []
         self._path: dict[int, str] = {}
         self._levels = _Levels()
-        self._open: list[LayoutItem] = []
 
     def add(self, item: LayoutItem) -> None:
-        """Add the text or the table of *item*, with its caption before it."""
-        if item.caption:
-            self._write(item.model_copy(update={"text": item.caption}))
+        """Add *item* as a block, unless it is empty."""
         if item.role == "table":
-            self._add_table(item)
-        elif item.role != "figure":
-            self._add_text(item.model_copy(update={"text": _clean(item.text)}))
+            rows = [" | ".join(map(_one_line, row)) for row in item.rows]
+            if rows or item.caption:
+                self._append(item, "table", "\n".join(rows))
+        elif item.role == "figure":
+            self._append(item, "figure", "")
+        elif text := _clean(item.text):
+            item = item.model_copy(update={"text": text})
+            if _is_heading(item):
+                self._append(item, "heading", self._enter(item))
+            else:
+                self._append(item, "text", text)
 
-    def finish(self) -> list[Block]:
-        """Return all blocks in reading order."""
-        self._close()
-        return self._blocks
-
-    def _add_text(self, item: LayoutItem) -> None:
-        if not item.text:
-            return
-        if _is_heading(item):
-            self._close()
-            self._enter(item)
-        self._write(item)
-
-    def _add_table(self, item: LayoutItem) -> None:
-        rows = [" | ".join(" ".join(cell.split()) for cell in row) for row in item.rows]
-        if rows:
-            self._close()
-            self._append("\n".join(rows), item.page, kind="table")
-
-    def _enter(self, heading: LayoutItem) -> None:
+    def _enter(self, heading: LayoutItem) -> str:
         """Begin the section of *heading*, which ends those of its level and below."""
-        name = " ".join(heading.text.split())
+        name = _one_line(heading.text)
         if heading.role == "title":
             level = _TITLE_LEVEL
             self._levels = _Levels()
@@ -126,26 +113,24 @@ class _Blocks:
             level = self._levels.of(name, heading.level)
         self._path = {n: text for n, text in self._path.items() if n < level}
         self._path[level] = name
+        return name
 
-    def _write(self, item: LayoutItem) -> None:
-        if self._open and self._open[-1].page != item.page:
-            self._close()
-        self._open.append(item)
-
-    def _close(self) -> None:
-        """Turn the text since the last block into a block."""
-        if not self._open:
-            return
-        text = self._open[0].text
-        for above, item in zip(self._open, self._open[1:], strict=False):
-            both_in_list = above.role == item.role == "list"
-            text += ("\n" if both_in_list else "\n\n") + item.text
-        self._append(text, self._open[0].page)
-        self._open = []
-
-    def _append(self, text: str, page: int | None, *, kind: str = "text") -> None:
-        headings = tuple(self._path[level] for level in sorted(self._path))
-        self._blocks.append(Block(text=text, headings=headings, page=page, kind=kind))
+    def _append(self, item: LayoutItem, kind: str, text: str) -> None:
+        self.blocks.append(
+            Block(
+                text=text,
+                headings=tuple(self._path[level] for level in sorted(self._path)),
+                page=item.page,
+                kind=kind,
+                caption=_one_line(item.caption),
+                # Without a known header the first row names the columns most often.
+                header_lines=max(1, item.header_rows),
+                bbox=item.bbox,
+                description=item.description,
+                image=item.image,
+                image_type=item.image_type,
+            )
+        )
 
 
 class _Levels:
@@ -176,6 +161,10 @@ class _Levels:
 
 def _clean(text: str) -> str:
     return _SPACES.sub(" ", text.replace("\ufeff", "")).rstrip().strip("\n")
+
+
+def _one_line(text: str) -> str:
+    return " ".join(text.split())
 
 
 def _without_contents(items: list[LayoutItem]) -> list[LayoutItem]:
@@ -242,3 +231,58 @@ def _is_caption(line: LayoutItem, kind: str) -> bool:
     if match is None:
         return False
     return match["sign"] is not None or not text.endswith(_SENTENCE_ENDS)
+
+
+def _with_whole_lists(items: list[LayoutItem]) -> list[LayoutItem]:
+    """Join the items of a list on one page, because one alone often says little."""
+    result: list[LayoutItem] = []
+    for (role, _), group in groupby(items, key=lambda item: (item.role, item.page)):
+        run = list(group)
+        if role == "list":
+            lines = [text for item in run if (text := _clean(item.text))]
+            joined = {"text": "\n".join(lines), "bbox": _around(run)}
+            run = [run[0].model_copy(update=joined)]
+        result += run
+    return result
+
+
+def _around(items: list[LayoutItem]) -> Box | None:
+    """Return the box around all *items* of one page."""
+    boxes = [item.bbox for item in items if item.bbox is not None]
+    if not boxes:
+        return None
+    left, top, right, bottom = zip(*boxes, strict=True)
+    return min(left), min(top), max(right), max(bottom)
+
+
+def _with_continued_tables(items: list[LayoutItem]) -> list[LayoutItem]:
+    """Repeat the caption and the header of a table that goes on on the next page.
+
+    A row without the names of its columns says little.
+    """
+    result = items[:1]
+    for item in items[1:]:
+        above = result[-1]
+        repeated = {
+            "rows": _header(above) + item.rows[item.header_rows :],
+            "header_rows": above.header_rows,
+            "caption": above.caption,
+        }
+        rest = _continues(item, above)
+        result.append(item.model_copy(update=repeated) if rest else item)
+    return result
+
+
+def _continues(item: LayoutItem, above: LayoutItem) -> bool:
+    """Whether *item* is the rest of the table *above* on the next page."""
+    if not item.role == above.role == "table" or item.caption:
+        return False
+    if item.page is None or above.page is None or item.page != above.page + 1:
+        return False
+    if _header(item) not in ((), _header(above)):
+        return False
+    return max(map(len, item.rows), default=0) == max(map(len, above.rows), default=0)
+
+
+def _header(table: LayoutItem) -> tuple[tuple[str, ...], ...]:
+    return table.rows[: table.header_rows]

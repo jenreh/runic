@@ -104,12 +104,12 @@ and is Docling by default.
 |---|---|---|
 | `bootstrap_schema` | `bootstrap_schema() -> None` | Create the entity types and indexes for the ontology. Idempotent. |
 | `ingest_text` | `ingest_text(text: str, *, source: str) -> IngestionReport` | Ingest `text` tagged with the required `source`; return the report. |
-| `ingest_document` | `ingest_document(path: str \| Path, *, subject: Subject \| None = None, metadata: dict \| None = None) -> IngestionReport` | Load and ingest a `.txt`/`.md`/`.pdf` file (auto-detected); return the report. |
+| `ingest_document` | `ingest_document(path: str \| Path, *, source: str \| None = None, subject: Subject \| None = None, metadata: dict \| None = None) -> IngestionReport` | Read a file with its structure and ingest it; return the report. `source` is the path by default. |
 | `ingest_parsed` | `ingest_parsed(document: ParsedDocument, *, subject: Subject \| None = None) -> IngestionReport` | Ingest a document that your own reader has already read. |
 | `ingest_rows` | `ingest_rows(path: str \| Path, *, mapping: str \| Path) -> IngestionReport` | Ingest the tables of a CSV file or a spreadsheet without a model. Needs an ontology file. |
 | `remove_document` | `remove_document(source: str) -> int` | Remove a document and everything that only it supports; return the number of removed chunks. |
 | `apply_corrections` | `apply_corrections(path: str \| Path) -> CorrectionReport` | Apply the [corrections](./ontology-file.md#corrections-by-hand) of a person. Needs an ontology file. |
-| `find_gaps` | `find_gaps() -> dict[str, int]` | Count things, relations and chunks without their connection. |
+| `find_gaps` | `find_gaps() -> dict[str, int]` | Count things, relations, elements and chunks without their connection. |
 | `query` | `query(q: str, *, mode: str = "auto", only: Mapping \| None = None) -> Answer` | Answer `q` using the configured retrievers; return a cited `Answer`. |
 | `retrieve` | `retrieve(q: str, *, mode: str = "auto", only: Mapping \| None = None) -> RetrievalContext` | Return the context for `q` without an answer. |
 
@@ -208,6 +208,7 @@ A contiguous slice of source text produced by a chunker.
 | `seq` | `int` | Ordinal position within the source. |
 | `source` | `str` | Origin tag (file path or caller-supplied source). |
 | `title`, `headings`, `page`, `kind`, `language` | | Where the chunk stands in its document. |
+| `blocks` | `tuple[int, ...]` | The positions of its blocks in `ParsedDocument.blocks`. If it is empty, runic looks for the text of the chunk in the blocks. |
 
 #### `DocumentLayout` and `LayoutItem`
 
@@ -229,10 +230,26 @@ a field empty if the file does not provide the value.
 
 #### `ParsedDocument` and `Block`
 
-A document that was read, before it is cut into chunks. A `Block` is a part of it,
-e.g. a section or a table, with `text`, `headings`, `page` and `kind`. A
-`ParsedDocument` has `source`, `title`, `blocks`, `language`, `media_type` and
-`metadata`.
+A document that was read, before it is cut into chunks. A `ParsedDocument` has `source`,
+`title`, `blocks`, `language`, `media_type` and `metadata`. A `Block` is a part of it, e.g.
+a paragraph. Only `text` is required:
+
+| Field | Meaning |
+| --- | --- |
+| `text` | The text. A row of a table is one line. |
+| `kind` | `text` (default), `heading`, `table` or `figure` |
+| `headings` | The headings above it, from the chapter down. A block of the kind `heading` begins a new section and is the last of its own `headings`. |
+| `page` | The page, counted from 1 |
+| `caption` | The caption of a table or figure |
+| `header_lines` | How many of the first lines of a table are repeated in each of its chunks, `1` by default |
+| `bbox` | The place on the page, as in `LayoutItem` |
+| `description`, `described_by` | A text about a picture, and the model that wrote it |
+| `image`, `image_type` | The picture and its media type. runic never stores the picture. |
+
+runic does not write `description` to the graph yet.
+
+You can leave out the `heading` blocks. Blocks with the same `headings` then share one
+section.
 
 #### `Subject`
 
@@ -440,10 +457,19 @@ relation between two entities.
 the origin of the fact, and `method`, `model`, `confidence`, `review`,
 `ontology_version`, `corrections` and `value_sources`.
 
-### `ContentDocument`, `ContentSection` and `ContentPage`
+### The content layer
 
-The nodes of the content layer. See
-[What is stored](./ontology-file.md#what-is-stored).
+`ContentDocument`, `ContentSection`, `ContentElement` and `ContentPage` are the nodes that
+hold the structure of a document. See
+[What is stored](./ontology-file.md#what-is-stored) for their fields and edges. In Python
+you follow the edges with these relations:
+
+| Node | Relations |
+| --- | --- |
+| `ContentDocument` | `sections`, `elements`, `pages`, `chunks` |
+| `ContentSection` | `sections`, `elements`, `chunks`, `following`, `previous` |
+| `ContentElement` | `chunks`, `following`, `previous` |
+| `ContentPage` | `chunks` |
 
 ---
 

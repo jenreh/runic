@@ -36,6 +36,7 @@ __all__ = [
 _HSPACE_RE = re.compile(r"[^\S\n]+")
 # Collapse three-or-more newlines (paragraph gaps) to exactly two.
 _BLANK_LINES_RE = re.compile(r"\n{3,}")
+_PARAGRAPH_GAP = re.compile(r"\n\s*\n")
 
 
 def normalize_whitespace(text: str) -> str:
@@ -63,18 +64,20 @@ def load_text(path: str | Path) -> str:
 def read_document(
     path: str | Path,
     *,
+    source: str | None = None,
     reader: DocumentReader | None = None,
     cache: ContentCache | None = None,
 ) -> ParsedDocument:
     """Read the file at *path* with its headings, tables and pages.
 
+    *source* names the document in the graph, by default with its path.
     Docling reads the files that *reader* does not support.  A ``.txt`` file, and one
     that no reader supports, is plain text.  With *cache* an unchanged file is read
     only once.  Every failure is a :class:`~runic.rag.exceptions.ReadingError`.
     """
-    source = str(path)
+    source = source or str(path)
     try:
-        if (chosen := _reader_for(source, reader)) is None:
+        if (chosen := _reader_for(str(path), reader)) is None:
             return parse_text(load_text(path), source=source)
         layout = _read_layout(Path(path), chosen, cache)
     except (OSError, UnicodeDecodeError) as exc:
@@ -82,13 +85,13 @@ def read_document(
     return parsed_document(layout, source=source)
 
 
-def _reader_for(source: str, chosen: DocumentReader | None) -> DocumentReader | None:
-    if source.lower().endswith(".txt"):
+def _reader_for(path: str, chosen: DocumentReader | None) -> DocumentReader | None:
+    if path.lower().endswith(".txt"):
         return None
-    if chosen is not None and chosen.supports(source):
+    if chosen is not None and chosen.supports(path):
         return chosen
     docling = make_reader()
-    return docling if docling.supports(source) else None
+    return docling if docling.supports(path) else None
 
 
 def _read_layout(
@@ -107,11 +110,12 @@ def _read_layout(
 
 
 def parse_text(text: str, *, source: str, title: str = "") -> ParsedDocument:
-    """Return plain *text* as a document with one block."""
+    """Return plain *text* as a document with one block for each paragraph."""
+    paragraphs = [part.rstrip() for part in _PARAGRAPH_GAP.split(text)]
     return ParsedDocument(
         source=source,
         title=title or Path(source).stem or source,
-        blocks=[Block(text=text)] if text.strip() else [],
+        blocks=[Block(text=part.strip("\n")) for part in paragraphs if part],
         media_type="text/plain",
     )
 

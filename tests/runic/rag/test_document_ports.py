@@ -16,7 +16,7 @@ from runic.rag.adapters.chunking import (
     _chunk_id,
 )
 from runic.rag.adapters.resolution import TwoStageResolver
-from runic.rag.domain import Chunk, ParsedDocument, Subject
+from runic.rag.domain import Block, Chunk, ParsedDocument, Subject
 from runic.rag.exceptions import ReadingError
 from runic.rag.services.ingestion import IngestionReport, IngestionService
 from tests.runic.rag.fakes import CloudReader, FakeEmbedder, FakeExtractor
@@ -135,13 +135,27 @@ def test_ingest_document_asks_the_given_reader(
         rag_settings, store, chunker=BlockChunker(size=500), reader=reader
     )
 
-    assert service.ingest_document(page).chunks == 2
+    assert service.ingest_document(page).chunks == 1
     assert reader.calls == 1
     nodes = [cast("Any", node) for node in store.writer_recorder.chunks.values()]
     assert [(n.text, n.section_path, n.page, n.source) for n in nodes] == [
-        ("Pump", "Pump", 1, str(page)),
-        ("1 Safety\n\nSwitch it off.", "Pump > 1 Safety", 1, str(page)),
+        ("Switch it off.", "Pump > 1 Safety", 1, str(page)),
     ]
+
+
+def test_a_document_can_have_another_source_than_its_path(
+    rag_settings: RagSettings, tmp_path: Path
+) -> None:
+    upload = tmp_path / "tmp8x1.html"
+    upload.write_text("<h2>1 Safety</h2><p>Switch it off.</p>", encoding="utf-8")
+    store = _FakeStore()
+    service = _service(rag_settings, store, chunker=BlockChunker(size=500))
+
+    service.ingest_document(upload, source="manuals/pump.html")
+
+    (node,) = [cast("Any", node) for node in store.writer_recorder.chunks.values()]
+    assert (node.source, node.title) == ("manuals/pump.html", "pump")
+    assert (node.section_path, node.text) == ("1 Safety", "Switch it off.")
 
 
 def test_ingest_document_reads_with_docling_by_default(
@@ -150,7 +164,7 @@ def test_ingest_document_reads_with_docling_by_default(
     store = _FakeStore()
     service = _service(rag_settings, store, chunker=BlockChunker(size=500))
 
-    assert service.ingest_document(page).chunks == 2
+    assert service.ingest_document(page).chunks == 1
 
 
 def test_ingest_document_reads_an_unchanged_file_only_once(
@@ -175,6 +189,28 @@ def test_a_file_that_cannot_be_read_changes_nothing(
     with pytest.raises(ReadingError, match=r"gone\.pdf"):
         service.ingest_document(tmp_path / "gone.pdf")
     assert store.writer_recorder.chunks == {}
+
+
+class _OldSplitter(_SentinelChunker):
+    """Cuts the blocks of a document, but does not say which ones it used."""
+
+    def split_document(self, document: ParsedDocument) -> list[Chunk]:
+        return [
+            Chunk(id=f"c{n}", text=block.text, seq=n, source=document.source)
+            for n, block in enumerate(document.blocks)
+        ]
+
+
+def test_a_splitter_that_names_no_blocks_gets_them_from_the_text(
+    rag_settings: RagSettings,
+) -> None:
+    service = _service(rag_settings, _FakeStore(), chunker=_OldSplitter())
+    blocks = [Block(text="One.", page=1), Block(text="Two.", page=2, headings=("A",))]
+    chunks = service._split(ParsedDocument(source="a.pdf", blocks=blocks))
+    assert [(c.blocks, c.page, c.headings) for c in chunks] == [
+        ((0,), 1, ()),
+        ((1,), 2, ("A",)),
+    ]
 
 
 # ── _ingest_chunks empty guard ──────────────────────────────────────────────────

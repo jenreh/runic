@@ -19,6 +19,7 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from runic.rag._dialects import uses_tls
 from runic.rag.concurrency import BudgetGuard
 from runic.rag.config import RagSettings, load_settings, reveal_secret
 from runic.rag.corrections import load_corrections
@@ -303,6 +304,7 @@ class GraphRAG:
                 database=settings.neo4j_database,
                 username=settings.neo4j_username or "",
                 password=reveal_secret(settings.neo4j_password),
+                encrypted=uses_tls(settings.neo4j_uri, unstated=True),
             )
         if backend == "memgraph":
             return create_driver(
@@ -312,9 +314,9 @@ class GraphRAG:
                 database=settings.memgraph_database,
                 username=settings.memgraph_username or "",
                 password=reveal_secret(settings.memgraph_password),
+                encrypted=uses_tls(settings.memgraph_uri),
             )
         if backend == "relatedb":
-            scheme = (settings.relatedb_uri or "").partition("://")[0]
             return create_driver(
                 "relatedb",
                 host=_neo4j_host(settings.relatedb_uri),
@@ -322,7 +324,7 @@ class GraphRAG:
                 database=settings.relatedb_database,
                 username=settings.relatedb_username,
                 password=reveal_secret(settings.relatedb_password),
-                encrypted="+s" in scheme,
+                encrypted=uses_tls(settings.relatedb_uri),
             )
         if backend == "arcadedb":
             return create_driver(
@@ -405,15 +407,19 @@ class GraphRAG:
         self,
         path: str | Path,
         *,
+        source: str | None = None,
         subject: Subject | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> IngestionReport:
         """Load and ingest the document at *path*; return the ingestion report.
 
-        *subject* says what the document is about, e.g. one product. *metadata*
+        *source* identifies the document in the graph, by default with its path. Set
+        it for a file with a temporary name, e.g. an upload. *subject* says what the document is about, e.g. one product. *metadata*
         holds values for the metadata fields of the ontology file.
         """
-        return self._ingestion.ingest_document(path, subject=subject, metadata=metadata)
+        return self._ingestion.ingest_document(
+            path, source=source, subject=subject, metadata=metadata
+        )
 
     def ingest_parsed(
         self, document: ParsedDocument, *, subject: Subject | None = None

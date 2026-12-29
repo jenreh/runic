@@ -15,14 +15,15 @@ import logging
 import re
 from typing import TYPE_CHECKING, Protocol
 
-from runic.rag.content import document_id, full_headings
-from runic.rag.domain import Chunk
+from runic.rag.content import document_id, heading_paths
+from runic.rag.domain import Block, Chunk, ParsedDocument
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from tiktoken import Encoding
 
     from runic.rag.config import RagSettings
-    from runic.rag.domain import Block, ParsedDocument
 
 log = logging.getLogger(__name__)
 
@@ -219,18 +220,19 @@ def _chunk_id(source: str, seq: int, text: str) -> str:
 
 
 class BlockChunker:
-    """Cuts the blocks of a parsed document, so every chunk has one place.
+    """Joins and cuts the blocks of a document, so every chunk has one place.
 
-    A chunk never crosses a block, so it belongs to exactly one section and one
-    page.  Text is cut at line ends, and every part of a table begins with the
-    header of the table.  Chunks do not overlap, because a search can read the
-    chunks before and after a hit from the graph.
+    Paragraphs of the same section and page share a chunk.  A table and a figure
+    have chunks of their own, and every part of a table begins with its caption and
+    its header.  So a chunk belongs to exactly one section and one page.  Its text
+    has no heading, because ``Chunk.headings`` holds it.  Chunks do not overlap,
+    because a search can read the chunks before and after a hit from the graph.
 
     Parameters
     ----------
     size:
-        The length of a chunk in characters.  A block that is at most half
-        longer stays whole.
+        The length of a chunk in characters.  Text that is at most half longer
+        stays whole.
     """
 
     def __init__(self, *, size: int = 1200) -> None:
@@ -241,51 +243,99 @@ class BlockChunker:
     def split_document(self, document: ParsedDocument) -> list[Chunk]:
         """Return the chunks of *document* in reading order."""
         root = document_id(document.source)
-        seen: dict[str, tuple[str, ...]] = {}
+        paths = heading_paths(document.blocks)
         chunks: list[Chunk] = []
-        for block in document.blocks:
-            headings = full_headings(block.headings, seen)
-            for part in self._cut(block):
+        for run in _runs(document.blocks, paths):
+            first = document.blocks[run[0]]
+            for blocks, text in self._join(run, document.blocks):
                 chunks.append(
                     Chunk(
                         id=f"{root}-c{len(chunks)}",
-                        text=part,
+                        text=text,
                         seq=len(chunks),
                         source=document.source,
                         title=document.title,
-                        headings=headings,
-                        page=block.page,
-                        kind=block.kind,
+                        headings=paths[run[0]],
+                        page=first.page,
+                        kind=first.kind,
                         language=document.language,
+                        blocks=blocks,
                     )
                 )
         return chunks
 
     def split(self, text: str, *, source: str) -> list[Chunk]:
         """Return the chunks of a plain *text* (the :class:`Chunker` port)."""
-        from runic.rag.domain import Block, ParsedDocument
-
         return self.split_document(
             ParsedDocument(source=source, title=source, blocks=[Block(text=text)])
         )
 
+    def _join(
+        self, run: list[int], blocks: Sequence[Block]
+    ) -> list[tuple[tuple[int, ...], str]]:
+        """Return the texts of one section and page with the blocks they come from."""
+        whole = "\n\n".join(blocks[position].full_text.strip() for position in run)
+        if self._fits(whole):
+            return [(tuple(run), whole)]
+        joined: list[tuple[tuple[int, ...], str]] = []
+        for position in run:
+            for part in self._cut(blocks[position]):
+                if joined and len(joined[-1][1]) + len(part) + 2 <= self._size:
+                    above, text = joined.pop()
+                    both = tuple(dict.fromkeys((*above, position)))
+                    joined.append((both, f"{text}\n\n{part}"))
+                else:
+                    joined.append(((position,), part))
+        return joined
+
     def _cut(self, block: Block) -> list[str]:
-        text = block.text.strip()
-        if len(text) <= self._size * 1.5:
-            return [text] if text else []
-        lines = [part for line in text.split("\n") for part in self._short(line)]
-        header = ""
-        if block.kind == "table" and len(lines[0]) < self._size / 2:
-            header = lines[0] + "\n"
-        parts: list[str] = [""]
+        """Cut the text of *block* at the ends of its lines."""
+        text = block.full_text.strip()
+        if self._fits(text):
+            return [text]
+        head, lines = self._head(block)
+        parts = [head]
         for line in lines:
-            if parts[-1].strip() and len(parts[-1]) + len(line) > self._size:
-                parts.append(header)
-            parts[-1] += line + "\n"
-        return [part.strip() for part in parts if part.strip()]
+            for piece in self._short(line):
+                if parts[-1] != head and len(parts[-1]) + len(piece) > self._size:
+                    parts.append(head)
+                parts[-1] += piece + "\n"
+        return [stripped for part in parts if (stripped := part.strip())]
+
+    def _head(self, block: Block) -> tuple[str, list[str]]:
+        """Return what each part of *block* begins with, and the lines below it.
+
+        A header that is longer than a chunk is not repeated.
+        """
+        if block.kind == "table":
+            lines = block.text.strip().split("\n")
+            header, rows = lines[: block.header_lines], lines[block.header_lines :]
+            head = "\n".join(filter(None, [block.caption, *header])) + "\n"
+            if rows and len(head) <= self._size:
+                return head, rows
+        return "", block.full_text.strip().split("\n")
+
+    def _fits(self, text: str) -> bool:
+        return len(text) <= self._size * 1.5
 
     def _short(self, line: str) -> list[str]:
         """Break a line that is longer than a chunk at a space."""
         if len(line) <= self._size:
             return [line]
         return re.findall(rf".{{1,{self._size}}}(?:\s|$)|\S+", line)
+
+
+def _runs(blocks: Sequence[Block], paths: Sequence[tuple[str, ...]]) -> list[list[int]]:
+    """Return the positions of the blocks, grouped by the text that may be joined."""
+    runs: list[list[int]] = []
+    place: tuple[tuple[str, ...], int | None] | None = None
+    for position, block in enumerate(blocks):
+        if block.kind == "heading":
+            place = None
+        elif block.full_text.strip():
+            here = (paths[position], block.page) if block.kind == "text" else None
+            if here is None or here != place:
+                runs.append([])
+            runs[-1].append(position)
+            place = here
+    return runs

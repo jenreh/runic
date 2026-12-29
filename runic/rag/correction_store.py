@@ -177,7 +177,9 @@ class CorrectionWrites(ValueWrites):
         label_part = "".join(f":{escape_identifier(name)}" for name in labels)
         old_part = "".join(f":{escape_identifier(name)}" for name in no_longer)
         self._rows(
-            "MERGE (e:Entity {canonical_key: $key}) SET e += $fields, "
+            # Apache AGE takes a map here only from a variable, not from a parameter.
+            "WITH $fields AS given "
+            "MERGE (e:Entity {canonical_key: $key}) SET e += given, "
             "e.created_at = coalesce(e.created_at, $now), e.updated_at = $now, "
             "e.embedding = CASE WHEN $vec IS NULL THEN e.embedding "
             f"ELSE {self._vector_expr} END"
@@ -224,8 +226,9 @@ class CorrectionWrites(ValueWrites):
             {},
         )
         self._rows(
+            "WITH $fields AS given "
             "MATCH (a:Entity {canonical_key: $start}), (b:Entity {canonical_key: $end}) "
-            f"MERGE (a)-[r:{escape_identifier(relation)}]->(b) SET r += $fields, "
+            f"MERGE (a)-[r:{escape_identifier(relation)}]->(b) SET r += given, "
             "r.created_at = coalesce(r.created_at, $now), r.updated_at = $now",
             start=start,
             end=end,

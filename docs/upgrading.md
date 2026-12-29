@@ -15,8 +15,71 @@ changes only affect `runic.rag`, except the last one.
 | An existing graph | [New indexes](#new-indexes-and-the-content-layer) and [names with digits](#names-with-digits-stay-apart) |
 | Tests or costs that depend on the prompt | [More text in the prompt](#chunks-are-searched-directly) and [the cache](#the-cache-is-filled-again) |
 | Code or settings with the word `passage` | [One name for passage and chunk](#after-0110-one-name-for-passage-and-chunk) |
+| Graphs with documents, or a chunker of your own | [Paragraphs, tables and figures](#after-0110-paragraphs-tables-and-figures-are-nodes) |
+| Neo4j or Memgraph with `runic.rag` | [The address decides about TLS](#after-0110-the-address-decides-about-tls) |
 | `runic-rag-docling`, PDF files, or a reader of your own | [Docling is a part of runic](#after-0110-docling-is-a-part-of-runic) |
 | Two model classes with the same labels | [The class of a loaded node](#the-class-of-a-loaded-node) |
+
+## After 0.11.0: paragraphs, tables and figures are nodes
+
+Every paragraph, list, table and figure of a document is now a node `ContentElement`
+between its section and its chunks. Sections and elements are linked in reading order.
+See [What is stored](./rag/ontology-file.md#what-is-stored).
+
+What you have to do:
+
+- Run `bootstrap_schema()`, because the new nodes have indexes.
+- Ingest your documents again. runic then replaces the stored version of each document, even
+  if the file has not changed.
+- Run `python -m runic.rag generate` again for a generated package. It adds the class
+  `ContentElement` and a migration for its indexes.
+- Rename a type, a relation or an attribute in your ontology file if runic refuses its name.
+  These names are new on the list: the type `ContentElement`, the relations `HAS_ELEMENT`,
+  `NEXT_ELEMENT`, `NEXT_SECTION`, `CROSS_REFERENCES` and `RELATED_DOCUMENT`, and the
+  attributes `elements`, `described_by`, `document_relations`, `extraction_status`,
+  `extraction_subject` and `many_things`.
+
+What is different:
+
+- With an ontology file, the text of a chunk no longer begins with its heading, because
+  `section_path` holds it. Short paragraphs of the same section and page share a chunk. The
+  text of many chunks changes, so the model reads them again.
+- With an ontology file, every part of a long table begins with its caption and all lines of
+  its header. Before, it was only the first line.
+- Two sections with the same headings are two nodes. Before, they were one.
+- `ingest --source` reads the file with its structure. Before, it read every file as plain
+  text.
+- `read_document()` and `parse_markdown()` return one block for each heading, paragraph, list,
+  table and figure. Before, a block held all the text of a section on one page.
+- `find_gaps()` can return two new keys, `elements without a section or a document` and
+  `elements without a chunk`.
+- A chunker of your own still works. If it has the method `split_document()`, it should set
+  [`Chunk.blocks`](./rag/custom-ports.md#a-chunker-that-uses-the-structure).
+
+## After 0.11.0: the address decides about TLS
+
+`runic.rag` now follows the address in `RUNIC_RAG_NEO4J_URI` and `RUNIC_RAG_MEMGRAPH_URI`, or
+in `neo4j_uri` and `memgraph_uri`. Before, it always connected to Neo4j with TLS and to
+Memgraph without TLS.
+
+| Address | Neo4j before | Memgraph before | Now |
+| --- | --- | --- | --- |
+| `bolt://`, `neo4j://`, or no address | with TLS | without TLS | without TLS |
+| `bolt+s://`, `neo4j+s://`, `bolt+ssc://`, `neo4j+ssc://` | with TLS | without TLS | with TLS |
+| only a host, e.g. `db.internal:7687` | with TLS | without TLS | as before |
+
+What you have to do:
+
+- If your Neo4j server uses TLS and your address begins with `bolt://` or `neo4j://`, change
+  it to `bolt+s://` or `neo4j+s://`. Otherwise runic sends the password and your data without
+  encryption, if the server accepts this. runic logs a warning in this case, except for a
+  server on the same computer.
+- If your Memgraph address begins with `bolt+s://`, the connection now fails if the server has
+  no TLS or no trusted certificate. Set up TLS on the server, or use `bolt://` if you do not
+  need it. Until now, this connection was not encrypted.
+
+Nothing changes for a driver that you create yourself with `create_driver()`. But `GraphStore`
+opens a second connection for the indexes from the settings, so the address there must fit too.
 
 ## After 0.11.0: Docling is a part of runic
 

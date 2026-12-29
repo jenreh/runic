@@ -50,7 +50,7 @@ Every field below maps to a `RUNIC_RAG_<FIELD>` variable (the two credential exc
 | `RUNIC_RAG_FALKORDB_HOST` | FalkorDB host | `localhost` |
 | `RUNIC_RAG_FALKORDB_PORT` | FalkorDB port | `6379` |
 | `RUNIC_RAG_FALKORDB_GRAPH` | FalkorDB graph name | `runic_rag` |
-| `RUNIC_RAG_NEO4J_URI` | Neo4j Bolt URI, e.g. `bolt://localhost:7687` | `None` |
+| `RUNIC_RAG_NEO4J_URI` | Neo4j address. `bolt://` and `neo4j://` connect without TLS, `bolt+s://` and `neo4j+s://` with TLS | `bolt://localhost:7687` |
 | `RUNIC_RAG_NEO4J_USERNAME` | Neo4j username | `None` |
 | `RUNIC_RAG_NEO4J_PASSWORD` | Neo4j password | `None` |
 | `RUNIC_RAG_NEO4J_DATABASE` | Neo4j database | `neo4j` |
@@ -210,7 +210,7 @@ rag = GraphRAG.with_defaults(
 )
 ```
 
-With `relatedb`, a query is reduced to plain words before the fulltext search, so punctuation cannot be read as RelateDB search operators. Vector indexes take at most 4096 dimensions.
+With `neo4j` and `relatedb`, a query is reduced to plain words before the fulltext search, so punctuation cannot be read as search operators. With `relatedb`, a vector index takes at most 4096 dimensions.
 
 When you need control over the connection — a custom pool, an existing handle, or driver kwargs the facade does not set for you — construct the driver yourself with `create_driver` from `runic.ogm` and pass it in:
 
@@ -302,9 +302,7 @@ python -m runic.rag generate ontology.yaml pump_graph
 python -m runic.rag generate ontology.yaml pump_graph --check   # for CI, writes nothing
 ```
 
-::: warning
-`ingest --source S` loads the file as **plain text** under the source tag `S`. It does not use the reader, so do not pass a PDF or an Office file with `--source`.
-:::
+`ingest --source S` stores the document under the name `S` instead of its path, e.g. for a file with a temporary name. runic recognizes a document by this name. If you ingest another file with the same name, it replaces the first one.
 
 ---
 
@@ -347,7 +345,7 @@ RUNIC_RAG_CACHE_DIR=.cache/runic-rag
 ## Security notes
 
 - **Secrets are `SecretStr`.** `openai_api_key`, `anthropic_api_key` and the Neo4j, Memgraph, ArcadeDB, AGE and RelateDB passwords are masked in `repr()` and `model_dump()`. Read one with `settings.openai_api_key.get_secret_value()`, or `reveal_secret(settings.neo4j_password)` from `runic.rag.config`, which returns `""` when it is unset. Keep real values in `.env` or your secret store, never in code.
-- **Use TLS outside local development.** Memgraph, ArcadeDB and RelateDB connect without TLS by default, and runic logs a warning for any cleartext `bolt://` connection to a non-loopback host. `bolt+ssc://` skips certificate verification and always warns.
+- **Use TLS outside local development.** For Neo4j, Memgraph and RelateDB, the address decides, so use `bolt+s://`. ArcadeDB always connects without TLS with these settings. runic logs a warning for any cleartext `bolt://` connection to a non-loopback host. With these settings, `bolt+ssc://` is the same as `bolt+s://`, so runic checks the certificate. To skip the check, create the `BoltDriver` yourself.
 - **Ingested documents are untrusted input.** The prompts for extraction, list answers and answers put document text into tags, e.g. `<chunk>` or `<context>`, and tell the model to treat it as data. This lowers the risk, but a poisoned document can still skew what is extracted or answered. Ingest only sources you trust, and review answers that drive actions.
 - **The content cache trusts its directory.** `cache_dir` holds cached LLM results as JSON. Keep it writable only by the account that runs ingestion.
 

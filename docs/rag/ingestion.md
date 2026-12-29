@@ -3,7 +3,7 @@
 Ingestion is how `runic.rag` turns raw text into a knowledge graph. Each
 document is chunked, the chunks are mined for entities and relations, those
 entities are deduplicated against what is already in the graph, and the whole
-result is written as one unit of work. Every write is an idempotent `MERGE`, so
+result is written in one writer session. New data is written with `MERGE`, so
 re-ingesting the same text never creates duplicates and shared entities collapse
 onto one canonical node — even across documents.
 
@@ -16,8 +16,8 @@ PDF page ranges, and the cost/performance knobs that keep large runs affordable.
 ## The ingestion pipeline
 
 `ingest_text()` and `ingest_document()` both run the same four-stage write
-pipeline. Stages 1–3 fan out and are cached/budgeted; stage 4 commits
-everything in a single writer transaction.
+pipeline. Stages 1–3 fan out and are cached/budgeted; stage 4 writes
+everything in a single writer session.
 
 ![Text is chunked, extracted, resolved and written to the knowledge graph](../public/diagrams/ingest.svg)
 
@@ -30,23 +30,35 @@ everything in a single writer transaction.
 3. **Resolve.** Each extracted entity is mapped to a canonical key — a
    deterministic key plus vector dedup against the store — so surface variants
    ("Ada Lovelace", "Lovelace") collapse onto one node.
-4. **Write.** Inside one `GraphStore.writer()` transaction the service writes
-   `Chunk` nodes (with embeddings), upserts `Entity` nodes, creates `RELATES_TO`
+4. **Write.** In one `GraphStore.writer()` session the service first removes the stored
+   version of the document, if its text, metadata, model or ontology has changed. Then it
+   writes `Chunk` nodes (with embeddings), upserts `Entity` nodes, creates `RELATES_TO`
    edges between entities, and records `Chunk-[:MENTIONS]->Entity` provenance.
-   Every statement is a `MERGE`, which is what makes ingestion idempotent.
+   These writes are `MERGE` statements, which is what makes ingestion idempotent.
 
 With an [ontology file](./ontology-file.md), step 2 may only use the types and
 relations of the file, step 3 uses fixed rules for the identity of a thing, and step 4
 writes each relation with its own edge type.
 
+::: warning Not one transaction on every backend
+On a backend with transactions (see the [feature matrix](../ogm/drivers.md#feature-matrix)),
+step 4 is stored as a whole or not at all. FalkorDB, the default, and Neptune Analytics
+have none: each statement takes effect at once. If step 4 fails there, the graph holds a
+mix of the old and the new version. Ingest the document again to complete the new one.
+The result can still differ from a clean ingestion, because entities of the old version
+can remain. `rag.find_gaps()` counts those that no chunk mentions.
+:::
+
 ### The content layer
 
-Every document also gets the nodes `ContentDocument`, `ContentSection` and, if it has
-pages, `ContentPage`. Every `Chunk` belongs to them and leads to the next one through
-`NEXT_CHUNK`. A search uses these edges to show the text around a hit. See
-[What is stored](./ontology-file.md#what-is-stored) for all nodes and edges.
+runic also stores the structure of every document. A `ContentDocument` has sections, and
+a `ContentSection` has elements. A `ContentElement` is a paragraph, a list, a table or a
+figure. If the document has pages, each page is a `ContentPage`. Every `Chunk` belongs to
+these nodes and leads to the next chunk through `NEXT_CHUNK`. A search uses these edges to
+show the text around a hit. See [What is stored](./ontology-file.md#what-is-stored) for all
+nodes and edges.
 
-![A document has sections, pages and chunks, chunks mention entities and entities relate to each other](../public/diagrams/rag-graph-model.svg)
+![A document has sections and pages, a section has elements, elements have chunks, chunks mention entities and entities relate to each other](../public/diagrams/rag-graph-model.svg)
 
 The `MENTIONS` edge is the provenance backbone: it records which chunk (and
 therefore which `source`) mentioned each entity, so an answer can cite the
@@ -89,11 +101,16 @@ print(
 
 `ingest_document(path)` reads a file with its headings, tables and pages before it runs the
 same pipeline. It reads PDF, Office, HTML and Markdown files with Docling, and every other
-file as plain text. `source` is set to the string form of `path`.
+file as plain text. `source` is the string form of `path`, unless you pass another one, e.g.
+for an upload with a temporary name.
 
 ```python
 report = rag.ingest_document("docs/whitepaper.pdf")
+report = rag.ingest_document("/tmp/upload-7f3a.pdf", source="whitepaper.pdf")
 ```
+
+`source` identifies the document. If you ingest a changed text with the same `source`, it
+replaces the old one.
 
 [Reading documents](./docling.md) lists the file types and the settings.
 
@@ -102,7 +119,8 @@ about, and `metadata`, e.g. the customer. See
 [Metadata](./ontology-file.md#metadata).
 
 If your own reader already knows the sections, pages and tables of a document, pass
-them as blocks. runic then stores the right section and page for every chunk:
+them as [blocks](./api.md#parseddocument-and-block). runic then stores the right section and
+page for every chunk. Each block becomes one element, so use one block for each paragraph:
 
 ```python
 from runic.rag import Block, ParsedDocument
@@ -112,7 +130,13 @@ document = ParsedDocument(
     title="Gearbox GB-7",
     blocks=[
         Block(text="The guard is made of S235JR.", headings=("2 Parts",), page=4),
-        Block(text="Tag | Hall\nGB-7 | hall 7", headings=("3 Site",), page=5, kind="table"),
+        Block(
+            text="Tag | Hall\nGB-7 | hall 7",
+            caption="Table 1: Machines",
+            headings=("3 Site",),
+            page=5,
+            kind="table",
+        ),
     ],
 )
 report = rag.ingest_parsed(document)

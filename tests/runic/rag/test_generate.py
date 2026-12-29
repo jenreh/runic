@@ -32,6 +32,7 @@ from runic.rag.exceptions import OntologyError
 from runic.rag.generate import generate, index_specs, outdated
 from runic.rag.ontology import Ontology
 from runic.rag.ontology_file import load_ontology
+from tests._backends import rag_connection
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
 
 FILE = Path(__file__).parent / "data" / "pump-station.ontology.yaml"
@@ -234,9 +235,9 @@ def _create(package: Any, driver: Any, tmp_path: Path) -> Any:
 
     settings = RagSettings(
         embedding_dim=16,
-        backend="falkordb",
         openai_api_key="sk-test",
         cache_dir=str(tmp_path / "cache"),
+        **rag_connection(driver),
     )
     rag = package.create(
         driver,
@@ -272,6 +273,7 @@ def test_the_package_ingests_and_answers(
 
 
 @pytest.mark.integration
+@pytest.mark.requires_multi_label
 def test_a_thing_leads_over_typed_classes_to_its_text(
     package: Any, graph_driver: Any, tmp_path: Path
 ) -> None:
@@ -287,6 +289,12 @@ def test_a_thing_leads_over_typed_classes_to_its_text(
         assert isinstance(chunk, models.Chunk)
         assert (chunk.customer, chunk.page) == ("Acme", 1)
         assert chunk.following.text == "The oil is new."
+        (document,) = session.scalars(select(models.ContentDocument))
+        section = min(document.sections, key=lambda s: s.seq)
+        (element,) = section.elements
+        assert isinstance(element, models.ContentElement)
+        assert [c.id for c in element.chunks] == [chunk.id]
+        assert isinstance(section.following.elements[0].chunks[0], models.Chunk)
         ((_, edge, _),) = session.all_with_edges(
             select(models.Component)
             .traverse(models.Component.part_of, to="m", edge="r")

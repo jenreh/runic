@@ -16,6 +16,7 @@ from runic.rag.models import (
     Chunk,
     Concept,
     ContentDocument,
+    ContentElement,
     ContentPage,
     ContentSection,
     Entity,
@@ -153,6 +154,7 @@ _CONTENT_MODELS: tuple[type[Node], ...] = (
     Chunk,
     ContentDocument,
     ContentSection,
+    ContentElement,
     ContentPage,
 )
 

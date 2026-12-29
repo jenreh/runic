@@ -65,6 +65,7 @@ from runic.rag.facade import GraphRAG
 from runic.rag.models import (
     Concept,
     ContentDocument,
+    ContentElement,
     ContentPage,
     ContentSection,
     Entity,
@@ -141,6 +142,7 @@ __all__ = [  # noqa: RUF022
     "ChunkNode",
     "Concept",
     "ContentDocument",
+    "ContentElement",
     "ContentPage",
     "ContentSection",
     "Entity",

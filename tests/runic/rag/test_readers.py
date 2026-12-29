@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 import runic.rag
-from runic.rag.adapters.documents import parse_markdown, read_document
+from runic.rag.adapters.documents import parse_markdown, parse_text, read_document
 from runic.rag.adapters.readers import DoclingReader, make_reader
 from runic.rag.concurrency import ContentCache
 from runic.rag.domain import DocumentLayout, LayoutItem
@@ -85,23 +85,20 @@ class TestEveryReader:
     ) -> None:
         document = parsed_document(reader.read(manual), source="manual.html")
         assert document.title == "Pump P-100"
+        pressures = ("Pump P-100", "2 Data", "2.1 Pressures")
         assert [(b.headings, b.kind, b.text) for b in document.blocks] == [
-            (("Pump P-100",), "text", "Pump P-100\n\nIntro with one word in bold."),
-            (("Pump P-100", "1 Safety"), "text", "1 Safety\n\nSwitch it off."),
-            (("Pump P-100", "2 Data"), "text", "2 Data"),
-            (
-                ("Pump P-100", "2 Data", "2.1 Pressures"),
-                "text",
-                "2.1 Pressures\n\n- measured at 20 degrees\n- with water\n\n"
-                "Table 1: Pressures",
-            ),
-            (
-                ("Pump P-100", "2 Data", "2.1 Pressures"),
-                "table",
-                "Name | Bar\ninlet | 2",
-            ),
-            (("Pump P-100", "2 Data", "2.1 Pressures"), "text", "The end."),
+            (("Pump P-100",), "heading", "Pump P-100"),
+            (("Pump P-100",), "text", "Intro with one word in bold."),
+            (("Pump P-100", "1 Safety"), "heading", "1 Safety"),
+            (("Pump P-100", "1 Safety"), "text", "Switch it off."),
+            (("Pump P-100", "2 Data"), "heading", "2 Data"),
+            (pressures, "heading", "2.1 Pressures"),
+            (pressures, "text", "- measured at 20 degrees\n- with water"),
+            (pressures, "table", "Name | Bar\ninlet | 2"),
+            (pressures, "text", "The end."),
         ]
+        (table,) = [block for block in document.blocks if block.kind == "table"]
+        assert (table.caption, table.header_lines) == ("Table 1: Pressures", 1)
 
     def test_an_error_names_the_file_and_the_reason(
         self, reader: DocumentReader, tmp_path: Path
@@ -131,6 +128,15 @@ def test_plain_text_needs_no_reader(tmp_path: Path) -> None:
     document = read_document(path, reader=reader)
     assert [block.text for block in document.blocks] == ["Just text"]
     assert reader.calls == 0
+
+
+def test_each_paragraph_of_a_plain_text_is_a_block() -> None:
+    document = parse_text("One.\nStill one.\n \n\n  Two.\n\n", source="a.txt")
+    assert [(b.kind, b.text) for b in document.blocks] == [
+        ("text", "One.\nStill one."),
+        ("text", "  Two."),
+    ]
+    assert parse_text(" \n\n ", source="a.txt").blocks == []
 
 
 def test_docling_reads_what_the_chosen_reader_does_not_support(tmp_path: Path) -> None:

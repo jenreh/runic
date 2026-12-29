@@ -11,6 +11,7 @@ from runic.rag.adapters.chunks import ChunkRetriever
 from runic.rag.config import RagSettings
 from runic.rag.models import Chunk
 from runic.rag.store import GraphStore
+from tests._backends import rag_connection
 from tests.runic.rag.fakes import FakeEmbedder
 
 pytestmark = pytest.mark.integration
@@ -30,9 +31,9 @@ CHUNKS = {
 def store(graph_driver: Any, tmp_path: Any) -> GraphStore:
     settings = RagSettings(
         embedding_dim=16,
-        backend="falkordb",
         openai_api_key="sk-test",
         cache_dir=str(tmp_path),
+        **rag_connection(graph_driver),
     )
     graph = GraphStore(graph_driver, settings)
     graph.bootstrap_schema()

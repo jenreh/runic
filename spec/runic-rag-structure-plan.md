@@ -17,7 +17,7 @@ Tick a box when the code and its tests are finished. The docs have boxes of thei
 | --- | --- | --- | --- |
 | 1 | Rename "passage" to "chunk" | 1 to 5 | Done, committed |
 | 2 | Port for readers and the Docling adapter | 6 to 20 | Done, committed |
-| 3 | Blocks, elements, next links, table headers | 21 to 28, 76 | Open |
+| 3 | Blocks, elements, next links, table headers | 21 to 28, 76 | Done, not committed |
 | 4 | Reliable extraction, with and without an ontology | 29 to 41 | Open |
 | 5 | Embedding text, metadata, versions, outdated documents | 42 to 44, 55 to 57, 62, 63, 66 to 68, 70 | Open |
 | 6 | Annexes, own relations, suggestions from an ontology | 58 to 61, 64, 65, 69 | Open |
@@ -75,6 +75,43 @@ Tick a box when the code and its tests are finished. The docs have boxes of thei
 - [x] Simplify the code, then `task format`, `task lint`, `task typecheck`, all tests with the embedded FalkorDB (3,396 passed, coverage 92%), the docs build and the secret scan
 - [x] `task security` without a finding (20)
 
+## Phase 3: blocks, elements, next links and table headers
+
+### Blocks and layout rules
+
+- [x] `domain.py`: new fields of `Block`, the kinds `heading` and `figure`, `Chunk.blocks` (21, 22, 25)
+- [x] `layout.py`: one block for each heading, paragraph, list, table and figure (22)
+- [x] `layout.py`: a table that continues on the next page gets the caption and the header of the first part (24)
+- [x] `parse_text`: one block for each paragraph (12)
+
+### Chunks
+
+- [x] `BlockChunker` joins paragraphs of one section and page, and keeps tables and figures apart (23)
+- [x] Each part of a table starts with its caption and all header lines (24)
+- [x] No heading line in the text of a chunk, but in the input of a chunker that only sees text (26)
+- [x] `locate_chunks` finds the first and the last block of a chunk (25)
+
+### Graph
+
+- [x] `build_content`: sections from heading blocks, `ContentElement`, `HAS_ELEMENT`, `NEXT_ELEMENT`, `NEXT_SECTION` (22, 25)
+- [x] `write_content` and `remove_document` (76)
+- [x] `models.py`, `ontology.py`, `_templates.py`, exports, reserved names in `ontology_file.py` (76)
+- [x] `gaps.py`: elements without a parent and without a chunk (76)
+
+### Wiring
+
+- [x] `ingest_table` writes one element for each table (27)
+- [x] `ingest_document(source=...)` and `ingest --source` (28)
+
+### Tests, docs and checks
+
+- [x] Success criteria 1 and 2 of the concept as one test, as far as this phase reaches. The entity comes from a fake extractor, and references follow in phase 7.
+- [x] `docs/upgrading.md`, `ontology-file.md`, `api.md`, `ingestion.md`, `configuration.md`, `docling.md`, `custom-ports.md`
+- [x] Diagrams `rag-graph-model.svg` and `ingest.svg`
+- [x] Try the changed code snippets, and ingest one PDF with Docling into the embedded FalkorDB
+- [x] Simplify the code, then all checks with the embedded FalkorDB (3,463 passed, coverage 92%), the docs build, the links and the secret scan
+- [x] All integration tests with Neo4j, Memgraph, ArcadeDB, AGE and RelateDB on 2026-12-29. They pass.
+
 ## Decisions made during the work
 
 - **Phase 2 keeps the blocks as they are today.** `layout.py` joins neighbouring text of the same section and page into one block that begins with its heading. One block for each paragraph follows in phase 3, together with the chunker that joins them again (12, 23, 26). Otherwise every short paragraph would be a chunk of its own until then.
@@ -88,16 +125,37 @@ Tick a box when the code and its tests are finished. The docs have boxes of thei
 - **The tests never use the cache of the project.** The fixture `rag_settings` has a cache folder of its own.
 - **`ingest_document(source=...)` stays in phase 3**, so `ingest --source` still reads a file as plain text until then (28).
 - **The audit leaves out one finding until it is fixed.** Pillow 13.0.0 comes with Docling and has the finding GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940) in its module `ImageMath`, which no other installed package uses. The user agreed to exclude it. The setting `ignore-until-fixed` in both `pyproject.toml` files covers the task and CI, and uv reports the finding again when a fixed version exists. Then update Pillow and remove the setting (20).
+- **`header_lines` is 1 by default.** Then an existing `Block(kind="table")` keeps repeating its first line. A table without a known header repeats its first line too, because a value without the name of its column is worse than one line twice (21, 24).
+- **A header that is longer than a whole chunk is not repeated.** Otherwise each part would hold little else (24).
+- **A table continues on the next page** if it follows directly, has the same number of columns, and has neither a caption nor a header of its own. In all other cases runic does not guess (24).
+- **The items of a list are one element**, because a single item often says nothing without the others (22).
+- **A chunk belongs to every section and page of its blocks.** With `BlockChunker` this is always one. A chunk of a chunker that only sees text can begin in one section and end in another, and then both lead to it (25).
+- **A figure without a caption does not cut the text around it.** PDF files have many small pictures, e.g. logos (23).
+- **The blocks are part of `text_hash` from this phase on**, because a changed block with the same chunks would leave old elements in the graph. The version number of the structure follows in phase 5 (44).
+- **The check for chunks whose extraction has failed follows in phase 4**, because only phase 4 writes `extraction_status`. All reserved names of requirement 76 are added now, and `elements` too, because `ContentDocument` gets a relation with this name (76).
+- **Without an ontology file, the text of a chunk still has the headings.** `ParagraphChunker` only sees text and stays the default there until phase 4 (26, 31).
+- **The element of a table from `ingest_rows` holds the text of all rows**, and its chunks hold the parts (27).
+- **A splitter that does not set `Chunk.blocks` still works.** runic then looks for the text of its chunks, as for a chunker that only sees text (25).
+- **`many_things` is a reserved name too.** It is a field of `ContentDocument` that was missing in the list, and a test now compares the list with the classes (76).
+- **The tests of `runic.rag` use the database under test.** Nine test files named FalkorDB in their settings, so they had never run on another database. `rag_connection()` in `tests/_backends.py` gives the right settings now.
+- **Rules for Cypher on AGE.** A map in `SET n += ...` must be a variable, so write `WITH $fields AS given` before it. A variable must not have the name of the property in `{id: id}`. `test_portable_cypher.py` checks both, because CI only tests FalkorDB. Before this, corrections and the removal of a document with shared values failed on AGE.
+- **Neo4j gets the plain words of a question too**, as RelateDB does. It read `PS-7:` as the name of a field and found nothing.
+- **The word search without an index leaves out signs and common words**, as the search for chunks does. Before this, `PS-7?` found nothing on Memgraph, ArcadeDB and AGE.
+- **`all` is no reserved name for RelateDB any more.** Version 1.7.0 accepts it.
+- **The address of Neo4j and Memgraph decides about TLS**, as the user decided on 2026-12-29. `bolt://`, `neo4j://` and no address mean no TLS. An address without a scheme changes nothing, so Neo4j keeps TLS and Memgraph stays without it. `docs/upgrading.md` has the note. The commit needs a `BREAKING CHANGE:` footer for this.
 - **Runewright is changed only in a git worktree**, because another chat works in its main checkout.
 
 ## Todos for later phases
 
-- Phase 3: change `ingest.svg` and `rag-graph-model.svg` again, because the new nodes belong there.
+- Phase 4: add the check for chunks whose extraction has `failed` to `gaps.py` (76).
+- Phase 8: write the description of a figure to its element and its chunk, and list a figure without any text in `left_out` (46 to 48).
+- After the commit of phase 3: update `spec/docs/`, which another chat wrote. The glossary, the roadmap, the building blocks and the decision 0020 say that elements are only planned.
+- Phase 12: Runewright needs the new reserved names, including `elements` and `many_things`.
 - Phase 11: raise the lower bound `runic-py[graphrag]>=0.11.0` in `packages/runic-rag-docling/pyproject.toml` to the new version of runic before the last release of the add-on.
 
 ## Not checked yet
 
-- The tests against Neo4j, Memgraph, ArcadeDB, AGE and RelateDB have not run since phase 1, because Docker was not running. Run them before the pull request.
+- The two Neptune backends need an AWS account and are not tested.
 - Phase 1 changed the words in the prompts for the model. The effect on the quality of the answers is not measured. This belongs to the evaluation in phase 11.
 - The server mode was only tested against a server in the tests, never against a real `docling-serve`.
 - Docling has only converted two small PDF files in this work. Try real manuals before the release.

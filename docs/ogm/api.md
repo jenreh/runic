@@ -719,7 +719,7 @@ Extends `Neo4jDialect`.
 - fulltext and vector search with `MATCH` + `SEARCH`; index names as on Neo4j
 - `orders_fulltext_in_with` — `True`: the clause promises no order, so the
   builder ranks fulltext hits in the `WITH` stage
-- `reserved_variable_names` — adds `all`, `distinct` and `not`
+- `reserved_variable_names` — adds `distinct` and `not`
 
 ### create_driver
 

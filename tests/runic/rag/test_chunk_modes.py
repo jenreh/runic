@@ -27,6 +27,7 @@ from runic.rag.domain import (
 )
 from runic.rag.facade import GraphRAG
 from runic.rag.ontology import Ontology
+from tests._backends import rag_connection
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
 
 pytestmark = pytest.mark.integration
@@ -80,10 +81,10 @@ def build(graph_driver: Any, tmp_path: Path) -> Any:
     def make(*, chunks: bool = True, **changes: Any) -> GraphRAG:
         settings = RagSettings(
             embedding_dim=16,
-            backend="falkordb",
             openai_api_key="sk-test",
             cache_dir=str(tmp_path),
             **changes,
+            **rag_connection(graph_driver),
         )
         ontology = Ontology.from_file(FILE)
         embedder = FakeEmbedder(16)

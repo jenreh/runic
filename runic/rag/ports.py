@@ -246,8 +246,9 @@ class Writer(Protocol):
 class BlockSplitter(Protocol):
     """A chunker that cuts the blocks of a parsed document.
 
-    A plain :class:`Chunker` only sees the joined text, so runic finds the page
-    and the section of its chunks afterwards.
+    ``Chunk.blocks`` names the blocks of each chunk.  Without it, and for a plain
+    :class:`Chunker`, which only sees the joined text, runic finds the place of the
+    chunks afterwards.
     """
 
     def split_document(self, document: ParsedDocument) -> list[Chunk]:
@@ -264,7 +265,7 @@ class ContentWriter(Protocol):
     """
 
     def write_content(self, layer: ContentLayer) -> None:
-        """Write the document, its sections and pages, and link its chunks."""
+        """Write the document, its sections, elements and pages, and link its chunks."""
         ...
 
     def write_facts(

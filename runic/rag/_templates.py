@@ -40,6 +40,7 @@ _PYTHON = {"text": "str", "number": "float", "date": "str", "yes_no": "bool"}
 _CONTENT = {
     "ContentDocument": "A document that was read.",
     "ContentSection": "A chapter or section of a document.",
+    "ContentElement": "A paragraph, a table or a figure of a document.",
     "ContentPage": "A page of a document.",
     "Chunk": "A part of a document, with its embedding.",
 }
