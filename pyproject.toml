@@ -103,7 +103,7 @@ relatedb = [
 dev = [
     "aiohttp==3.14.5",
     "anyio==4.16.0",
-    "boto3==1.45.9",
+    "boto3==1.45.10",
     "bump-my-version==1.9.1",
     "certifi==2026.11.20",
     "deepeval==4.3.7",
