@@ -37,6 +37,8 @@ if TYPE_CHECKING:
 
 __all__ = [
     "BlockSplitter",
+    "ChunkSearch",
+    "ChunkStore",
     "Chunker",
     "ContentWriter",
     "DocumentChunker",
@@ -45,8 +47,6 @@ __all__ = [
     "EntityResolver",
     "Extractor",
     "GraphStore",
-    "PassageSearch",
-    "PassageStore",
     "PdfReader",
     "QuestionReader",
     "Reranker",
@@ -304,7 +304,7 @@ class ContentWriter(Protocol):
     """
 
     def write_content(self, layer: ContentLayer) -> None:
-        """Write the document, its sections and pages, and link its passages."""
+        """Write the document, its sections and pages, and link its chunks."""
         ...
 
     def write_facts(
@@ -320,7 +320,7 @@ class ContentWriter(Protocol):
         ...
 
     def set_chunk_fields(self, ids: Sequence[str], fields: dict[str, Any]) -> None:
-        """Set the same *fields* on several passages."""
+        """Set the same *fields* on several chunks."""
         ...
 
     def document_hash(self, source: str) -> str | None:
@@ -382,49 +382,49 @@ class GraphStore(Protocol):
 
 
 @runtime_checkable
-class PassageSearch(Protocol):
-    """Finds passages for a question, optionally only those with given fields."""
+class ChunkSearch(Protocol):
+    """Finds chunks for a question, optionally only those with given fields."""
 
     def retrieve(
         self, query: str, *, top_k: int, only: Mapping[str, Any] | None = None
     ) -> RetrievalContext:
-        """Return the *top_k* passages for *query* as a context without entities."""
+        """Return the *top_k* chunks for *query* as a context without entities."""
         ...
 
 
 @runtime_checkable
-class PassageStore(Protocol):
-    """The reads of the content layer (see :mod:`runic.rag.passages`).
+class ChunkStore(Protocol):
+    """The reads of the content layer (see :mod:`runic.rag.chunks`).
 
     Separate from :class:`GraphStore`, so a store without a content layer still
     satisfies that port.
     """
 
-    def passages_by_words(
+    def chunks_by_words(
         self, words: Sequence[str], *, k: int, only: Mapping[str, Any] | None = None
     ) -> dict[str, str]:
-        """Return the *k* passages with the rarest *words*, as id → text."""
+        """Return the *k* chunks with the rarest *words*, as id → text."""
         ...
 
-    def passages_by_vector(
+    def chunks_by_vector(
         self,
         query_vec: Sequence[float],
         *,
         k: int,
         only: Mapping[str, Any] | None = None,
     ) -> list[str]:
-        """Return the ids of the *k* closest passages, best first."""
+        """Return the ids of the *k* closest chunks, best first."""
         ...
 
-    def get_passages(self, ids: Sequence[str]) -> list[ChunkHit]:
-        """Read passages by id, in the order of *ids*."""
+    def get_chunks(self, ids: Sequence[str]) -> list[ChunkHit]:
+        """Read chunks by id, in the order of *ids*."""
         ...
 
     def document_titles(self) -> list[str]:
         """Return the titles of all documents."""
         ...
 
-    def passages_around(
+    def chunks_around(
         self,
         ids: Sequence[str],
         *,
@@ -433,10 +433,10 @@ class PassageStore(Protocol):
         page: bool = False,
         section: bool = False,
     ) -> dict[str, list[str]]:
-        """Return each passage with its neighbours, in reading order."""
+        """Return each chunk with its neighbours, in reading order."""
         ...
 
-    def facts_of_passages(
+    def facts_of_chunks(
         self,
         ids: Sequence[str],
         *,
@@ -444,7 +444,7 @@ class PassageStore(Protocol):
         only_here: bool = False,
         relations: Sequence[str] = (),
     ) -> list[RelationHit]:
-        """Return relations of the things that the passages mention."""
+        """Return relations of the things that the chunks mention."""
         ...
 
 
@@ -453,7 +453,7 @@ class ThingStore(Protocol):
     """The reads of whole groups of things (see :mod:`runic.rag.list_store`)."""
 
     def document_names(self, only: Mapping[str, Any] | None = None) -> dict[str, str]:
-        """Return the title of every document with a passage that *only* allows."""
+        """Return the title of every document with a chunk that *only* allows."""
         ...
 
     def describes_one_thing_each(self) -> bool:
@@ -461,11 +461,11 @@ class ThingStore(Protocol):
         ...
 
     def document_texts(self, only: Mapping[str, Any] | None = None) -> dict[str, str]:
-        """Return the text of every document, from the passages that *only* allows."""
+        """Return the text of every document, from the chunks that *only* allows."""
         ...
 
-    def get_passages(self, ids: Sequence[str]) -> list[ChunkHit]:
-        """Read passages by id, in the order of *ids*."""
+    def get_chunks(self, ids: Sequence[str]) -> list[ChunkHit]:
+        """Read chunks by id, in the order of *ids*."""
         ...
 
     def things_of_types(
@@ -526,9 +526,9 @@ class QuestionReader(Protocol):
         ...
 
     def missing(
-        self, question: str, found: Sequence[str], passages: Sequence[str]
+        self, question: str, found: Sequence[str], chunks: Sequence[str]
     ) -> list[str]:
-        """Return the things in *passages* that belong to the list *found*."""
+        """Return the things in *chunks* that belong to the list *found*."""
         ...
 
     def misfits(self, question: str, items: Sequence[str]) -> list[int]:

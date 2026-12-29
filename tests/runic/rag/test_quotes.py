@@ -22,7 +22,7 @@ TEXT = (
         ("", ""),
         # The model copies the label that stands before the headings.
         ("Section: 4 Setup > 4.2 Valves", "4 Setup > 4.2 Valves"),
-        # Left out words come back, because the stored quote is one passage.
+        # Left out words come back, because the stored quote is one unbroken piece.
         (
             "Close the inlet valve... before you open the housing",
             "Close the inlet valve, if the pump is running, before you open the housing",

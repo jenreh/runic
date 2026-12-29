@@ -59,7 +59,7 @@ def load(rag: GraphRAG) -> None:
     for question in corrections.questions:
         print(f"  please decide: {question.item} ({question.reason})")
 
-    # Every thing leads to its passages, and every passage to its document.
+    # Every thing leads to its chunks, and every chunk to its document.
     print("Gaps:", rag.find_gaps() or "none")
 
 

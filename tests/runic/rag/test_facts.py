@@ -241,7 +241,7 @@ def test_what_is_left_out_is_reported_with_the_reason() -> None:
     assert all(item.chunk_id == "c0" for item in facts.left_out)
 
 
-def test_the_same_fact_in_two_passages_has_two_sources() -> None:
+def test_the_same_fact_in_two_chunks_has_two_sources() -> None:
     extraction = Extraction(
         entities=[_entity("GB-7", "Equipment"), _entity("hall 7", "Room")],
         relations=[_relation("GB-7", "LOCATED_IN", "hall 7", "stands in hall 7")],
@@ -364,7 +364,7 @@ def _with_attributes(*names: str) -> OntologyFile:
 
 
 def _values(spec: OntologyFile, *found: dict[str, str]) -> GraphFacts:
-    """Read one passage for each group of values of GB-7."""
+    """Read one chunk for each group of values of GB-7."""
     parts = [
         (_chunk(number=n), Extraction(entities=[_entity("GB-7", "Equipment", **v)]))
         for n, v in enumerate(found)

@@ -15,10 +15,17 @@ import re
 from itertools import pairwise
 from keyword import iskeyword
 from pathlib import Path
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    ValidationError,
+    model_validator,
+)
 
 from runic.rag.exceptions import OntologyError
 
@@ -37,12 +44,13 @@ _TYPE_NAME = re.compile(r"[A-Z][A-Za-z0-9]{1,47}")
 _RELATION_NAME = re.compile(r"[A-Z][A-Z0-9_]{1,47}")
 _FIELD_NAME = re.compile(r"[a-z][a-z0-9_]{0,47}")
 
-# Fields that runic sets itself on things, passages, documents and relations.
+# Fields that runic sets itself on things, chunks, documents and relations.
 _RUNIC_FIELDS = frozenset(
     [
         "aliases",
         "alias_text",
         "canonical_key",
+        "chunks",
         "confidence",
         "corrections",
         "created_at",
@@ -114,6 +122,12 @@ _VALUE = "value"
 
 type Status = Literal["proposed", "agreed", "rejected"]
 type AttributeType = Literal["text", "number", "date", "yes_no"]
+type _Place = Literal["document", "chunk", "thing", "relation"]
+
+
+def _current_word(place: object) -> object:
+    """Return ``chunk`` for ``passage``, its name in older files."""
+    return "chunk" if place == "passage" else place
 
 
 class _Strict(BaseModel):
@@ -133,17 +147,17 @@ class Attribute(_Strict):
 class MetadataField(Attribute):
     """A field of the project that no document states, e.g. the customer.
 
-    A document field that also applies to passages is copied to them, so that a
+    A document field that also applies to chunks is copied to them, so that a
     search can filter by it.
     """
 
-    applies_to: list[Literal["document", "passage", "thing", "relation"]] = Field(
+    applies_to: list[Annotated[_Place, BeforeValidator(_current_word)]] = Field(
         min_length=1
     )
 
 
 class ContentRules(_Strict):
-    """How passages are cut and how much text is shown around a hit.
+    """How chunks are cut and how much text is shown around a hit.
 
     ``language`` is the language of the word index.
     """
@@ -361,7 +375,7 @@ class OntologyFile(_Strict):
         return next((owner for owner in reversed(owners) if owner), None)
 
     def metadata_for(self, place: str) -> list[MetadataField]:
-        """Return the metadata fields that apply to *place*, e.g. ``passage``."""
+        """Return the metadata fields that apply to *place*, e.g. ``chunk``."""
         return [field for field in self.metadata if place in field.applies_to]
 
     def word_language(self) -> str | None:

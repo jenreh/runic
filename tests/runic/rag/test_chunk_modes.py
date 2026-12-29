@@ -1,4 +1,4 @@
-"""How every query mode uses the passages, against a real graph without a network."""
+"""How every query mode uses the chunks, against a real graph without a network."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ import pytest
 
 from runic.rag.adapters import (
     BlockChunker,
+    ChunkRetriever,
     LocalRetriever,
-    PassageRetriever,
     RRFReranker,
     TwoStageResolver,
 )
@@ -33,7 +33,7 @@ pytestmark = pytest.mark.integration
 
 FILE = Path(__file__).parent / "data" / "pump-station.ontology.yaml"
 
-# Invented texts. Each one is longer than half a chunk, so each is a passage.
+# Invented texts. Each one is longer than half the size, so each gets its own chunk.
 FILLER = " The text goes on with some words that say nothing about it." * 4
 GEARBOX = [
     "The gearbox GB-7 was built in 2019.",
@@ -77,7 +77,7 @@ def _document(source: str, title: str, texts: list[str], **more: Any) -> ParsedD
 
 @pytest.fixture
 def build(graph_driver: Any, tmp_path: Path) -> Any:
-    def make(*, passages: bool = True, **changes: Any) -> GraphRAG:
+    def make(*, chunks: bool = True, **changes: Any) -> GraphRAG:
         settings = RagSettings(
             embedding_dim=16,
             backend="falkordb",
@@ -96,8 +96,8 @@ def build(graph_driver: Any, tmp_path: Path) -> Any:
             embedder=embedder,
             resolver=TwoStageResolver(settings),
             retrievers={"local": LocalRetriever(store, embedder, settings)},
-            passages=PassageRetriever(store, embedder, settings, filters=["customer"])
-            if passages
+            chunk_search=ChunkRetriever(store, embedder, settings, filters=["customer"])
+            if chunks
             else None,
             reranker=RRFReranker(),
             synthesizer=_Echo(),
@@ -121,40 +121,40 @@ def _context(rag: GraphRAG, question: str, **options: Any) -> RetrievalContext:
     return context
 
 
-@pytest.mark.parametrize("mode", ["auto", "local", "hybrid", "passages"])
-def test_every_mode_finds_a_passage_without_any_entity(build: Any, mode: str) -> None:
+@pytest.mark.parametrize("mode", ["auto", "local", "hybrid", "chunks"])
+def test_every_mode_finds_a_chunk_without_any_entity(build: Any, mode: str) -> None:
     context = _context(build(), "When must the oil be changed?", mode=mode)
     assert any("2000 hours" in chunk.text for chunk in context.chunks)
 
 
 def test_the_best_hit_comes_with_its_neighbours_in_reading_order(build: Any) -> None:
-    rag = build(context_hits=1, top_passages=1, passages_per_document=0)
-    context = _context(rag, "When must the oil be changed?", mode="passages")
+    rag = build(context_hits=1, top_chunks=1, chunks_per_document=0)
+    context = _context(rag, "When must the oil be changed?", mode="chunks")
     assert [chunk.page for chunk in context.chunks] == [2, 3, 4]
 
 
 def test_no_neighbours_when_they_are_turned_off(build: Any) -> None:
-    rag = build(context_hits=0, top_passages=1, passages_per_document=0)
-    context = _context(rag, "When must the oil be changed?", mode="passages")
+    rag = build(context_hits=0, top_chunks=1, chunks_per_document=0)
+    context = _context(rag, "When must the oil be changed?", mode="chunks")
     assert [chunk.page for chunk in context.chunks] == [3]
 
 
 def test_a_section_can_be_the_context(build: Any) -> None:
     rag = build(
-        context_hits=1, context_section=True, top_passages=1, passages_per_document=0
+        context_hits=1, context_section=True, top_chunks=1, chunks_per_document=0
     )
-    context = _context(rag, "When must the oil be changed?", mode="passages")
+    context = _context(rag, "When must the oil be changed?", mode="chunks")
     assert [chunk.page for chunk in context.chunks] == [1, 2, 3, 4]
 
 
-def test_no_passage_is_shown_twice(build: Any) -> None:
-    context = _context(build(), "Where does GB-7 stand?", mode="passages")
+def test_no_chunk_is_shown_twice(build: Any) -> None:
+    context = _context(build(), "Where does GB-7 stand?", mode="chunks")
     ids = [chunk.id for chunk in context.chunks]
     assert len(ids) == len(set(ids))
 
 
 def test_the_facts_of_the_hits_have_names(build: Any) -> None:
-    context = _context(build(), "Where does GB-7 stand?", mode="passages")
+    context = _context(build(), "Where does GB-7 stand?", mode="chunks")
     facts = {(r.source_name, r.rel_type, r.target_name) for r in context.relations}
     assert ("GB-7", "LOCATED_IN", "hall 7") in facts
 
@@ -177,13 +177,13 @@ def test_a_filter_keeps_other_documents_out(build: Any) -> None:
     assert context.entities == []
 
 
-def test_a_filter_needs_the_passage_search(build: Any) -> None:
-    with pytest.raises(ValueError, match="passage search"):
-        build(passages=False).query("Where?", only={"source": "p3.pdf"})
+def test_a_filter_needs_the_chunk_search(build: Any) -> None:
+    with pytest.raises(ValueError, match="chunk search"):
+        build(chunks=False).query("Where?", only={"source": "p3.pdf"})
 
 
-def test_without_the_passage_search_nothing_changes(build: Any) -> None:
-    context = _context(build(passages=False), "Where does GB-7 stand?", mode="local")
+def test_without_the_chunk_search_nothing_changes(build: Any) -> None:
+    context = _context(build(chunks=False), "Where does GB-7 stand?", mode="local")
     assert context.entities
     assert all("hours" not in chunk.text for chunk in context.chunks)
 
@@ -191,5 +191,5 @@ def test_without_the_passage_search_nothing_changes(build: Any) -> None:
 def test_a_document_can_be_removed(build: Any) -> None:
     rag = build()
     assert rag.remove_document("p3.pdf") == 2
-    context = _context(rag, "Where does P-3 stand?", mode="passages")
+    context = _context(rag, "Where does P-3 stand?", mode="chunks")
     assert {chunk.source for chunk in context.chunks} == {"gb7.pdf"}

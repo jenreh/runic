@@ -32,6 +32,7 @@ from runic.rag._dialects import (
     _is_index_missing,
     _parse_bolt_uri,
 )
+from runic.rag.chunks import RELATION_COLUMNS, ChunkReads, relation_hit
 from runic.rag.config import reveal_secret
 from runic.rag.content_store import ContentWrites
 from runic.rag.correction_store import CorrectionWrites
@@ -39,7 +40,6 @@ from runic.rag.domain import ChunkHit, EntityHit, RelationHit, ScoredKey
 from runic.rag.gaps import find_gaps
 from runic.rag.list_store import ListReads
 from runic.rag.ontology import Ontology
-from runic.rag.passages import RELATION_COLUMNS, PassageReads, relation_hit
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Sequence
@@ -54,7 +54,7 @@ __all__ = ["GraphStore"]
 # The most relations that are read in one step from the things of a question.
 _MAX_FOLLOWED = 2000
 
-# Every stored field of a passage except its key and its embedding.
+# Every stored field of a chunk except its key and its embedding.
 _CHUNK_FIELDS = (
     "text",
     "source",
@@ -164,7 +164,7 @@ class _Writer(ContentWrites, CorrectionWrites):
 # ── GraphStore ─────────────────────────────────────────────────────────────────
 
 
-class GraphStore(PassageReads, ListReads):
+class GraphStore(ChunkReads, ListReads):
     """Backend-isolating graph adapter wrapping a :class:`runic.ogm.Session`.
 
     Parameters
@@ -180,7 +180,7 @@ class GraphStore(PassageReads, ListReads):
         True for an ontology file, where each relation has its own edge type.
         :meth:`expand` then follows every relation, in both directions.
     word_language:
-        Language of the word index over passages, e.g. ``german``.
+        Language of the word index over chunks, e.g. ``german``.
     """
 
     def __init__(
@@ -667,7 +667,7 @@ class GraphStore(PassageReads, ListReads):
         return scored[:k]
 
     def embedding_models(self) -> list[str]:
-        """Return the names of the models that embedded the stored passages."""
+        """Return the names of the models that embedded the stored chunks."""
         result = self._driver.execute(
             "MATCH (c:Chunk) WHERE c.embedding_model IS NOT NULL "
             "RETURN DISTINCT c.embedding_model AS model",

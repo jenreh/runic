@@ -224,7 +224,7 @@ class BlockChunker:
     A chunk never crosses a block, so it belongs to exactly one section and one
     page.  Text is cut at line ends, and every part of a table begins with the
     header of the table.  Chunks do not overlap, because a search can read the
-    passages before and after a hit from the graph.
+    chunks before and after a hit from the graph.
 
     Parameters
     ----------

@@ -1,4 +1,4 @@
-"""Tests for the pure text functions behind the passage search."""
+"""Tests for the pure text functions behind the chunk search."""
 
 from __future__ import annotations
 

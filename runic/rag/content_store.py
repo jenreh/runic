@@ -39,9 +39,9 @@ class ContentWrites(ValueWrites):
     _multi_label: bool
 
     def write_content(self, layer: ContentLayer) -> None:
-        """MERGE the document with its sections and pages, and link its passages.
+        """MERGE the document with its sections and pages, and link its chunks.
 
-        The passages themselves are written with ``add_chunk`` before.
+        The chunks themselves are written with ``add_chunk`` before.
         """
         self._merge_nodes("ContentDocument", [layer.document])
         self._merge_nodes("ContentSection", layer.sections)
@@ -187,7 +187,7 @@ class ContentWrites(ValueWrites):
         )
 
     def set_chunk_fields(self, ids: Sequence[str], fields: dict[str, Any]) -> None:
-        """Set the same *fields* on several passages, e.g. the customer."""
+        """Set the same *fields* on several chunks, e.g. the customer."""
         if fields and ids:
             self._session.execute(
                 "UNWIND $rows AS x MATCH (n:Chunk) WHERE n.id IN $ids "
@@ -206,14 +206,14 @@ class ContentWrites(ValueWrites):
     def remove_document(self, source: str) -> int:
         """Remove a document and everything that only this document supports.
 
-        The passages of the document are taken out of the source lists of the
+        The chunks of the document are taken out of the source lists of the
         relations.  A relation without a source is deleted, and so is a thing
-        that this document mentioned and that no passage mentions any more.  Other
+        that this document mentioned and that no chunk mentions any more.  Other
         things and relations lose the values that only this document states.
         What a person added by a correction stays.
         Relations that were written before runic kept source lists stay.
 
-        Returns the number of removed passages.
+        Returns the number of removed chunks.
         """
         run = self._session.execute
         params: dict[str, Any] = {"source": source}
@@ -248,7 +248,7 @@ class ContentWrites(ValueWrites):
             run(
                 "MATCH (e:Entity) WHERE e.canonical_key IN $keys "
                 "OPTIONAL MATCH (c:Chunk)-[:MENTIONS]->(e) "
-                "WITH e, count(c) AS passages WHERE passages = 0 "
+                "WITH e, count(c) AS chunks WHERE chunks = 0 "
                 "AND size(coalesce(e.corrections, [])) = 0 DETACH DELETE e",
                 {"keys": list(some)},
             )

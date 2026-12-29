@@ -1,6 +1,6 @@
 """From the extraction of a document to checked rows for the graph.
 
-:class:`FactBuilder` is a pure function of the ontology, the passages and what
+:class:`FactBuilder` is a pure function of the ontology, the chunks and what
 was found in them.  It decides which type the ends of a relation have, which
 thing a part belongs to and which value fits an attribute.  Everything that does
 not fit is left out and reported, so nothing disappears silently.
@@ -64,7 +64,7 @@ class Thing:
 
 @dataclass
 class Fact:
-    """One relation.  ``quotes`` has one entry for each passage in ``sources``."""
+    """One relation.  ``quotes`` has one entry for each chunk in ``sources``."""
 
     source: str
     rel_type: str
@@ -78,7 +78,7 @@ class Fact:
 
 @dataclass(frozen=True)
 class Mention:
-    """A passage that says something about a thing."""
+    """A chunk that says something about a thing."""
 
     chunk_id: str
     key: str
@@ -294,7 +294,7 @@ class _Document:
         chunk: Chunk,
         owners: dict[tuple[str, str], str],
     ) -> str:
-        """Add a thing, or what is new about it, and link it with the passage."""
+        """Add a thing, or what is new about it, and link it with the chunk."""
         name = self._full_name(entity.name, entity.type)
         key = self._key(entity.name, entity.type, owners)
         thing = self._things.get(key)
@@ -371,7 +371,7 @@ class _Document:
     ) -> str:
         """Return the identity of a thing.
 
-        Without a relation to an owner in the same passage, a part belongs to the
+        Without a relation to an owner in the same chunk, a part belongs to the
         subject.
         """
         full = self._full_name(name, type_name)
@@ -437,7 +437,7 @@ class _Document:
         )
 
     def _owners(self, relations: list[ExtractedRelation]) -> dict[tuple[str, str], str]:
-        """Return the owner of each part that a relation of this passage names."""
+        """Return the owner of each part that a relation of this chunk names."""
         owners: dict[tuple[str, str], str] = {}
         for r in relations:
             ends = [

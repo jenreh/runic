@@ -41,12 +41,12 @@ if TYPE_CHECKING:
     from runic.rag.domain import Answer, ParsedDocument, RetrievalContext, Subject
     from runic.rag.ports import (
         Chunker,
+        ChunkSearch,
         DocumentChunker,
         DocumentParser,
         Embedder,
         EntityResolver,
         Extractor,
-        PassageSearch,
         PdfReader,
         QuestionReader,
         Reranker,
@@ -64,9 +64,9 @@ _FULLTEXT = "fulltext"
 _LOCAL = "local"
 _HIGHLEVEL = "highlevel"
 
-# Passages for the model with an ontology file.  In the tests with three document
-# sets, 20 passages held the answer of 169 of 181 questions, and 10 of 139.
-_TYPED_PASSAGES = 20
+# Chunks for the model with an ontology file.  In the tests with three document
+# sets, 20 chunks held the answer of 169 of 181 questions, and 10 of 139.
+_TYPED_CHUNKS = 20
 
 
 class GraphRAG:
@@ -101,9 +101,9 @@ class GraphRAG:
     pdf_reader:
         Reads ``.pdf`` files in the built-in document path. Without it
         ``settings.pdf_backend`` names the adapter.
-    passages:
-        Searches the passages directly, in every query mode. Without it a query
-        only sees the passages of the entities it finds.
+    chunk_search:
+        Searches the chunks directly, in every query mode. Without it a query
+        only sees the chunks of the entities it finds.
     subject_of:
         Says what a document is about when a call names no subject. The default
         is the title of the document.
@@ -128,7 +128,7 @@ class GraphRAG:
         budget: BudgetGuard | None = None,
         document_parser: DocumentParser | None = None,
         document_chunker: DocumentChunker | None = None,
-        passages: PassageSearch | None = None,
+        chunk_search: ChunkSearch | None = None,
         subject_of: Callable[[ParsedDocument], Subject] | None = None,
         questions: QuestionReader | None = None,
         pdf_reader: PdfReader | None = None,
@@ -163,8 +163,8 @@ class GraphRAG:
             synthesizer=synthesizer,
             embedder=embedder,
             settings=settings,
-            passages=passages,
-            lists=ListService(self._store, questions, spec, passages, settings)
+            chunk_search=chunk_search,
+            lists=ListService(self._store, questions, spec, chunk_search, settings)
             if spec is not None and questions is not None
             else None,
         )
@@ -240,13 +240,13 @@ class GraphRAG:
 
         from runic.rag.adapters import (
             BlockChunker,
+            ChunkRetriever,
             FulltextRetriever,
             HighLevelRetriever,
             LocalRetriever,
             OntologyExtractor,
             OntologyQuestions,
             ParagraphChunker,
-            PassageRetriever,
             PydanticAIExtractor,
             PydanticAISynthesizer,
             RRFReranker,
@@ -255,8 +255,8 @@ class GraphRAG:
         )
 
         spec = ontology.spec
-        if settings.top_passages is None and spec is not None:
-            settings = settings.model_copy(update={"top_passages": _TYPED_PASSAGES})
+        if settings.top_chunks is None and spec is not None:
+            settings = settings.model_copy(update={"top_chunks": _TYPED_CHUNKS})
         store = cls.build_store(driver, ontology, settings)
         embedder = embedder or cls._build_embedder(settings)
         # One shared budget spans ingestion AND the query path (extraction,
@@ -296,11 +296,11 @@ class GraphRAG:
             subject_of=subject_of,
             questions=questions
             or (OntologyQuestions(settings, spec, budget=budget) if spec else None),
-            passages=PassageRetriever(
+            chunk_search=ChunkRetriever(
                 store,
                 embedder,
                 settings,
-                filters=[f.name for f in spec.metadata_for("passage")] if spec else (),
+                filters=[f.name for f in spec.metadata_for("chunk")] if spec else (),
             ),
         )
 
@@ -459,7 +459,7 @@ class GraphRAG:
         return self._ingestion.ingest_table(path, tables)
 
     def remove_document(self, source: str) -> int:
-        """Remove a document and what only it supports; return its passage count."""
+        """Remove a document and what only it supports; return its chunk count."""
         return self._ingestion.remove_document(source)
 
     def apply_corrections(self, path: str | Path) -> CorrectionReport:
@@ -473,7 +473,7 @@ class GraphRAG:
         return self._corrections.apply(load_corrections(path))
 
     def find_gaps(self) -> dict[str, int]:
-        """Return how often a thing has no text or a passage no place; empty if never.
+        """Return how often a thing has no text or a chunk no place; empty if never.
 
         See :mod:`runic.rag.gaps` for the kinds of gaps.
         """
@@ -484,7 +484,7 @@ class GraphRAG:
     ) -> Answer:
         """Answer *q* using the configured retrievers; return a cited Answer.
 
-        *only* keeps passages whose fields have these exact values, e.g.
+        *only* keeps chunks whose fields have these exact values, e.g.
         ``{"source": "manual.pdf"}``.
         """
         return self._retrieval.query(q, mode=mode, only=only)

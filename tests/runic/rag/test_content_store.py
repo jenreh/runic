@@ -62,11 +62,11 @@ def _count(store: GraphStore, cypher: str) -> int:
 
 def test_a_hit_leads_to_its_neighbours_page_and_section(store: GraphStore) -> None:
     ids = _write(store, "zero", "one", "two", "three")
-    around = store.passages_around([ids[1]], before=1, after=1)
+    around = store.chunks_around([ids[1]], before=1, after=1)
     assert around == {ids[1]: ids[:3]}
-    assert store.passages_around([ids[1]], page=True) == {ids[1]: ids[:2]}
-    assert store.passages_around([ids[1]], section=True) == {ids[1]: ids[1:]}
-    hit = store.get_passages([ids[2]])[0]
+    assert store.chunks_around([ids[1]], page=True) == {ids[1]: ids[:2]}
+    assert store.chunks_around([ids[1]], section=True) == {ids[1]: ids[1:]}
+    hit = store.get_chunks([ids[2]])[0]
     assert (hit.title, hit.section, hit.page) == ("Pump PS-7", "2 Setup", 2)
     assert store.document_titles() == ["Pump PS-7"]
 

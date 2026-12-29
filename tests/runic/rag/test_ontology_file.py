@@ -53,6 +53,14 @@ def test_the_card_names_types_relations_and_attributes() -> None:
     assert "Person" not in card
 
 
+def test_passage_is_an_older_word_for_chunk_in_a_file() -> None:
+    old = OntologyFile.model_validate(
+        _changed(lambda d: d["metadata"][0].update(applies_to=["document", "passage"]))
+    )
+    assert [field.name for field in old.metadata_for("chunk")] == ["customer"]
+    assert old.digest() == load_ontology(FILE).digest()
+
+
 def test_the_hash_ignores_comments_but_not_content() -> None:
     spec = load_ontology(FILE)
     same = OntologyFile.model_validate(yaml.safe_load(FILE.read_text()))
@@ -70,6 +78,11 @@ def test_the_hash_ignores_comments_but_not_content() -> None:
             "embedding",
         ),
         (lambda d: d["types"][0]["attributes"][1].update(name="sources"), "sources"),
+        (lambda d: d["types"][0]["attributes"][1].update(name="chunks"), "chunks"),
+        (
+            lambda d: d["types"][0]["attributes"][1].update(name="passages"),
+            "passages",
+        ),
         (lambda d: d["types"][0].update(key="missing"), "missing"),
         (lambda d: d["types"][2].update(name="Chunk"), "Chunk"),
         (lambda d: d["relations"][0].update(name="HAS_CHUNK"), "HAS_CHUNK"),

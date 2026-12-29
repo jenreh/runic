@@ -10,7 +10,7 @@ __all__ = ["StoredModelCheck"]
 
 
 class StoredModelCheck:
-    """Warn once if passages were embedded by another model.
+    """Warn once if chunks were embedded by another model.
 
     Vectors of different models cannot be compared, and nothing else fails when
     their dimensions happen to match.  A store without ``embedding_models`` is
@@ -37,7 +37,7 @@ class StoredModelCheck:
             return
         if others:
             log.warning(
-                "Passages in this graph were embedded with %s, but the current "
+                "Chunks in this graph were embedded with %s, but the current "
                 "model is %s. Search results will be wrong; ingest the documents "
                 "into a new graph.",
                 ", ".join(others),

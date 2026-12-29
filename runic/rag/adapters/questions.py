@@ -89,7 +89,7 @@ question asks for."""
 
 _FITTING = """\
 Each document is shown with its title, with things that a knowledge graph has from \
-it and with the passages that fit the question best. Choose every document that fits \
+it and with the chunks that fit the question best. Choose every document that fits \
 the question. A document fits if its text says so, also about the thing that the \
 document describes. It does not fit if it only uses a similar word for something \
 else, or if its text says the opposite. Do not use what you know from elsewhere. \
@@ -97,14 +97,14 @@ Give the numbers of the documents."""
 
 _MISSING = """\
 The question asks for a complete list. The first list was already found. Read the \
-passages and give only further things that belong to the answer and are not in the \
+chunks and give only further things that belong to the answer and are not in the \
 first list, not even in a different spelling or language. Often nothing is missing. \
 Then return an empty list."""
 
 _ALL = """\
-The question asks for a complete list. Read the passages and give every thing that \
+The question asks for a complete list. Read the chunks and give every thing that \
 belongs to the answer, each with a short name as in the text. Return an empty list if \
-the passages do not have the answer."""
+the chunks do not have the answer."""
 
 _MISFITS = """\
 The lines were already checked, and each of them fits the question. Now the list gets \
@@ -248,13 +248,13 @@ class OntologyQuestions:
         return [group for group in groups if group.lines]
 
     def missing(
-        self, question: str, found: Sequence[str], passages: Sequence[str]
+        self, question: str, found: Sequence[str], chunks: Sequence[str]
     ) -> list[str]:
-        """Return the things in *passages* that belong to the list *found*."""
+        """Return the things in *chunks* that belong to the list *found*."""
         parts = [f"Question: {question}"]
         if found:
             parts.append(_block("first_list", "\n".join(found)))
-        parts.append(_block("passages", "\n\n".join(passages)))
+        parts.append(_block("chunks", "\n\n".join(chunks)))
         instructions = (_MISSING if found else _ALL) + _DATA
         return self._ask(_Items, instructions, "\n\n".join(parts)).items
 

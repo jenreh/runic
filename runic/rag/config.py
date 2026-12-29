@@ -11,7 +11,8 @@ keyword init are also accepted via ``populate_by_name``). Defaults mirror
 from __future__ import annotations
 
 import logging
-from typing import Literal, Self
+import os
+from typing import Any, Literal, Self
 
 from dotenv import load_dotenv
 from pydantic import Field, SecretStr, model_validator
@@ -28,9 +29,17 @@ __all__ = [
 ]
 
 
+_PREFIX = "RUNIC_RAG_"
 _ANTHROPIC_MODEL = "claude-haiku-5-5"
 _LOCAL_EMBEDDING_MODEL = "BAAI/bge-m3"
 _LOCAL_EMBEDDING_DIM = 1024
+
+# Settings that have a new name.  Unknown settings are ignored, so the value of an
+# old name would get lost without a message.
+_RENAMED = {
+    "top_passages": "top_chunks",
+    "passages_per_document": "chunks_per_document",
+}
 
 
 class RagSettings(BaseSettings):
@@ -42,7 +51,7 @@ class RagSettings(BaseSettings):
     """
 
     model_config = SettingsConfigDict(
-        env_prefix="RUNIC_RAG_",
+        env_prefix=_PREFIX,
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
@@ -158,7 +167,7 @@ class RagSettings(BaseSettings):
     # ── Cost control (0 means unlimited) ────────────────────────────────────
     max_llm_calls: int = 0
     max_tokens: int = 0
-    # Further readings of a passage for what was missed; None → 1 with an ontology
+    # Further readings of a chunk for what was missed; None → 1 with an ontology
     # file, else 0.
     gleaning_passes: int | None = None
     cache_dir: str = ".cache/runic-rag"
@@ -166,10 +175,10 @@ class RagSettings(BaseSettings):
     # ── Retrieval ───────────────────────────────────────────────────────────
     max_hops: int = 2
     top_k: int = 10
-    # Passages given to the model; None → 20 with an ontology file, else top_k.
-    top_passages: int | None = None
+    # Chunks given to the model; None → 20 with an ontology file, else top_k.
+    top_chunks: int | None = None
     # Hits that every document gets first when the question names none of them.
-    passages_per_document: int = 1
+    chunks_per_document: int = 1
     # The best hits that are shown together with their neighbours.
     context_hits: int = 3
     context_before: int = 1
@@ -183,6 +192,20 @@ class RagSettings(BaseSettings):
     # Let the model choose the relations and the kind of a question in the mode
     # ``auto``. It needs an ontology file and one more model call.
     plan_questions: bool = True
+
+    @model_validator(mode="before")
+    @classmethod
+    def _reject_old_names(cls, given: dict[str, Any]) -> dict[str, Any]:
+        """Stop if a setting is given under a name that it no longer has."""
+        variables = {name.upper() for name in os.environ}
+        for old, new in _RENAMED.items():
+            variable = f"{_PREFIX}{old.upper()}"
+            if old in given or variable in variables:
+                raise ConfigError(
+                    f"The setting {old} is now called {new}. "
+                    f"Rename {variable} to {_PREFIX}{new.upper()}."
+                )
+        return given
 
     @model_validator(mode="after")
     def _default_model(self) -> Self:

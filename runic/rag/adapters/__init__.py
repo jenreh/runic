@@ -15,7 +15,7 @@ from runic.rag.adapters.embedding import OllamaEmbedder, OpenAIEmbedder
 from runic.rag.adapters.extraction import PydanticAIExtractor
 from runic.rag.adapters.local_embedding import SentenceTransformerEmbedder
 from runic.rag.adapters.ontology_extraction import OntologyExtractor
-from runic.rag.adapters.passages import PassageRetriever
+from runic.rag.adapters.chunks import ChunkRetriever
 from runic.rag.adapters.pdf import PyMuPDFReader, Pypdfium2Reader, make_pdf_reader
 from runic.rag.adapters.questions import OntologyQuestions
 from runic.rag.adapters.reranking import CrossEncoderReranker, RRFReranker
@@ -35,6 +35,7 @@ from runic.rag.adapters.synthesis import PydanticAISynthesizer
 
 __all__ = [
     "BlockChunker",
+    "ChunkRetriever",
     "CrossEncoderReranker",
     "FulltextRetriever",
     "HighLevelRetriever",
@@ -45,7 +46,6 @@ __all__ = [
     "OntologyQuestions",
     "OpenAIEmbedder",
     "ParagraphChunker",
-    "PassageRetriever",
     "PyMuPDFReader",
     "PydanticAIExtractor",
     "PydanticAISynthesizer",

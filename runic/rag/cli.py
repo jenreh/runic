@@ -77,7 +77,7 @@ def query(
     mode: str = typer.Option(
         "auto",
         "--mode",
-        help="Retrieval mode: auto, local, hybrid, passages, or list.",
+        help="Retrieval mode: auto, local, hybrid, chunks, or list.",
     ),
 ) -> None:
     """Answer a question grounded in the knowledge graph."""

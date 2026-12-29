@@ -189,7 +189,7 @@ class ChunkHit(_Frozen):
     """A source chunk returned by retrieval, with its relevance score.
 
     ``title`` is what the document is about, ``section`` holds the headings above
-    the passage, and ``page`` is ``None`` for a document without pages.
+    the chunk, and ``page`` is ``None`` for a document without pages.
     """
 
     id: str

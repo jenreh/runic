@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from runic.cypher import property_ref
-from runic.rag.passages import passage_filter
+from runic.rag.chunks import chunk_filter
 from runic.rag.text import content_words, plain_name
 
 if TYPE_CHECKING:
@@ -26,9 +26,9 @@ _MAX_NAMED = 12
 
 @dataclass(frozen=True)
 class ThingPlace:
-    """A passage that names a thing."""
+    """A chunk that names a thing."""
 
-    passage: str
+    chunk: str
     source: str
     seq: int
     quote: str
@@ -60,10 +60,10 @@ class ListReads:
         """Return every thing with one of *types*.
 
         *fields* names the attributes to read.  With *only*, places in other
-        passages are left out, and so is a thing without any place.
+        chunks are left out, and so is a thing without any place.
         """
         found = self._things("e.type IN $values", list(types), fields)
-        where, params = passage_filter("c", only)
+        where, params = chunk_filter("c", only)
         places = self._driver.execute(
             f"MATCH (c:Chunk){where} MATCH (c)-[m:MENTIONS]->(e:Entity) "
             "WHERE e.type IN $types "
@@ -71,9 +71,9 @@ class ListReads:
             "c.seq AS seq, coalesce(m.quote, '') AS quote ORDER BY source, seq, key",
             params | {"types": list(types)},
         )
-        for key, passage, source, seq, quote in places.rows:
+        for key, chunk, source, seq, quote in places.rows:
             if key in found:
-                place = ThingPlace(str(passage), str(source), int(seq or 0), str(quote))
+                place = ThingPlace(str(chunk), str(source), int(seq or 0), str(quote))
                 found[key].places.append(place)
         return [thing for thing in found.values() if thing.places or not only]
 
@@ -129,14 +129,14 @@ class ListReads:
     def document_names(self, only: Mapping[str, Any] | None = None) -> dict[str, str]:
         """Return the title of every document by its source.
 
-        With *only*, a document needs a passage with these values.
+        With *only*, a document needs a chunk with these values.
         """
-        where, params = passage_filter("c", only)
-        passages = (
+        where, params = chunk_filter("c", only)
+        chunks = (
             f"MATCH (c:Chunk){where} WITH DISTINCT c.source AS wanted " if only else ""
         )
         result = self._driver.execute(
-            f"{passages}MATCH (d:ContentDocument) "
+            f"{chunks}MATCH (d:ContentDocument) "
             f"{'WHERE d.source = wanted ' if only else ''}"
             "RETURN d.source AS source, d.title AS title ORDER BY source",
             params,
@@ -156,9 +156,9 @@ class ListReads:
     def document_texts(self, only: Mapping[str, Any] | None = None) -> dict[str, str]:
         """Return the text of every document by its source.
 
-        With *only*, passages without these values are left out.
+        With *only*, chunks without these values are left out.
         """
-        where, params = passage_filter("c", only)
+        where, params = chunk_filter("c", only)
         result = self._driver.execute(
             f"MATCH (c:Chunk){where} RETURN c.source AS source, c.text AS text "
             "ORDER BY source, c.seq",

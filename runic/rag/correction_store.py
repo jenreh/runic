@@ -88,8 +88,8 @@ class CorrectionWrites(ValueWrites):
 
     # ── Reads ───────────────────────────────────────────────────────────────
 
-    def passages_of(self, document: str) -> list[tuple[str, str, str, str]]:
-        """Return id, text, source and time of reading for each passage.
+    def chunks_of(self, document: str) -> list[tuple[str, str, str, str]]:
+        """Return id, text, source and time of reading for each chunk.
 
         *document* is the source, the title or the file name, also without its
         ending.
@@ -120,21 +120,21 @@ class CorrectionWrites(ValueWrites):
         )
         return _thing(rows[0][0]) if rows else None
 
-    def things_in(self, passages: list[str]) -> list[StoredThing]:
-        """Return the things that these passages mention."""
+    def things_in(self, chunks: list[str]) -> list[StoredThing]:
+        """Return the things that these chunks mention."""
         rows = self._rows(
             "MATCH (c:Chunk)-[m:MENTIONS]->(e:Entity) WHERE c.id IN $ids "
             "RETURN properties(e) AS e, coalesce(m.quote, '') AS quote "
             "ORDER BY e.canonical_key",
-            ids=passages,
+            ids=chunks,
         )
         found = [_thing(row[0], str(row[1])) for row in rows]
         return list({thing.key: thing for thing in found}.values())
 
     def relations(
-        self, *, keys: Iterable[str] = (), passages: Iterable[str] = ()
+        self, *, keys: Iterable[str] = (), chunks: Iterable[str] = ()
     ) -> list[StoredRelation]:
-        """Return the relations of these things and those read in these passages."""
+        """Return the relations of these things and those read in these chunks."""
         rows = self._rows(
             "MATCH (a:Entity)-[r]->(b:Entity) WHERE a.canonical_key IN $keys "
             "OR b.canonical_key IN $keys "
@@ -142,7 +142,7 @@ class CorrectionWrites(ValueWrites):
             "RETURN properties(a) AS a, type(r) AS rel, properties(b) AS b, "
             "properties(r) AS r ORDER BY a.canonical_key, rel, b.canonical_key",
             keys=list(keys),
-            ids=list(passages),
+            ids=list(chunks),
         )
         return [
             StoredRelation(_thing(r[0]), str(r[1]), _thing(r[2]), dict(r[3]))
@@ -189,19 +189,19 @@ class CorrectionWrites(ValueWrites):
             vec=vector,
         )
 
-    def link_passages(self, passages: list[str], key: str, quote: str) -> None:
-        """Link passages with a thing that a person found in them."""
+    def link_chunks(self, chunks: list[str], key: str, quote: str) -> None:
+        """Link chunks with a thing that a person found in them."""
         self._rows(
             "MATCH (c:Chunk), (e:Entity {canonical_key: $key}) WHERE c.id IN $ids "
             "MERGE (c)-[m:MENTIONS]->(e) SET m.quote = coalesce(m.quote, $quote), "
             "m.method = coalesce(m.method, 'person')",
             key=key,
-            ids=passages,
+            ids=chunks,
             quote=quote,
         )
 
     def move_mentions(self, old: str, new: str) -> None:
-        """Let all passages about one thing lead to another."""
+        """Let all chunks about one thing lead to another."""
         self._rows(
             "MATCH (c:Chunk)-[m:MENTIONS]->(:Entity {canonical_key: $old}), "
             "(e:Entity {canonical_key: $new}) MERGE (c)-[n:MENTIONS]->(e) "
@@ -261,7 +261,7 @@ class CorrectionWrites(ValueWrites):
     def retract(self, correction: str) -> None:
         """Remove an entry as a source, and what only this entry supported.
 
-        A passage that only a person linked with a fact does not support it.
+        A chunk that only a person linked with a fact does not support it.
         """
         named = "$id IN coalesce({0}.corrections, [])"
         removed = (
@@ -286,8 +286,8 @@ class CorrectionWrites(ValueWrites):
             f"{removed.format('e')}"
             "WITH e OPTIONAL MATCH (c:Chunk)-[m:MENTIONS]->(e) "
             "WHERE coalesce(m.method, '') <> 'person' "
-            "WITH e, count(c) AS passages WHERE size(e.corrections) = 0 "
-            "AND passages = 0 DETACH DELETE e",
+            "WITH e, count(c) AS chunks WHERE size(e.corrections) = 0 "
+            "AND chunks = 0 DETACH DELETE e",
             id=correction,
         )
 
@@ -342,7 +342,7 @@ def _thing(fields: Any, quote: str = "") -> StoredThing:
 def _joined(known: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
     """Return *new* with the lists of both, each entry once.
 
-    ``quotes`` has one entry for each passage in ``sources``.
+    ``quotes`` has one entry for each chunk in ``sources``.
     """
     joined = dict(new)
     for name in _LISTS:

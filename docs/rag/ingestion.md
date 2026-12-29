@@ -105,7 +105,7 @@ about, and `metadata`, e.g. the customer. See
 [Metadata](./ontology-file.md#metadata).
 
 If your own reader already knows the sections, pages and tables of a document, pass
-them as blocks. runic then stores the right section and page for every passage:
+them as blocks. runic then stores the right section and page for every chunk:
 
 ```python
 from runic.rag import Block, ParsedDocument
@@ -148,7 +148,7 @@ not raw operations. Re-ingesting identical text yields identical counts and adds
 nothing to the graph.
 
 If the text of a `source`, the model or the prompt has changed, runic replaces the old
-passages and all entities and relations that only they support. The old version stays in
+chunks and all entities and relations that only they support. The old version stays in
 the graph if a request to a model fails. If the text is empty now, runic removes the old
 version. `rag.remove_document(source)` does the same without a new ingestion.
 
@@ -327,7 +327,7 @@ Point `cache_dir` at a persistent path to make re-ingestion nearly free. The key
 holds what decides the result. For an extraction this is the provider, the model,
 the prompt and the ontology. For an embedding it is the model, the endpoint and the
 document prefix, and for a local model also the dimension. runic logs a warning if
-the graph holds passages that another embedding model wrote.
+the graph holds chunks that another embedding model wrote.
 
 **Batched embeddings (`embed_batch_size`).** Chunk and entity texts are embedded
 in one `embed_batch` request per group of `embed_batch_size` texts instead of

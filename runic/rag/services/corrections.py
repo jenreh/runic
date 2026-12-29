@@ -131,12 +131,12 @@ class _SkipError(Exception):
 
 
 class _Spot:
-    """The passages that hold the quote of an entry."""
+    """The chunks that hold the quote of an entry."""
 
     def __init__(
-        self, passages: Iterable[tuple[str, str, str, str]] = (), quote: str = ""
+        self, chunks: Iterable[tuple[str, str, str, str]] = (), quote: str = ""
     ) -> None:
-        rows = list(passages)
+        rows = list(chunks)
         self.ids = [row[0] for row in rows]
         self.documents = list(dict.fromkeys(row[2] for row in rows))
         self.readings = list(dict.fromkeys(row[3] for row in rows))
@@ -161,7 +161,7 @@ class _Run:
         self._shared = spec.metadata_for("thing")
         self._shared_on_relations = spec.metadata_for("relation")
         self._version = spec.version
-        self._passages: dict[str, list[tuple[str, str, str, str]]] = {}
+        self._chunks: dict[str, list[tuple[str, str, str, str]]] = {}
         self._before = writer.applied_corrections()
         self._decided = self._named_facts(entries)
         self._entry = StoredCorrection("", "")
@@ -244,16 +244,16 @@ class _Run:
     # ── Finding ─────────────────────────────────────────────────────────────
 
     def _spot(self, place: Place | None) -> _Spot:
-        """Return the passages with the quote; an entry without a place has none."""
+        """Return the chunks with the quote; an entry without a place has none."""
         if place is None:
             return _Spot()
-        if place.document not in self._passages:
-            self._passages[place.document] = self._writer.passages_of(place.document)
-        passages = self._passages[place.document]
-        if not passages:
+        if place.document not in self._chunks:
+            self._chunks[place.document] = self._writer.chunks_of(place.document)
+        chunks = self._chunks[place.document]
+        if not chunks:
             raise self._skip(_NO_DOCUMENT, place.document)
         for quote in (place.before + place.quote + place.after, place.quote):
-            found = [row for row in passages if flat(quote) in flat(row[1])]
+            found = [row for row in chunks if flat(quote) in flat(row[1])]
             if found:
                 return _Spot(found, place.quote)
         self._ask(_GONE, place.quote)
@@ -372,7 +372,7 @@ class _Run:
             vector=vector,
             no_longer=[label for label in before if label not in labels],
         )
-        self._writer.link_passages(spot.ids, key, spot.quote)
+        self._writer.link_chunks(spot.ids, key, spot.quote)
         if found is not None and found.key != key:
             self._join(found, key)
         return key
@@ -545,7 +545,7 @@ class _Run:
         return not set(spot.readings) <= set(self._entry.readings)
 
     def _relations_at(self, spot: _Spot, key: str) -> list[StoredRelation]:
-        return self._writer.relations(keys=[key], passages=spot.ids)
+        return self._writer.relations(keys=[key], chunks=spot.ids)
 
     def _similar(
         self, ref: RelationRef, name: str, spot: _Spot
@@ -554,7 +554,7 @@ class _Run:
         ends = plain_name(ref.start.name), plain_name(ref.end.name)
         return [
             r
-            for r in self._writer.relations(passages=spot.ids)
+            for r in self._writer.relations(chunks=spot.ids)
             if r.type == name
             and r.id not in self._decided
             and (plain_name(r.start.name), plain_name(r.end.name)) != ends

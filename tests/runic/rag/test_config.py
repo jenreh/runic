@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+from typing import Any
+
 import pytest
 
 from runic.rag.config import RagSettings, load_settings, reveal_secret
+from runic.rag.exceptions import ConfigError
 
 pytestmark = pytest.mark.usefixtures("clean_rag_env")
 
@@ -85,6 +89,45 @@ def test_extra_env_vars_ignored(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("RUNIC_RAG_TOTALLY_UNKNOWN", "x")
     # Should not raise despite the unknown variable.
     RagSettings()
+
+
+_RENAMED = [
+    ("top_passages", "top_chunks"),
+    ("passages_per_document", "chunks_per_document"),
+]
+
+
+@pytest.mark.parametrize(("old", "new"), _RENAMED)
+def test_an_old_name_is_refused_as_a_variable(
+    monkeypatch: pytest.MonkeyPatch, old: str, new: str
+) -> None:
+    monkeypatch.setenv(f"RUNIC_RAG_{old.upper()}", "5")
+    with pytest.raises(ConfigError, match=f"RUNIC_RAG_{new.upper()}"):
+        RagSettings()
+
+
+@pytest.mark.parametrize(("old", "new"), _RENAMED)
+def test_an_old_name_is_refused_in_an_env_file(
+    tmp_path: Path, old: str, new: str
+) -> None:
+    file = tmp_path / ".env"
+    file.write_text(f"RUNIC_RAG_{old.upper()}=5\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match=f"RUNIC_RAG_{new.upper()}"):
+        RagSettings(_env_file=file)
+
+
+@pytest.mark.parametrize(("old", "new"), _RENAMED)
+def test_an_old_name_is_refused_as_an_argument(old: str, new: str) -> None:
+    changes: dict[str, Any] = {old: 5}
+    with pytest.raises(ConfigError, match=new):
+        RagSettings(**changes)
+
+
+def test_a_variable_of_another_program_is_no_old_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("TOP_PASSAGES", "5")
+    assert RagSettings().top_chunks is None
 
 
 def test_load_settings_returns_settings(monkeypatch: pytest.MonkeyPatch) -> None:

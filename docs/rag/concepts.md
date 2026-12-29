@@ -17,7 +17,7 @@ chunks. Those chunks are pasted into the prompt, and the LLM writes an answer
 grounded in them.
 
 It is popular for good reasons. It is simple to build, cheap to run, and needs
-no schema — you point it at a folder and it works. For "find the passage that
+no schema — you point it at a folder and it works. For "find the text that
 talks about X" questions, nearest-neighbour search over embeddings is hard to
 beat.
 
@@ -75,7 +75,7 @@ and the typed relations between them. Those become nodes and edges:
   something the LLM has to reconstruct from disjoint snippets.
 - Every extracted entity and relation keeps a `MENTIONS` link back to the source
   **chunk** it came from. That is **provenance**: every fact in an answer is
-  traceable to the exact passage that produced it, which makes answers *citable*
+  traceable to the exact text that produced it, which makes answers *citable*
   and extraction errors *debuggable*.
 
 So the graph adds the structure vector search lacks, and the source chunks keep
@@ -122,7 +122,7 @@ The pipeline has two lanes — one to **build** the graph, one to **query** it:
 
 ![Ingestion builds the graph from text, and a query retrieves from it and returns a cited answer](../public/diagrams/ingest-query.svg)
 
-Every question also searches the passages directly and shows the text around the best
+Every question also searches the chunks directly and shows the text around the best
 hits. So a simple question gets its answer from the text, and the graph adds the
 context.
 
@@ -138,7 +138,7 @@ A short, honest contrast:
 
 - **Unit of retrieval.** Vector RAG retrieves chunks. Graph-RAG retrieves
   entities and relations *and* their source chunks — structure plus grounding.
-- **Question shape.** Vector RAG shines at single-passage lookups. Graph-RAG
+- **Question shape.** Vector RAG shines at single-chunk lookups. Graph-RAG
   adds multi-hop ("how is X connected to Y?") and benefits thematic questions by
   walking and aggregating the graph.
 - **Structure & provenance.** The graph captures relationships explicitly, and
@@ -169,5 +169,5 @@ A short, honest contrast:
 ::: info
 Corpus-level / global search — clustering the graph into communities and
 summarising whole themes — is an optional extension that is **not yet shipped**;
-today's modes are `local`, `hybrid`, `auto`, `passages`, and `list`.
+today's modes are `local`, `hybrid`, `auto`, `chunks`, and `list`.
 :::

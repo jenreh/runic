@@ -10,7 +10,7 @@ extends with dynamic subtypes.
 
 ``ContentDocument``, ``ContentSection`` and ``ContentPage`` are the content layer.
 It is the same for every ontology: each entity leads through ``MENTIONS`` to the
-passages about it, and each passage leads to its neighbours, page and section.
+chunks about it, and each chunk leads to its neighbours, page and section.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ __all__ = [
 class RelationEdge(Edge, type="RELATES_TO"):
     """Property model for a typed relation between two entities.
 
-    ``sources`` holds the ids of all passages in which the relation was read;
+    ``sources`` holds the ids of all chunks in which the relation was read;
     ``source_chunk`` is the last of them.
     """
 
@@ -52,9 +52,9 @@ class RelationEdge(Edge, type="RELATES_TO"):
 class FactEdge(Edge, type="FACT"):
     """Base class of the relations of an ontology file, each with its own type.
 
-    ``sources`` holds the ids of the passages in which the relation was read, with
+    ``sources`` holds the ids of the chunks in which the relation was read, with
     the text of each in ``quotes``. ``documents`` holds the sources of these
-    passages. A generated package has one subclass for each relation of its file.
+    chunks. A generated package has one subclass for each relation of its file.
     """
 
     rel_type: str | None = None
@@ -74,7 +74,7 @@ class FactEdge(Edge, type="FACT"):
 
 
 class Mention(Edge, type="MENTIONS"):
-    """Leads from a passage to an entity, and back from the entity to its text."""
+    """Leads from a chunk to an entity, and back from the entity to its text."""
 
     quote: str | None = None
     method: str | None = None
@@ -107,7 +107,7 @@ class Entity(Node, labels=["Entity"], primary_label="Entity"):
     created_at: str | None = None
     updated_at: str | None = None
 
-    passages: list[Chunk] = Relation(
+    chunks: list[Chunk] = Relation(
         relationship="MENTIONS",
         direction="INCOMING",
         target="Chunk",
@@ -122,10 +122,10 @@ class Entity(Node, labels=["Entity"], primary_label="Entity"):
 
 
 class Chunk(Node, labels=["Chunk"], primary_label="Chunk"):
-    """A persisted passage of a document and the entities it mentions.
+    """A persisted part of a document and the entities it mentions.
 
-    ``title`` is what the document is about, because a passage alone often says
-    only "the device".  ``section_path`` holds the headings above the passage and
+    ``title`` is what the document is about, because a chunk alone often says
+    only "the device".  ``section_path`` holds the headings above the chunk and
     ``page`` is empty for a document without pages.
     """
 
@@ -181,7 +181,7 @@ class ContentDocument(
     pages: list[ContentPage] = Relation(
         relationship="HAS_PAGE", direction="OUTGOING", target="ContentPage"
     )
-    passages: list[Chunk] = Relation(
+    chunks: list[Chunk] = Relation(
         relationship="HAS_CHUNK", direction="OUTGOING", target="Chunk"
     )
 
@@ -199,7 +199,7 @@ class ContentSection(Node, labels=["ContentSection"], primary_label="ContentSect
     sections: list[ContentSection] = Relation(
         relationship="HAS_SECTION", direction="OUTGOING", target="ContentSection"
     )
-    passages: list[Chunk] = Relation(
+    chunks: list[Chunk] = Relation(
         relationship="HAS_CHUNK", direction="OUTGOING", target="Chunk"
     )
 
@@ -211,7 +211,7 @@ class ContentPage(Node, labels=["ContentPage"], primary_label="ContentPage"):
     number: int
     source: str = Field(index=True)
 
-    passages: list[Chunk] = Relation(
+    chunks: list[Chunk] = Relation(
         relationship="HAS_CHUNK", direction="OUTGOING", target="Chunk"
     )
 

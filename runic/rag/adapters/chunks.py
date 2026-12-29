@@ -1,6 +1,6 @@
-"""Hybrid retrieval over the passages themselves.
+"""Hybrid retrieval over the chunks themselves.
 
-:class:`PassageRetriever` searches the passages by words and by meaning and
+:class:`ChunkRetriever` searches the chunks by words and by meaning and
 joins both rankings with Reciprocal Rank Fusion.  It needs no entity and no
 language model, so it also finds the parts of a document from which nothing was
 extracted.
@@ -27,42 +27,42 @@ if TYPE_CHECKING:
 
     from runic.rag.config import RagSettings
     from runic.rag.domain import ChunkHit
-    from runic.rag.ports import Embedder, PassageStore
+    from runic.rag.ports import ChunkStore, Embedder
 
 log = logging.getLogger(__name__)
 
-__all__ = ["PASSAGE_FILTERS", "PassageRetriever"]
+__all__ = ["CHUNK_FILTERS", "ChunkRetriever"]
 
-# How many passages the words may select before BM25 sorts them, and how many
+# How many chunks the words may select before BM25 sorts them, and how many
 # hits of each ranking are joined.
 _WORD_CANDIDATES = 200
 _FUSED_CANDIDATES = 60
 _KEPT_QUESTIONS = 32
 
-PASSAGE_FILTERS = frozenset({"source", "title", "kind", "language", "page"})
-"""Fields of a passage that every graph has and that a search can filter by."""
+CHUNK_FILTERS = frozenset({"source", "title", "kind", "language", "page"})
+"""Fields of a chunk that every graph has and that a search can filter by."""
 
 
-class PassageRetriever:
-    """Finds passages by words and by meaning.
+class ChunkRetriever:
+    """Finds chunks by words and by meaning.
 
     Parameters
     ----------
     store:
-        The passage reads of the graph store.
+        The chunk reads of the graph store.
     embedder:
         Embeds the question for the vector search.
     settings:
-        ``passages_per_document`` is the number of hits that every document gets
+        ``chunks_per_document`` is the number of hits that every document gets
         first when the question names none of them.
     filters:
-        Further passage fields that ``only`` accepts, e.g. the metadata of an
+        Further chunk fields that ``only`` accepts, e.g. the metadata of an
         ontology file.
     """
 
     def __init__(
         self,
-        store: PassageStore,
+        store: ChunkStore,
         embedder: Embedder,
         settings: RagSettings,
         *,
@@ -72,20 +72,20 @@ class PassageRetriever:
         # A list searches each document with the same words.
         self._embed = lru_cache(maxsize=_KEPT_QUESTIONS)(embedder.embed)
         self._settings = settings
-        self._filters = PASSAGE_FILTERS | frozenset(filters)
+        self._filters = CHUNK_FILTERS | frozenset(filters)
 
     def retrieve(
         self, query: str, *, top_k: int, only: Mapping[str, Any] | None = None
     ) -> RetrievalContext:
-        """Return the *top_k* passages for *query*.
+        """Return the *top_k* chunks for *query*.
 
-        *only* keeps passages whose fields have these exact values, e.g.
+        *only* keeps chunks whose fields have these exact values, e.g.
         ``{"source": "manual.pdf"}``.
         """
         self._check_filter(only)
         rankings = [self.by_words(query, only=only), self.by_meaning(query, only=only)]
         scores = rank_scores(*rankings)
-        ranked = self._store.get_passages(fuse_ranks(*rankings))
+        ranked = self._store.get_chunks(fuse_ranks(*rankings))
         chosen = self._documents_first(query, ranked, top_k)[:top_k]
         # The order can differ from the plain score, so each hit gets a score
         # that fits its place.
@@ -94,14 +94,14 @@ class PassageRetriever:
             hit.model_copy(update={"score": top / place})
             for place, hit in enumerate(chosen, start=1)
         ]
-        log.debug("PassageRetriever: %d of %d passages", len(hits), len(ranked))
+        log.debug("ChunkRetriever: %d of %d chunks", len(hits), len(ranked))
         return RetrievalContext(query=query, chunks=hits)
 
     def by_words(
         self, query: str, *, only: Mapping[str, Any] | None = None
     ) -> list[str]:
-        """Return passage ids ranked by the words of *query*."""
-        texts = self._store.passages_by_words(
+        """Return chunk ids ranked by the words of *query*."""
+        texts = self._store.chunks_by_words(
             content_words(query), k=_WORD_CANDIDATES, only=only
         )
         return rank_bm25(texts, query)[:_FUSED_CANDIDATES]
@@ -109,8 +109,8 @@ class PassageRetriever:
     def by_meaning(
         self, query: str, *, only: Mapping[str, Any] | None = None
     ) -> list[str]:
-        """Return passage ids ranked by the meaning of *query*."""
-        return self._store.passages_by_vector(
+        """Return chunk ids ranked by the meaning of *query*."""
+        return self._store.chunks_by_vector(
             self._embed(query), k=_FUSED_CANDIDATES, only=only
         )
 
@@ -131,7 +131,7 @@ class PassageRetriever:
         documents than hits the quota would only replace good hits by weaker
         ones, so it is not used then.
         """
-        quota = self._settings.passages_per_document
+        quota = self._settings.chunks_per_document
         if quota < 1 or len({hit.source for hit in ranked}) > top_k:
             return ranked
         asked = f" {plain_name(query)} "

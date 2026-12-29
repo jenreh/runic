@@ -266,7 +266,7 @@ def test_the_package_ingests_and_answers(
 ) -> None:
     rag = _create(package, graph_driver, tmp_path)
     context = rag.query(
-        "Is the oil new?", mode="passages", only={"customer": "Acme"}
+        "Is the oil new?", mode="chunks", only={"customer": "Acme"}
     ).context
     assert "The oil is new." in {chunk.text for chunk in context.chunks}
 
@@ -283,10 +283,10 @@ def test_a_thing_leads_over_typed_classes_to_its_text(
         (machine,) = shaft.part_of
         assert isinstance(machine, models.Equipment)
         assert machine.max_pressure == 16.0
-        (passage,) = machine.passages
-        assert isinstance(passage, models.Chunk)
-        assert (passage.customer, passage.page) == ("Acme", 1)
-        assert passage.following.text == "The oil is new."
+        (chunk,) = machine.chunks
+        assert isinstance(chunk, models.Chunk)
+        assert (chunk.customer, chunk.page) == ("Acme", 1)
+        assert chunk.following.text == "The oil is new."
         ((_, edge, _),) = session.all_with_edges(
             select(models.Component)
             .traverse(models.Component.part_of, to="m", edge="r")

@@ -121,7 +121,7 @@ def _build_file_models(
                 module=module,
                 doc=f"{base.__name__} with the metadata of {spec.id}.",
             )
-            for base, place in ((ContentDocument, "document"), (Chunk, "passage"))
+            for base, place in ((ContentDocument, "document"), (Chunk, "chunk"))
             if (fields := spec.metadata_for(place))
         ]
         _FILE_MODELS[digest] = (things, content)
@@ -221,7 +221,7 @@ class Ontology:
         """Build an ontology from a checked file.
 
         *models* are the generated classes of the project, and *content_models*
-        its classes for documents and passages with their metadata.  Without
+        its classes for documents and chunks with their metadata.  Without
         *models* all these classes are created here.
         """
         if models is None:

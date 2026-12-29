@@ -42,7 +42,7 @@ relations:
   - {id: r04, name: OWNED_BY, label: {en: is owned by, de: gehört}, pairs: [[Equipment, Room]], definition: Rejected by the customer., status: rejected}
 
 metadata:
-  - {name: customer, type: text, applies_to: [document, passage]}
+  - {name: customer, type: text, applies_to: [document, chunk]}
   - {name: valid_from, type: date, applies_to: [document]}
   - {name: cost_center, type: text, applies_to: [thing]}
 

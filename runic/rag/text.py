@@ -1,7 +1,7 @@
-"""Pure text functions behind the passage search.
+"""Pure text functions behind the chunk search.
 
 A question is reduced to plain words, so no sign in it can change the meaning of
-a fulltext query.  The passages found by these words are then sorted with BM25
+a fulltext query.  The chunks found by these words are then sorted with BM25
 in Python: the scores of a fulltext index are not comparable between backends,
 and FalkorDB returns different scores for identical data in two runs.
 """

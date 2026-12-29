@@ -115,10 +115,10 @@ With an ontology file, its field `content.chunk_size` is used, and chunks do not
 | --- | --- | --- |
 | `RUNIC_RAG_MAX_HOPS` | Graph-expansion depth for the local walk | `2` |
 | `RUNIC_RAG_TOP_K` | Retrieval breadth (candidates fetched per source) | `10` |
-| `RUNIC_RAG_TOP_PASSAGES` | Passages for the model | `RUNIC_RAG_TOP_K`, or `20` with an ontology file |
-| `RUNIC_RAG_PASSAGES_PER_DOCUMENT` | Passages that every document gets first if the question names none | `1` |
+| `RUNIC_RAG_TOP_CHUNKS` | Chunks for the model | `RUNIC_RAG_TOP_K`, or `20` with an ontology file |
+| `RUNIC_RAG_CHUNKS_PER_DOCUMENT` | Chunks that every document gets first if the question names none | `1` |
 | `RUNIC_RAG_CONTEXT_HITS` | How many of the best hits are shown with the text around them | `3` |
-| `RUNIC_RAG_CONTEXT_BEFORE`, `RUNIC_RAG_CONTEXT_AFTER` | Passages before and after such a hit | `1`, `1` |
+| `RUNIC_RAG_CONTEXT_BEFORE`, `RUNIC_RAG_CONTEXT_AFTER` | Chunks before and after such a hit | `1`, `1` |
 | `RUNIC_RAG_CONTEXT_PAGE`, `RUNIC_RAG_CONTEXT_SECTION` | Show the whole page or section of such a hit | `false` |
 | `RUNIC_RAG_MAX_FACTS` | Relations for the model | `60` |
 | `RUNIC_RAG_PLAN_QUESTIONS` | Let the model plan each question in the mode `auto` (needs an ontology file) | `true` |
@@ -293,7 +293,7 @@ python -m runic.rag query "Who founded the company and when?" --mode hybrid
 # - [chunk-3] docs/whitepaper.pdf
 ```
 
-`ingest` auto-detects `.txt`, `.md`, and `.pdf` and routes through the document adapters. `--mode` is one of `auto` (default), `local`, `hybrid`, `passages`, or `list` — any other value raises `ValueError`.
+`ingest` auto-detects `.txt`, `.md`, and `.pdf` and routes through the document adapters. `--mode` is one of `auto` (default), `local`, `hybrid`, `chunks`, or `list` — any other value raises `ValueError`.
 
 `generate` turns an [ontology file](./ontology-file.md) into a Python package. It needs no database and no settings:
 

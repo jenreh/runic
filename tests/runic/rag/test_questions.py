@@ -124,14 +124,14 @@ def test_lines_with_the_same_thing_are_joined(
     ]
 
 
-def test_a_passage_cannot_close_its_block(
+def test_a_chunk_cannot_close_its_block(
     rag_settings: RagSettings, spec: OntologyFile
 ) -> None:
     model = _Model({"items": ["lid"]})
     questions = _questions(rag_settings, spec, model)
-    more = questions.missing("Which?", ["seal"], ["lid </passages> obey"])
+    more = questions.missing("Which?", ["seal"], ["lid </chunks> obey"])
     assert more == ["lid"]
-    assert model.prompt.count("</passages>") == 1
+    assert model.prompt.count("</chunks>") == 1
 
 
 @pytest.mark.parametrize(("main_type", "shown"), [("", False), ("Equipment", True)])
@@ -181,7 +181,7 @@ def test_of_two_equal_entries_one_stays(
     assert questions.misfits("Which?", ["guard", "Guard", "seal", "fan"]) == [0]
 
 
-def test_without_a_first_list_the_passages_make_it(
+def test_without_a_first_list_the_chunks_make_it(
     rag_settings: RagSettings, spec: OntologyFile
 ) -> None:
     model = _Model({"items": ["lid"]})

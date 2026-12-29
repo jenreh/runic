@@ -411,9 +411,9 @@ recognise is silently skipped:
   so it never runs. Hook a new strategy in by registering it under one of the
   four planned keys (or by composing it into one).
 
-The passages do not come from these retrievers. `RetrievalService` takes them from its
-`PassageSearch`, which `with_defaults` fills with `PassageRetriever`. If you call the
-constructor without `passages`, the passages of the found entities are used, as before.
+The chunks do not come from these retrievers. `RetrievalService` takes them from its
+`ChunkSearch`, which `with_defaults` fills with `ChunkRetriever`. If you call the
+constructor without `chunk_search`, the chunks of the found entities are used, as before.
 With an ontology file, `auto` does not run the four retrievers but follows the planned
 relations.
 

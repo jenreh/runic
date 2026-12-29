@@ -41,9 +41,9 @@ _CONTENT = {
     "ContentDocument": "A document that was read.",
     "ContentSection": "A chapter or section of a document.",
     "ContentPage": "A page of a document.",
-    "Chunk": "A passage of a document, with its embedding.",
+    "Chunk": "A part of a document, with its embedding.",
 }
-_PLACES = {"ContentDocument": "document", "Chunk": "passage"}
+_PLACES = {"ContentDocument": "document", "Chunk": "chunk"}
 
 CUSTOM = '''\
 """Code of the project. The generator writes this file once and never changes it."""
@@ -56,8 +56,8 @@ from runic.rag.domain import ParsedDocument, Subject
 def subject_of(document: ParsedDocument) -> Subject:
     """Say what a document is about.
 
-    A passage often only says "the device". The model gets this name in place of it,
-    and every passage shows it. Return ``many=True`` for a document about many things.
+    A chunk often only says "the device". The model gets this name in place of it,
+    and every chunk shows it. Return ``many=True`` for a document about many things.
     """
     return Subject(name=document.title)
 '''
@@ -162,7 +162,7 @@ def _relation_fields(spec: OntologyFile, entity_type: EntityType) -> list[str]:
 
 
 def models_source(spec: OntologyFile) -> str:
-    """Return the OGM classes for the things, the relations and the passages."""
+    """Return the OGM classes for the things, the relations and the chunks."""
     _check_names(spec)
     parts = [
         _head(spec, f"Classes of the graph {spec.id}.") + "\n"

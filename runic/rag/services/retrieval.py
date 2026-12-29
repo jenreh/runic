@@ -2,19 +2,19 @@
 
 :class:`RetrievalService` answers a natural-language query end to end:
 
-1. pick a *retrieval mode* (``local``, ``hybrid``, ``passages`` or ``auto``),
+1. pick a *retrieval mode* (``local``, ``hybrid``, ``chunks`` or ``auto``),
 2. run the retriever(s) that mode selects,
 3. fuse / rerank their contexts into a single
    :class:`~runic.rag.domain.RetrievalContext`,
-4. search the passages, and add what the graph knows about the best ones: their
+4. search the chunks, and add what the graph knows about the best ones: their
    neighbours and the relations of the things in them, and
 5. hand that context to the :class:`~runic.rag.ports.Synthesizer` for a cited
    :class:`~runic.rag.domain.Answer`.
 
-Step 4 runs in every mode when a :class:`~runic.rag.ports.PassageSearch` is
+Step 4 runs in every mode when a :class:`~runic.rag.ports.ChunkSearch` is
 wired.  It alone decides about the text of the context then, and the entity
 retrievers of step 2 only add entities and relations.  An entity search finds no
-text from which nothing was extracted, so it would push better passages out.
+text from which nothing was extracted, so it would push better chunks out.
 
 With an ontology file, the mode ``auto`` first asks a small model for a *plan*.  The
 plan names the relations that fit the question, and the graph is only followed along
@@ -40,7 +40,7 @@ from typing import TYPE_CHECKING, Any
 
 from runic.rag.domain import QuestionPlan, RetrievalContext
 from runic.rag.exceptions import ConfigError
-from runic.rag.ports import PassageStore
+from runic.rag.ports import ChunkStore
 from runic.rag.services.compat import StoredModelCheck
 
 if TYPE_CHECKING:
@@ -49,9 +49,9 @@ if TYPE_CHECKING:
     from runic.rag.config import RagSettings
     from runic.rag.domain import Answer, ChunkHit, RelationHit
     from runic.rag.ports import (
+        ChunkSearch,
         Embedder,
         GraphStore,
-        PassageSearch,
         Reranker,
         Retriever,
         Synthesizer,
@@ -96,8 +96,8 @@ class RetrievalService:
         embedder: The embedder port (held for parity / future query embedding;
             the retrievers embed internally).
         settings: Runtime configuration (``top_k`` drives retrieval breadth).
-        passages: Searches the passages directly, in every mode. Without it only
-            the passages of the found entities are used.
+        chunk_search: Searches the chunks directly, in every mode. Without it only
+            the chunks of the found entities are used.
         lists: Plans questions and answers those for a complete list or a count.
             It needs an ontology file.
     """
@@ -111,12 +111,12 @@ class RetrievalService:
         synthesizer: Synthesizer,
         embedder: Embedder,
         settings: RagSettings,
-        passages: PassageSearch | None = None,
+        chunk_search: ChunkSearch | None = None,
         lists: ListService | None = None,
     ) -> None:
         self._store = store
         self._lists = lists
-        self._passages = passages
+        self._chunk_search = chunk_search
         self._retrievers = dict(retrievers)
         self._reranker = reranker
         self._synthesizer = synthesizer
@@ -146,10 +146,10 @@ class RetrievalService:
         ``mode`` must be one of :data:`_MODES`. The chosen planner returns the
         ordered retriever names to run; their contexts are reranked and fused.
 
-        *only* keeps passages whose fields have these exact values, e.g.
+        *only* keeps chunks whose fields have these exact values, e.g.
         ``{"source": "manual.pdf"}``. An entity can belong to several documents,
         so the entity retrievers do not run then, and every relation comes from
-        one of the passages.
+        one of the chunks.
         """
         return self._retrieve(q, mode, only, self._plan(q, mode))
 
@@ -179,8 +179,8 @@ class RetrievalService:
             raise ValueError(
                 f"Unknown retrieval mode {mode!r}; expected one of {valid}"
             )
-        if only and self._passages is None:
-            raise ValueError("A filter needs the passage search, which is not wired")
+        if only and self._chunk_search is None:
+            raise ValueError("A filter needs the chunk search, which is not wired")
 
         self._model_check.run()
         if only:
@@ -189,12 +189,12 @@ class RetrievalService:
             contexts = [self._lists.facts_around(q, plan)]
         else:
             contexts = self._run_retrievers(q, planner(self, q))
-        if self._passages is not None:
+        if self._chunk_search is not None:
             contexts = [c.model_copy(update={"chunks": []}) for c in contexts]
         fused = self._fuse(q, contexts, top_k=self._settings.top_k)
-        if self._passages is not None:
-            fused = self._add_passages(
-                self._passages, fused, only, plan or QuestionPlan()
+        if self._chunk_search is not None:
+            fused = self._add_chunks(
+                self._chunk_search, fused, only, plan or QuestionPlan()
             )
         log.debug(
             "query mode=%s ran %d retriever(s) -> %d entities, %d chunks, %d relations",
@@ -206,28 +206,28 @@ class RetrievalService:
         )
         return fused
 
-    # ── Passages and what the graph knows about them ─────────────────────────
+    # ── Chunks and what the graph knows about them ───────────────────────────
 
-    def _add_passages(
+    def _add_chunks(
         self,
-        search: PassageSearch,
+        search: ChunkSearch,
         found: RetrievalContext,
         only: Mapping[str, Any] | None,
         plan: QuestionPlan,
     ) -> RetrievalContext:
-        """Return *found* with the passages for its question and their context.
+        """Return *found* with the chunks for its question and their context.
 
         The words of *plan* are searched too, because the documents can use other
         words than the question, or another language.
         """
         q = found.query
-        limit = self._settings.top_passages or self._settings.top_k
+        limit = self._settings.top_chunks or self._settings.top_k
         searches = [q, " ".join(plan.words)] if plan.words else [q]
         results = [search.retrieve(text, top_k=limit, only=only) for text in searches]
         hits = self._fuse(q, results, top_k=limit).chunks
-        if not isinstance(self._store, PassageStore):
+        if not isinstance(self._store, ChunkStore):
             return found.model_copy(update={"chunks": hits})
-        facts = self._store.facts_of_passages(
+        facts = self._store.facts_of_chunks(
             [hit.id for hit in hits],
             limit=self._settings.max_facts,
             only_here=bool(only),
@@ -241,11 +241,11 @@ class RetrievalService:
         )
 
     def _with_neighbours(
-        self, store: PassageStore, hits: list[ChunkHit]
+        self, store: ChunkStore, hits: list[ChunkHit]
     ) -> list[ChunkHit]:
         """Put the neighbours of the best hits beside them, in reading order."""
         settings = self._settings
-        near = store.passages_around(
+        near = store.chunks_around(
             [hit.id for hit in hits[: max(0, settings.context_hits)]],
             before=settings.context_before,
             after=settings.context_after,
@@ -257,7 +257,7 @@ class RetrievalService:
             for key in near.get(hit.id, [hit.id]):
                 shown.setdefault(key, hit.score)
         known = {hit.id: hit for hit in hits}
-        for hit in store.get_passages([key for key in shown if key not in known]):
+        for hit in store.get_chunks([key for key in shown if key not in known]):
             known[hit.id] = hit.model_copy(update={"score": shown[hit.id]})
         return [known[key] for key in shown if key in known]
 
@@ -278,8 +278,8 @@ class RetrievalService:
         """Hybrid mode: every available breadth strategy, fused by the reranker."""
         return list(_HYBRID_RETRIEVERS)
 
-    def _plan_passages(self, q: str) -> list[str]:  # noqa: ARG002 - signature parity
-        """Passages mode: the passage search only, without any entity search."""
+    def _plan_chunks(self, q: str) -> list[str]:  # noqa: ARG002 - signature parity
+        """Chunks mode: the chunk search only, without any entity search."""
         return []
 
     def _plan_auto(self, q: str) -> list[str]:
@@ -347,10 +347,10 @@ class RetrievalService:
     _MODES: dict[str, _Planner] = {
         _LOCAL: _plan_local,
         "hybrid": _plan_hybrid,
-        "passages": _plan_passages,
+        "chunks": _plan_chunks,
         _AUTO: _plan_auto,
-        # Without a list in the graph the passages answer the question.
-        _LIST: _plan_passages,
+        # Without a list in the graph the chunks answer the question.
+        _LIST: _plan_chunks,
     }
 
 

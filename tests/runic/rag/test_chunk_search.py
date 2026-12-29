@@ -1,4 +1,4 @@
-"""The passage search against a real graph (embedded FalkorDB by default)."""
+"""The chunk search against a real graph (embedded FalkorDB by default)."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from runic.ogm import Vector
-from runic.rag.adapters.passages import PassageRetriever
+from runic.rag.adapters.chunks import ChunkRetriever
 from runic.rag.config import RagSettings
 from runic.rag.models import Chunk
 from runic.rag.store import GraphStore
@@ -16,7 +16,7 @@ from tests.runic.rag.fakes import FakeEmbedder
 pytestmark = pytest.mark.integration
 
 # Invented texts. The names have the signs that broke the earlier search.
-PASSAGES = {
+CHUNKS = {
     "pump-1": ("pump.md", "The pump station PS-7 stands in hall 7."),
     "pump-2": ("pump.md", "PS-7: LED blinks five times when the pressure is too low."),
     "pump-3": ("pump.md", "The housing of the pump has the protection class IP 65/67."),
@@ -38,7 +38,7 @@ def store(graph_driver: Any, tmp_path: Any) -> GraphStore:
     graph.bootstrap_schema()
     embedder = FakeEmbedder(16)
     with graph.writer() as writer:
-        for seq, (key, (source, text)) in enumerate(PASSAGES.items()):
+        for seq, (key, (source, text)) in enumerate(CHUNKS.items()):
             writer.add_chunk(
                 Chunk(
                     id=key,
@@ -51,9 +51,9 @@ def store(graph_driver: Any, tmp_path: Any) -> GraphStore:
     return graph
 
 
-def _retriever(store: GraphStore, **changes: Any) -> PassageRetriever:
+def _retriever(store: GraphStore, **changes: Any) -> ChunkRetriever:
     settings = RagSettings(embedding_dim=16, openai_api_key="sk-test", **changes)
-    return PassageRetriever(store, FakeEmbedder(16), settings)
+    return ChunkRetriever(store, FakeEmbedder(16), settings)
 
 
 @pytest.mark.parametrize(
@@ -146,8 +146,8 @@ def test_a_whole_question_finds_an_entity(store: GraphStore, question: str) -> N
     assert [hit.key for hit in hits] == ["Equipment:ps 7"]
 
 
-def test_a_filter_finds_a_passage_behind_many_closer_ones(store: GraphStore) -> None:
-    """The index gives the nearest passages of all documents, and then we filter."""
+def test_a_filter_finds_a_chunk_behind_many_closer_ones(store: GraphStore) -> None:
+    """The index gives the nearest chunks of all documents, and then we filter."""
     asked = FakeEmbedder(16).embed("What has to be done after 2000 hours?")
     with store.writer() as writer:
         for seq in range(40):
@@ -160,12 +160,12 @@ def test_a_filter_finds_a_passage_behind_many_closer_ones(store: GraphStore) -> 
                     embedding=Vector(asked),
                 )
             )
-    found = store.passages_by_vector(asked, k=2, only={"source": "gear.md"})
+    found = store.chunks_by_vector(asked, k=2, only={"source": "gear.md"})
     assert found == ["gear-1"]
 
 
 def test_a_question_is_embedded_once(store: GraphStore) -> None:
-    """A list searches the passages of each document with the same words."""
+    """A list searches the chunks of each document with the same words."""
     asked: list[str] = []
 
     class Counting(FakeEmbedder):
@@ -174,7 +174,7 @@ def test_a_question_is_embedded_once(store: GraphStore) -> None:
             return super().embed(text)
 
     settings = RagSettings(embedding_dim=16, openai_api_key="sk-test")
-    search = PassageRetriever(store, Counting(16), settings)
+    search = ChunkRetriever(store, Counting(16), settings)
     for source in ("pump.md", "fan.md"):
         search.retrieve("housing", top_k=2, only={"source": source})
     assert asked == ["housing"]

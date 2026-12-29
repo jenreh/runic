@@ -146,7 +146,7 @@ def test_prompt_contains_grounding(
     assert "Jane Doe founded ACME in 1999." in prompt
 
 
-def test_the_prompt_says_where_a_passage_and_a_relation_come_from(
+def test_the_prompt_says_where_a_chunk_and_a_relation_come_from(
     monkeypatch: pytest.MonkeyPatch, rag_settings: RagSettings
 ) -> None:
     captured = _patch_agent(monkeypatch, model=TestModel(custom_output_text="ok"))
@@ -271,7 +271,7 @@ def test_budget_guard_blocks_when_exhausted(
 def test_prompt_fences_context_as_untrusted_data() -> None:
     prompt = PydanticAISynthesizer._build_prompt("q", _context())
 
-    assert prompt.index("<context>") < prompt.index("Passages:")
+    assert prompt.index("<context>") < prompt.index("Chunks:")
     assert prompt.index("[chunk:c2]") < prompt.index("</context>")
     assert "untrusted" in synthesis_module._SYSTEM_PROMPT
 

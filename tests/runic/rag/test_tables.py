@@ -144,7 +144,7 @@ def test_a_header_that_exists_twice_is_not_clear(load: Any, graph_driver: Any) -
 @pytest.mark.integration
 def test_the_rows_can_be_searched_as_text(load: Any) -> None:
     rag, _ = load()
-    context = rag.query("Which machine is loud?", mode="passages").context
+    context = rag.query("Which machine is loud?", mode="chunks").context
     (chunk,) = context.chunks
     assert "Tag: GB-7; Pressure: 16 bar; Hall: hall 7" in chunk.text
     assert "Remark: loud" in chunk.text

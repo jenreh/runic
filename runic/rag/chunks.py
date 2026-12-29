@@ -1,8 +1,8 @@
-"""Reads of the content layer: passages, their neighbours and their facts.
+"""Reads of the content layer: chunks, their neighbours and their facts.
 
-:class:`PassageReads` is the part of the graph store that searches the passages
-(``Chunk`` nodes) directly and walks from a hit to what belongs to it, e.g. the
-passage before and after it, its page, its section and the relations that were
+:class:`ChunkReads` is the part of the graph store that searches the
+``Chunk`` nodes directly and walks from a hit to what belongs to it, e.g. the
+chunk before and after it, its page, its section and the relations that were
 read in it.
 
 Every word of a question is looked up on its own.  No sign can then change the
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-__all__ = ["RELATION_COLUMNS", "PassageReads", "passage_filter", "relation_hit"]
+__all__ = ["RELATION_COLUMNS", "ChunkReads", "chunk_filter", "relation_hit"]
 
 # What a relation ``(a)-[r]->(b)`` is shown with.  Every column has an alias,
 # because Apache AGE names the columns of the result after it.
@@ -38,7 +38,7 @@ RELATION_COLUMNS = (
 )
 
 # A filter is applied after the index search, so the search must go wider.  If too
-# few hits are left even then, all passages of the filter are compared.
+# few hits are left even then, all chunks of the filter are compared.
 _FILTER_FACTOR = 8
 
 _NEIGHBOURS = {
@@ -67,10 +67,10 @@ def relation_hit(row: Sequence[Any]) -> RelationHit:
     )
 
 
-def passage_filter(
+def chunk_filter(
     variable: str, only: Mapping[str, Any] | None
 ) -> tuple[str, dict[str, Any]]:
-    """Build the WHERE clause and the parameters for a filter on passage fields."""
+    """Build the WHERE clause and the parameters for a filter on chunk fields."""
     if not only:
         return "", {}
     tests = [
@@ -81,21 +81,21 @@ def passage_filter(
     return " WHERE " + " AND ".join(tests), params
 
 
-class PassageReads:
-    """Passage search and graph context, mixed into the graph store."""
+class ChunkReads:
+    """Chunk search and graph context, mixed into the graph store."""
 
     _driver: Any
     _dialect: _Dialect | None
 
     # ── Search ──────────────────────────────────────────────────────────────
 
-    def passages_by_words(
+    def chunks_by_words(
         self, words: Sequence[str], *, k: int, only: Mapping[str, Any] | None = None
     ) -> dict[str, str]:
-        """Return the *k* passages that hold the rarest *words*, as id → text.
+        """Return the *k* chunks that hold the rarest *words*, as id → text.
 
         The text starts with the section path, because a heading often holds the
-        word that the passage itself leaves out.
+        word that the chunk itself leaves out.
         """
         if not words:
             return {}
@@ -107,7 +107,7 @@ class PassageReads:
             if not _is_index_missing(exc):
                 raise
             log.warning(
-                "Fulltext index for Chunk missing; reading all passages instead "
+                "Fulltext index for Chunk missing; reading all chunks instead "
                 "(did you call bootstrap_schema?): %s",
                 exc,
             )
@@ -121,7 +121,7 @@ class PassageReads:
         total = self._driver.execute("MATCH (c:Chunk) RETURN count(c) AS n", {})
         count = int(total.rows[0][0]) if total.rows else 0
         proc = dialect.fulltext_proc("Chunk")
-        where, params = passage_filter("node", only)
+        where, params = chunk_filter("node", only)
         if "$k" in proc:
             params["k"] = max(1, count)
         weights: dict[str, float] = defaultdict(float)
@@ -143,8 +143,8 @@ class PassageReads:
     def _scan_words(
         self, words: Sequence[str], k: int, only: Mapping[str, Any] | None
     ) -> dict[str, str]:
-        """Read all passages and compare the words in Python (every backend)."""
-        where, params = passage_filter("c", only)
+        """Read all chunks and compare the words in Python (every backend)."""
+        where, params = chunk_filter("c", only)
         result = self._driver.execute(
             f"MATCH (c:Chunk){where} "
             "RETURN c.id AS id, c.section_path AS section, c.text AS text",
@@ -164,17 +164,17 @@ class PassageReads:
         best = sorted(weights, key=lambda key: (-weights[key], key))[:k]
         return {key: texts[key] for key in best}
 
-    def passages_by_vector(
+    def chunks_by_vector(
         self,
         query_vec: Sequence[float],
         *,
         k: int,
         only: Mapping[str, Any] | None = None,
     ) -> list[str]:
-        """Return the ids of the *k* passages closest in meaning, best first."""
+        """Return the ids of the *k* chunks closest in meaning, best first."""
         if self._dialect is None or not self._dialect.native_vector:
             return self._scan_vectors(query_vec, k, only)
-        where, params = passage_filter("node", only)
+        where, params = chunk_filter("node", only)
         wide = k * _FILTER_FACTOR if only else k
         proc = self._dialect.vector_proc("Chunk", "embedding", wide)
         params["q"] = list(query_vec)
@@ -188,7 +188,7 @@ class PassageReads:
             if not _is_index_missing(exc):
                 raise
             log.warning(
-                "Vector index for Chunk missing; comparing all passages instead "
+                "Vector index for Chunk missing; comparing all chunks instead "
                 "(did you call bootstrap_schema?): %s",
                 exc,
             )
@@ -196,14 +196,14 @@ class PassageReads:
         normalize = self._dialect.normalize
         scored = [(-normalize(row[1]), str(row[0])) for row in result.rows if row[0]]
         if only and len(scored) < k:
-            # Closer passages of other documents took the places in the index search.
+            # Closer chunks of other documents took the places in the index search.
             return self._scan_vectors(query_vec, k, only)
         return [key for _, key in sorted(scored)][:k]
 
     def _scan_vectors(
         self, query_vec: Sequence[float], k: int, only: Mapping[str, Any] | None
     ) -> list[str]:
-        where, params = passage_filter("c", only)
+        where, params = chunk_filter("c", only)
         result = self._driver.execute(
             f"MATCH (c:Chunk){where} RETURN c.id AS id, c.embedding AS embedding",
             params,
@@ -215,10 +215,10 @@ class PassageReads:
         ]
         return [key for _, key in sorted(scored)][:k]
 
-    # ── From a passage to what belongs to it ────────────────────────────────
+    # ── From a chunk to what belongs to it ──────────────────────────────────
 
-    def get_passages(self, ids: Sequence[str]) -> list[ChunkHit]:
-        """Read passages by id, in the order of *ids*."""
+    def get_chunks(self, ids: Sequence[str]) -> list[ChunkHit]:
+        """Read chunks by id, in the order of *ids*."""
         if not ids:
             return []
         result = self._driver.execute(
@@ -249,7 +249,7 @@ class PassageReads:
         )
         return sorted(str(row[0]) for row in result.rows if row[0])
 
-    def passages_around(
+    def chunks_around(
         self,
         ids: Sequence[str],
         *,
@@ -258,7 +258,7 @@ class PassageReads:
         page: bool = False,
         section: bool = False,
     ) -> dict[str, list[str]]:
-        """Return each passage together with its neighbours, in reading order."""
+        """Return each chunk together with its neighbours, in reading order."""
         near: dict[str, set[str]] = {key: {key} for key in ids}
         steps = {"before": before, "after": after, "page": page, "section": section}
         for name, wanted in steps.items():
@@ -273,14 +273,14 @@ class PassageReads:
                 near[str(key)].add(str(other))
         order = {
             hit.id: (hit.seq, hit.id)
-            for hit in self.get_passages(sorted(set().union(*near.values(), ())))
+            for hit in self.get_chunks(sorted(set().union(*near.values(), ())))
         }
         return {
             key: sorted((o for o in others if o in order), key=order.__getitem__)
             for key, others in near.items()
         }
 
-    def facts_of_passages(
+    def facts_of_chunks(
         self,
         ids: Sequence[str],
         *,
@@ -290,7 +290,7 @@ class PassageReads:
     ) -> list[RelationHit]:
         """Return relations of the things that *ids* mention.
 
-        Relations that were read in one of the passages come first.  With
+        Relations that were read in one of the chunks come first.  With
         *only_here* no other relation is returned, e.g. because a filter must
         not be left through a thing that several documents share.  *relations*
         names the only relations to return; an empty list allows all.

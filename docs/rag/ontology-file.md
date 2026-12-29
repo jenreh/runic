@@ -58,7 +58,7 @@ relations:
     status: agreed
 
 metadata:
-  - {name: customer, type: text, applies_to: [document, passage]}
+  - {name: customer, type: text, applies_to: [document, chunk]}
   - {name: cost_center, type: text, applies_to: [thing]}
 
 content: {chunk_size: 1200, before: 1, after: 1, language: en}
@@ -75,7 +75,7 @@ content: {chunk_size: 1200, before: 1, after: 1, language: en}
 | `relations[].pairs` | The pairs of types that the relation may connect. |
 | `attributes` | Values of a thing or a relation. The type is `text`, `number`, `date` or `yes_no`. A number can have a `unit`. See [Numbers and units](#numbers-and-units). |
 | `metadata` | Fields of your project that no document states. See [Metadata](#metadata). |
-| `content` | How passages are cut, how much text is shown around a hit, and the language of the word index. |
+| `content` | How chunks are cut, how much text is shown around a hit, and the language of the word index. |
 | `status` | A type or relation with the status `rejected` stays in the file but is not used. |
 
 `load_ontology()` checks the file when it reads it. A wrong file raises an
@@ -151,15 +151,15 @@ without an ontology file.
 | `ContentDocument` | Source, title, language, a hash of the text and the metadata. | `HAS_SECTION`, `HAS_PAGE`, `HAS_CHUNK` |
 | `ContentSection` | A heading with its level. | `HAS_SECTION`, `HAS_CHUNK` |
 | `ContentPage` | A page, if the document has pages. | `HAS_CHUNK` |
-| `Chunk` | A passage with its embedding, section and page. | `NEXT_CHUNK`, `MENTIONS` |
+| `Chunk` | A part of the text with its embedding, section and page. | `NEXT_CHUNK`, `MENTIONS` |
 
-Every thing leads to its passages through `MENTIONS`, and this edge has the quote.
-Every relation lists the ids of its passages in `sources`, with one quote for each.
-So a search can start at a passage and use the graph, or start at a thing and read
+Every thing leads to its chunks through `MENTIONS`, and this edge has the quote.
+Every relation lists the ids of its chunks in `sources`, with one quote for each.
+So a search can start at a chunk and use the graph, or start at a thing and read
 the text.
 
 `rag.find_gaps()` checks this. It returns the number of things, relations and
-passages without their connection, and an empty dictionary if there are none.
+chunks without their connection, and an empty dictionary if there are none.
 
 runic also sets these fields on things and relations:
 
@@ -180,7 +180,7 @@ changed:
 - the version of the ontology
 - the model or its prompt
 
-runic then removes the old passages, and all facts and values that only this document
+runic then removes the old chunks, and all facts and values that only this document
 supports. If another document states another value for the same attribute, that value
 comes back. The old version is only removed after all requests to the models have
 succeeded, so it stays in the graph if a request fails. If the document has no text any
@@ -201,26 +201,27 @@ report = rag.ingest_document(
 )
 ```
 
-A field that applies to `document` and `passage` is copied to the passages, so a
-search can filter by it:
+A field that applies to `document` and `chunk` is copied to the chunks, so a
+search can filter by it. Older files say `passage` in place of `chunk`, and both mean
+the same.
 
 ```python
 rag.query("How often is the guard checked?", only={"customer": "Pump Works"})
 ```
 
-`subject` says what the document is about. A passage often only says "the device",
+`subject` says what the document is about. A chunk often only says "the device",
 and the model then uses the name of the subject. Use `Subject(name=..., many=True)`
 for a document about many things.
 
 ### Two readings and exact quotes
 
-The model reads each passage twice. The second time it is asked for what it missed, and
+The model reads each chunk twice. The second time it is asked for what it missed, and
 the things that have no relation yet are named. This doubles the calls of the model. Set
-`RUNIC_RAG_GLEANING_PASSES=0` to read each passage once.
+`RUNIC_RAG_GLEANING_PASSES=0` to read each chunk once.
 
-A fact is only written if its quote is in the passage. Small models often join two parts
+A fact is only written if its quote is in the chunk. Small models often join two parts
 of a sentence with "..." or correct a misspelled word. Then runic stores the words that
-stand in the passage. It does not accept a quote with another number, with a word more or
+stand in the chunk. It does not accept a quote with another number, with a word more or
 less, or with its parts in another order, because it could say something else.
 It also leaves a fact out if a word that it would replace is part of a name or a value of
 that fact.
@@ -278,7 +279,7 @@ report = rag.ingest_rows("machines.csv", mapping="tables.yaml")
 | `layout` | Use `columns` if the table has one thing in each column. | `rows` |
 | `delimiter` | The character between the cells of a CSV file. | Found in the header |
 
-The rows are also stored as passages, so you can search them. A column with an empty
+The rows are also stored as chunks, so you can search them. A column with an empty
 header, or with a header that exists twice, is not clear. runic does not guess its
 meaning. The report names the column, and its values are not written as facts.
 
@@ -297,16 +298,16 @@ With an ontology file, the mode `auto` first asks the model for a plan. The mode
 chooses the kind of the question and the types and relations that fit, and it can
 only choose names from the file.
 
-- **A question for a fact** is answered from the best passages. The model also reads
-  the facts along the chosen relations and the passages around the best hits.
+- **A question for a fact** is answered from the best chunks. The model also reads
+  the facts along the chosen relations and the chunks around the best hits.
 - **A question for a list or a count** is answered from the graph. Code collects all
   things of the chosen types, compares exact values and counts. The model only
   chooses the lines that fit and joins two spellings of one thing. Then it reads 30
-  passages, adds things that the graph does not have, and checks the finished list.
+  chunks, adds things that the graph does not have, and checks the finished list.
   Entries that probably do not belong there, e.g. a general term, are not deleted. You
   find them in `answer.doubtful` and at the end of the text under "Not certain".
 - **A question for the documents that fit** is answered document by document. The model
-  reads the best passages of each document and decides if the document fits. A document
+  reads the best chunks of each document and decides if the document fits. A document
   without a hit gets a search of its own, so none is skipped without notice. This is
   also used if every document describes one thing and the question asks which of these
   things fit, e.g. "Which machines have an emergency stop?".

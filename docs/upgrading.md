@@ -12,8 +12,37 @@ changes only affect `runic.rag`, except the last one.
 | --- | --- |
 | One `source` for several texts | [Changed text](#a-changed-text-replaces-the-old-one) |
 | An existing graph | [New indexes](#new-indexes-and-the-content-layer) and [names with digits](#names-with-digits-stay-apart) |
-| Tests or costs that depend on the prompt | [More text in the prompt](#passages-are-searched-directly) and [the cache](#the-cache-is-filled-again) |
+| Tests or costs that depend on the prompt | [More text in the prompt](#chunks-are-searched-directly) and [the cache](#the-cache-is-filled-again) |
+| Code or settings with the word `passage` | [One name for passage and chunk](#after-0110-one-name-for-passage-and-chunk) |
 | Two model classes with the same labels | [The class of a loaded node](#the-class-of-a-loaded-node) |
+
+## After 0.11.0: one name for passage and chunk
+
+A passage and a chunk were the same thing with two names. Now it is always a chunk. The
+labels and relations in the graph do not change, because they already used this name.
+
+| Before | Now |
+| --- | --- |
+| mode `passages` | `chunks` |
+| `RUNIC_RAG_TOP_PASSAGES`, `top_passages` | `RUNIC_RAG_TOP_CHUNKS`, `top_chunks` |
+| `RUNIC_RAG_PASSAGES_PER_DOCUMENT`, `passages_per_document` | `RUNIC_RAG_CHUNKS_PER_DOCUMENT`, `chunks_per_document` |
+| `PassageSearch`, `PassageRetriever` | `ChunkSearch`, `ChunkRetriever` |
+| `PassageStore`, `PASSAGE_FILTERS` | `ChunkStore`, `CHUNK_FILTERS` |
+| argument `passages=` of `GraphRAG`, `RetrievalService` and `ListService` | `chunk_search=` |
+| `get_passages`, `passages_around`, `passages_by_words`, `passages_by_vector`, `facts_of_passages` | `get_chunks`, `chunks_around`, `chunks_by_words`, `chunks_by_vector`, `facts_of_chunks` |
+| argument `passages` of `QuestionReader.missing` | `chunks` |
+| relation `passages` on entities, documents, sections and pages | `chunks` |
+| modules `runic.rag.passages`, `runic.rag.adapters.passages` | `runic.rag.chunks`, `runic.rag.adapters.chunks` |
+
+- If an old setting is still there, runic stops with a message that names the new one.
+- The keys of `find_gaps()` say "chunk" too, e.g. `chunks without a document`.
+- An ontology file may still say `applies_to: [passage]`. An attribute in the file cannot
+  have the name `chunks` any more.
+- The prompts for the model use the new word. So the next ingestion with an ontology file
+  asks the model again, also for texts that were cached, and replaces the stored
+  documents.
+- Run `python -m runic.rag generate` again for a generated package, because `--check`
+  reports it as outdated.
 
 ## After 0.9.1: another PDF reader
 
@@ -75,13 +104,13 @@ for number, text in pages:
     rag.ingest_text(text, source=f"manual.pdf, page {number}")
 ```
 
-## Passages are searched directly
+## Chunks are searched directly
 
 Every mode now searches the chunks by meaning and by words. The model reads the best
 `top_k` chunks and the neighbours of the best three. Before, it read only chunks of the
 found entities. So answers can change, and a question needs more input tokens. Set
 `RUNIC_RAG_CONTEXT_HITS=0` to leave the neighbours out. See
-[Retrieval & answers](./rag/retrieval.md#passages-in-every-mode).
+[Retrieval & answers](./rag/retrieval.md#chunks-in-every-mode).
 
 ## New indexes and the content layer
 

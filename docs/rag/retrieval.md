@@ -24,7 +24,7 @@ print(answer.text)
 
 ```text
 rag.query(q, *, mode="auto", only=None)
-# mode in {"auto", "local", "hybrid", "passages", "list"}
+# mode in {"auto", "local", "hybrid", "chunks", "list"}
 ```
 
 `rag.retrieve()` takes the same arguments and returns only the context, without
@@ -37,54 +37,54 @@ Any other mode raises `ValueError`. The mode `list` needs an
 
 ---
 
-## Passages in every mode
+## Chunks in every mode
 
-Every mode searches the passages directly, by meaning and by words, and joins both
-results. These passages are the text that the model reads. The graph then adds what
+Every mode searches the chunks directly, by meaning and by words, and joins both
+results. These chunks are the text that the model reads. The graph then adds what
 stands around them:
 
-1. **Neighbours.** The best three hits are shown together with the passage before and
-   the passage after them. You can also show the whole page or the whole section.
-2. **Facts.** The relations that were read in the found passages are added.
-3. **Place.** Each passage is shown with its document, its section and its page.
+1. **Neighbours.** The best three hits are shown together with the chunk before and
+   the chunk after them. You can also show the whole page or the whole section.
+2. **Facts.** The relations that were read in the found chunks are added.
+3. **Place.** Each chunk is shown with its document, its section and its page.
 
-If a question names no document, every document gets its best passage first. So a
+If a question names no document, every document gets its best chunk first. So a
 question about all documents does not only find one of them.
 
 The mode decides which entities and relations are added to that.
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `top_passages` | Passages for the model. | `top_k`, or `20` with an ontology file |
-| `passages_per_document` | Passages that every document gets first if the question names none. `0` turns it off. | `1` |
+| `top_chunks` | Chunks for the model. | `top_k`, or `20` with an ontology file |
+| `chunks_per_document` | Chunks that every document gets first if the question names none. `0` turns it off. | `1` |
 | `context_hits` | How many of the best hits are shown with the text around them. | `3` |
-| `context_before`, `context_after` | Passages before and after such a hit. | `1`, `1` |
+| `context_before`, `context_after` | Chunks before and after such a hit. | `1`, `1` |
 | `context_page`, `context_section` | Show the whole page or section of such a hit. | `false` |
 | `max_facts` | Relations for the model. | `60` |
 
 ### Search only in some documents
 
-`only` keeps the passages whose fields have exactly these values. You can use `source`
+`only` keeps the chunks whose fields have exactly these values. You can use `source`
 and every metadata field of the [ontology file](./ontology-file.md#metadata) that
-applies to passages:
+applies to chunks:
 
 ```python
 rag.query("How often is the guard checked?", only={"source": "manual.pdf"})
 ```
 
 An entity can belong to several documents. So with a filter, runic does not search for
-entities, and every relation comes from one of the found passages.
+entities, and every relation comes from one of the found chunks.
 
 ---
 
 ## The modes
 
-Each mode adds different entities and relations to the passages. They trade precision
+Each mode adds different entities and relations to the chunks. They trade precision
 and cost against recall, in increasing breadth.
 
-![Every mode searches the passages; local, hybrid and list add different things, auto chooses](../public/diagrams/rag-modes.svg)
+![Every mode searches the chunks; local, hybrid and list add different things, auto chooses](../public/diagrams/rag-modes.svg)
 
-**`passages`** adds nothing else. It needs no model call before the answer, so it is
+**`chunks`** adds nothing else. It needs no model call before the answer, so it is
 the cheapest mode and fits simple questions.
 
 **`local`** runs a single neighbourhood walk. It embeds the query, seeds a KNN
@@ -130,7 +130,7 @@ on the cue word `compare`.
 | `local` | neighbourhood walk | focused, entity-pointed questions | cheapest |
 | `hybrid` | vector + fulltext + highlevel, RRF-fused | broad, relational, thematic questions | +1 LLM call |
 | `auto` | `local` or `hybrid` per the heuristic | mixed workloads (the default) | varies |
-| `passages` | none, only the passage search | simple questions about the text | cheapest |
+| `chunks` | none, only the chunk search | simple questions about the text | cheapest |
 | `list` | all things of the chosen types | complete lists and counts, with an ontology file | several LLM calls |
 
 ### `auto` and `list` with an ontology file
@@ -139,11 +139,11 @@ With an [ontology file](./ontology-file.md), `auto` does not use the heuristic. 
 model first says whether the question asks for a fact, a list or a count, and which
 relations fit. runic then follows only these relations from the things that the
 question names, and the relations that fit the question best come first. The model also
-gives search words in the languages of the documents, and the passages are searched with
+gives search words in the languages of the documents, and the chunks are searched with
 these words too. A list or a count is answered from the graph, see
 [Questions](./ontology-file.md#questions). `mode="list"` always does the latter.
 
-If the model finds no valid plan or nothing in the graph fits, the passages answer the
+If the model finds no valid plan or nothing in the graph fits, the chunks answer the
 question. Set `RUNIC_RAG_PLAN_QUESTIONS=false` to use the heuristic again.
 
 ---
@@ -308,7 +308,7 @@ Two more settings shape the entities and relations:
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `top_k` | How many entities each retriever returns and how many survive the fuse. Without an ontology file it is also the number of passages. Higher widens recall but admits weaker hits, lowering precision. | `10` |
+| `top_k` | How many entities each retriever returns and how many survive the fuse. Without an ontology file it is also the number of chunks. Higher widens recall but admits weaker hits, lowering precision. | `10` |
 | `max_hops` | How far `local` and the thematic walk expand the entity neighbourhood. Higher reaches more related entities and relations (more recall) but pulls in more loosely-connected noise. | `2` |
 
 Raising `top_k` broadens what reaches synthesis; raising `max_hops` deepens the

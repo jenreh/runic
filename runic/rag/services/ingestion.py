@@ -257,7 +257,7 @@ class IngestionService:
         """Ingest a document that an application has already read.
 
         *subject* says what the document is about, e.g. one product.  Its name is
-        shown with every passage, because the text often only says "the device".
+        shown with every chunk, because the text often only says "the device".
         Without it ``subject_of`` decides, which uses the title by default.
         """
         document, subject = self._named(document, subject)
@@ -285,7 +285,7 @@ class IngestionService:
     def remove_document(self, source: str) -> int:
         """Remove a document and everything that no other document supports.
 
-        Returns the number of removed passages.
+        Returns the number of removed chunks.
         """
         with self._store.writer() as writer:
             if not isinstance(writer, ContentWriter):
@@ -547,7 +547,7 @@ class IngestionService:
     def _write_content(
         self, writer: Writer, works: list[_ChunkWork], layer: ContentLayer
     ) -> None:
-        """Write all passages, then the document around them if it is supported."""
+        """Write all chunks, then the document around them if it is supported."""
         for work in works:
             self._write_chunk(writer, work)
         if not isinstance(writer, ContentWriter):
@@ -555,7 +555,7 @@ class IngestionService:
         writer.write_content(layer)
         spec = self._ontology.spec
         if spec is not None:
-            shared = {f.name for f in spec.metadata_for("passage")}
+            shared = {f.name for f in spec.metadata_for("chunk")}
             fields = {n: v for n, v in layer.document.items() if n in shared}
             writer.set_chunk_fields([work.chunk.id for work in works], fields)
 

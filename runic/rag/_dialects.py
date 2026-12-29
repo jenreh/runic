@@ -4,7 +4,7 @@ Every backend-specific detail of the Graph-RAG layer lives here: the vector and
 fulltext procedure strings, the literal that stores a vector, the score
 normalisation, and the classification of "the index is missing" errors.  The
 modules that read or write the graph (:mod:`runic.rag.store`,
-:mod:`runic.rag.passages`) share this table instead of branching on the backend.
+:mod:`runic.rag.chunks`) share this table instead of branching on the backend.
 """
 
 from __future__ import annotations

@@ -1,7 +1,7 @@
-"""Finds gaps in a graph: things without a text, or passages without their place.
+"""Finds gaps in a graph: things without a text, or chunks without their place.
 
-Every thing and every relation has to lead to the passages that support it, and
-every passage to its document and its neighbours.  A search can then always go
+Every thing and every relation has to lead to the chunks that support it, and
+every chunk to its document and its neighbours.  A search can then always go
 from the graph to the text and back.
 """
 
@@ -11,32 +11,32 @@ from typing import Any
 
 __all__ = ["find_gaps"]
 
-# A thing or a relation that a person added needs no passage.
+# A thing or a relation that a person added needs no chunk.
 _BY_PERSON = "size(coalesce({0}.corrections, [])) > 0"
 
 _GAPS = {
-    "things that lead to no passage": (
+    "things that lead to no chunk": (
         "MATCH (e:Entity) OPTIONAL MATCH (e)<-[:MENTIONS]-(c:Chunk) "
-        "WITH e, count(c) AS passages "
-        f"WHERE passages = 0 AND NOT {_BY_PERSON.format('e')} RETURN count(e) AS n"
+        "WITH e, count(c) AS chunks "
+        f"WHERE chunks = 0 AND NOT {_BY_PERSON.format('e')} RETURN count(e) AS n"
     ),
     "relations without a source": (
         "MATCH (:Entity)-[r]->(:Entity) WHERE size(coalesce(r.sources, [])) = 0 "
         f"AND NOT {_BY_PERSON.format('r')} RETURN count(r) AS n"
     ),
-    "relations that lead to a missing passage": (
+    "relations that lead to a missing chunk": (
         "MATCH (:Entity)-[r]->(:Entity) UNWIND coalesce(r.sources, []) AS id "
         "WITH DISTINCT id OPTIONAL MATCH (c:Chunk {id: id}) "
-        "WITH id, count(c) AS passages WHERE passages = 0 RETURN count(id) AS n"
+        "WITH id, count(c) AS chunks WHERE chunks = 0 RETURN count(id) AS n"
     ),
-    "passages without an embedding": (
+    "chunks without an embedding": (
         "MATCH (c:Chunk) WHERE c.embedding IS NULL RETURN count(c) AS n"
     ),
-    "passages without a document": (
+    "chunks without a document": (
         "MATCH (c:Chunk) OPTIONAL MATCH (c)<-[h:HAS_CHUNK]-() "
         "WITH c, count(h) AS places WHERE places = 0 RETURN count(c) AS n"
     ),
-    "passages without the one before": (
+    "chunks without the one before": (
         "MATCH (c:Chunk) WHERE c.seq > 0 "
         "OPTIONAL MATCH (c)<-[:NEXT_CHUNK]-(b:Chunk) "
         "WITH c, count(b) AS before WHERE before = 0 RETURN count(c) AS n"

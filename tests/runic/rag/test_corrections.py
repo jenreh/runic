@@ -193,10 +193,10 @@ def test_an_added_relation_is_there_once_after_each_reading(project: _Project) -
         assert project.links("MADE_OF") == [["guard", "steel"]]
         project.read()
     project.correct()
-    ((documents, method, passages),) = project.rows(
+    ((documents, method, chunks),) = project.rows(
         "MATCH (:Component)-[r:MADE_OF]->() RETURN r.documents, r.method, size(r.sources)"
     )
-    assert (documents, method, passages) == (["docs/manual.pdf"], "person", 1)
+    assert (documents, method, chunks) == (["docs/manual.pdf"], "person", 1)
     assert project.rag.find_gaps() == {}
 
 

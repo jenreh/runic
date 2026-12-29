@@ -142,7 +142,7 @@ class _Reader:
         self,
         question: str,  # noqa: ARG002
         found: Sequence[str],
-        passages: Sequence[str],  # noqa: ARG002
+        chunks: Sequence[str],  # noqa: ARG002
     ) -> list[str]:
         self.first_list = list(found)
         return self.more
@@ -254,7 +254,7 @@ def test_the_documents_themselves_can_be_the_answer(ask: Any) -> None:
     answer = ask(reader, "Where is brass?")
     assert _names(answer) == ["GB-7"]
     assert "brass" in answer.citations[0].text
-    # Each document is shown with its title, its things and its best passages.
+    # Each document is shown with its title, its things and its best chunks.
     (block,) = [block for block in reader.blocks if block.startswith("GB-7\n")]
     assert "- brass (Material): brass" in block
     assert "The fan of GB-7 is made of brass." in block
@@ -317,7 +317,7 @@ def test_a_list_is_never_only_doubtful(ask: Any) -> None:
 
 
 @pytest.mark.integration
-def test_the_passages_alone_can_make_the_list(ask: Any) -> None:
+def test_the_chunks_alone_can_make_the_list(ask: Any) -> None:
     reader = _Reader(QuestionPlan(kind="list", types=["Room"]), wanted="nothing")
     reader.more = ["lid"]
     assert _names(ask(reader, "Which parts are painted?")) == ["lid"]
@@ -345,7 +345,7 @@ def test_a_name_that_no_line_has_is_not_used(ask: Any) -> None:
 
 
 @pytest.mark.integration
-def test_the_passages_add_what_the_graph_does_not_have(ask: Any) -> None:
+def test_the_chunks_add_what_the_graph_does_not_have(ask: Any) -> None:
     reader = _Reader(QuestionPlan(kind="list", types=["Component"]))
     reader.more = ["lid", "fan"]
     answer = ask(reader, "Which parts are there?")
@@ -370,7 +370,7 @@ def test_a_thing_that_the_question_names_is_shown_as_a_link(ask: Any) -> None:
 
 
 @pytest.mark.integration
-def test_an_empty_list_is_answered_from_the_passages(ask: Any) -> None:
+def test_an_empty_list_is_answered_from_the_chunks(ask: Any) -> None:
     answer = ask(_Reader(QuestionPlan(kind="list", types=["Room"]), wanted="nothing"))
     assert answer.items is None
     assert answer.context.chunks
@@ -448,7 +448,7 @@ def test_only_the_chosen_relations_are_followed(ask: Any) -> None:
 
 @pytest.mark.integration
 def test_the_facts_that_fit_the_question_come_first(ask: Any) -> None:
-    question, limits = "What about GB-7?", {"max_facts": 2, "top_passages": 1}
+    question, limits = "What about GB-7?", {"max_facts": 2, "top_chunks": 1}
     for word in ("brass", "S235JR"):
         plan = QuestionPlan(kind="fact", words=[word])
         context = ask(_Reader(plan), question, settings=limits).context
@@ -461,7 +461,7 @@ def test_the_words_of_the_plan_are_searched_too(ask: Any) -> None:
     context = ask(
         _Reader(plan),
         "Which cover has colour?",
-        settings={"top_passages": 2, "context_hits": 0, "passages_per_document": 0},
+        settings={"top_chunks": 2, "context_hits": 0, "chunks_per_document": 0},
     ).context
     assert any("painted" in chunk.text for chunk in context.chunks)
 
@@ -482,7 +482,7 @@ def test_without_a_chosen_relation_all_are_used(ask: Any) -> None:
 @pytest.mark.integration
 def test_other_modes_do_not_ask_for_a_plan(ask: Any) -> None:
     reader = _Reader(QuestionPlan(kind="list", types=["Material"]))
-    assert ask(reader, mode="passages").items is None
+    assert ask(reader, mode="chunks").items is None
     assert reader.titles == []
 
 
@@ -554,8 +554,8 @@ PAINTED = "The lid of P-3 is painted."
 def test_the_model_reads_every_document(
     ask: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A search returns a fixed number of passages, whatever number of documents."""
-    monkeypatch.setattr("runic.rag.adapters.passages._FUSED_CANDIDATES", 1)
+    """A search returns a fixed number of chunks, whatever number of documents."""
+    monkeypatch.setattr("runic.rag.adapters.chunks._FUSED_CANDIDATES", 1)
     reader = _Reader(QuestionPlan(kind="list", wants_documents=True))
     assert _names(ask(reader, PAINTED)) == ["GB-7", "P-3"]
     (block,) = [block for block in reader.blocks if block.startswith("GB-7\n")]
@@ -566,7 +566,7 @@ def test_the_model_reads_every_document(
 def test_documents_that_were_not_read_are_logged(
     ask: Any, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    monkeypatch.setattr("runic.rag.adapters.passages._FUSED_CANDIDATES", 1)
+    monkeypatch.setattr("runic.rag.adapters.chunks._FUSED_CANDIDATES", 1)
     plan = QuestionPlan(kind="list", wants_documents=True)
     assert _names(ask(_Reader(plan), PAINTED, settings={"max_listed": 1})) == ["P-3"]
     assert "The model reads 1 of 2 documents for a list" in caplog.text

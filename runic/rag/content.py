@@ -1,8 +1,8 @@
 """The content layer: what a document consists of, without any ontology or model.
 
 Every ingested document gets the same nodes: the document, its sections, its
-pages when it has any, and its passages in reading order.  A search can then
-walk from a passage to the text around it.  The functions here only compute the
+pages when it has any, and its chunks in reading order.  A search can then
+walk from a chunk to the text around it.  The functions here only compute the
 rows; :class:`runic.rag.content_store.ContentWrites` writes them.
 """
 
@@ -66,7 +66,7 @@ def text_hash(*parts: str) -> str:
 
 
 def section_path(headings: tuple[str, ...]) -> str:
-    """Return the headings above a passage as one line."""
+    """Return the headings above a chunk as one line."""
     return SECTION_SEPARATOR.join(headings)
 
 

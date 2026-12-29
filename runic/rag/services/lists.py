@@ -1,12 +1,12 @@
 """Complete lists and counts from the graph.
 
-A search returns the best passages, and a model that reads them forgets entries.
+A search returns the best chunks, and a model that reads them forgets entries.
 So code collects every thing of the chosen types, compares exact values and counts.
 The model only chooses the lines that fit and joins two spellings of one thing.  Then
-it reads the best passages for things that the graph does not have, and checks the
+it reads the best chunks for things that the graph does not have, and checks the
 finished list.
 
-If the question asks which documents fit, the model reads the best passages of every
+If the question asks which documents fit, the model reads the best chunks of every
 document instead.
 """
 
@@ -36,16 +36,16 @@ if TYPE_CHECKING:
     from runic.rag.config import RagSettings
     from runic.rag.list_store import ListedThing
     from runic.rag.ontology_file import OntologyFile
-    from runic.rag.ports import PassageSearch, QuestionReader, ThingStore
+    from runic.rag.ports import ChunkSearch, QuestionReader, ThingStore
 
 log = logging.getLogger(__name__)
 
 __all__ = ["ListService", "same_value"]
 
 _LINES_PER_CALL = 40
-_PASSAGES_TO_CHECK = 30
+_CHUNKS_TO_CHECK = 30
 _DOCUMENTS_PER_CALL = 4
-_PASSAGES_PER_SEARCH = 2
+_CHUNKS_PER_SEARCH = 2
 _THINGS_PER_DOCUMENT = 5
 _SHOWN_VALUES = 3
 _QUOTE_LENGTH = 160
@@ -63,15 +63,15 @@ class _Line:
     documents: set[str]
     links: list[str] = field(default_factory=list)
     values: list[str] = field(default_factory=list)
-    passage: ChunkHit | None = None
+    chunk: ChunkHit | None = None
     text: str = ""
 
     def place(self) -> tuple[str, int, int]:
         """Return where the thing stands, to sort by reading order."""
-        if self.passage is None:
+        if self.chunk is None:
             return "", 0, 0
-        at = self.passage.text.find(self.thing.name)
-        return self.passage.source, self.passage.seq, at
+        at = self.chunk.text.find(self.thing.name)
+        return self.chunk.source, self.chunk.seq, at
 
 
 class ListService:
@@ -80,13 +80,13 @@ class ListService:
     Parameters
     ----------
     store:
-        The reads of whole groups of things and of passages.
+        The reads of whole groups of things and of chunks.
     reader:
         The model that chooses and joins lines.
     spec:
         The ontology file with the types and the units of the attributes.
-    passages:
-        Finds passages for things that the graph does not have.
+    chunk_search:
+        Finds chunks for things that the graph does not have.
     settings:
         ``max_listed`` is the number of things that the model reads at most.
     """
@@ -96,13 +96,13 @@ class ListService:
         store: ThingStore,
         reader: QuestionReader,
         spec: OntologyFile,
-        passages: PassageSearch | None,
+        chunk_search: ChunkSearch | None,
         settings: RagSettings,
     ) -> None:
         self._store = store
         self._reader = reader
         self._spec = spec
-        self._passages = passages
+        self._chunk_search = chunk_search
         self._settings = settings
         # Two types can have an attribute with the same name and different units.
         shared = spec.metadata_for("thing")
@@ -178,10 +178,10 @@ class ListService:
         lines = self._collect(question, plan, only, titles)
         chosen = self._choose(question, lines)
         found = self._join(question, plan, chosen, titles) if chosen else []
-        shown = [line.passage for line in chosen if line.passage is not None]
+        shown = [line.chunk for line in chosen if line.chunk is not None]
         if plan.at_least == 1:
-            more, passages = self._add_missing(question, plan, only, found)
-            found, shown = [*found, *more], [*shown, *passages]
+            more, chunks = self._add_missing(question, plan, only, found)
+            found, shown = [*found, *more], [*shown, *chunks]
         log.debug(
             "List: %d things, %d chosen, %d items", len(lines), len(chosen), len(found)
         )
@@ -203,16 +203,16 @@ class ListService:
         plan: QuestionPlan,
         only: Mapping[str, Any] | None,
     ) -> Answer | None:
-        """Let the model read the best passages of every document."""
+        """Let the model read the best chunks of every document."""
         titles = {
             source: title
             for source, title in self._store.document_names(only).items()
             if not plan.about or title in plan.about
         }
         words = " ".join(plan.words)
-        passages = self._best_passages([question, words], only, list(titles))
+        chunks = self._best_chunks([question, words], only, list(titles))
         things = self._best_things(" ".join([question, words]), plan, only)
-        sources = [s for s in titles if s in passages or s in things]
+        sources = [s for s in titles if s in chunks or s in things]
         if len(sources) < len(titles):
             log.warning(
                 "The model reads %d of %d documents for a list",
@@ -224,7 +224,7 @@ class ListService:
                 [
                     titles[source],
                     *things.get(source, []),
-                    *(f"\n{c.section}\n{c.text}" for c in passages.get(source, [])),
+                    *(f"\n{c.section}\n{c.text}" for c in chunks.get(source, [])),
                 ]
             )
             for source in sources
@@ -243,37 +243,37 @@ class ListService:
             for n in sorted(numbers)
         ]
         items = [ListItem(name=titles[s], documents=[titles[s]]) for s in fitting]
-        shown = [chunk for s in fitting for chunk in passages.get(s, [])[:1]]
+        shown = [chunk for s in fitting for chunk in chunks.get(s, [])[:1]]
         return _to_answer(question, items, shown) if items else None
 
-    def _best_passages(
+    def _best_chunks(
         self,
         searches: Sequence[str],
         only: Mapping[str, Any] | None,
         sources: Sequence[str],
     ) -> dict[str, list[ChunkHit]]:
-        """Return the best passages of each document for all *searches*.
+        """Return the best chunks of each document for all *searches*.
 
-        A search returns a fixed number of passages, so a document without a hit
+        A search returns a fixed number of chunks, so a document without a hit
         gets a search of its own, up to ``max_listed`` documents.
         """
-        if self._passages is None:
+        if self._chunk_search is None:
             return {}
         limit = self._settings.max_listed
         best: dict[str, dict[str, ChunkHit]] = {}
         searches = list(filter(None, searches))
         for text in searches:
-            found = self._passages.retrieve(text, top_k=limit, only=only)
+            found = self._chunk_search.retrieve(text, top_k=limit, only=only)
             taken: Counter[str] = Counter()
             for hit in found.chunks:
                 taken[hit.source] += 1
-                if taken[hit.source] <= _PASSAGES_PER_SEARCH:
+                if taken[hit.source] <= _CHUNKS_PER_SEARCH:
                     best.setdefault(hit.source, {})[hit.id] = hit
         found_in = sum(source in best for source in sources)
         for source in [s for s in sources if s not in best][: max(0, limit - found_in)]:
-            found = self._passages.retrieve(
+            found = self._chunk_search.retrieve(
                 " ".join(searches),
-                top_k=_PASSAGES_PER_SEARCH,
+                top_k=_CHUNKS_PER_SEARCH,
                 only={**(only or {}), "source": source},
             )
             if found.chunks:
@@ -451,17 +451,17 @@ class ListService:
             )
             for line in lines
         ]
-        ids = list(dict.fromkeys(place.passage for place in first if place))
-        passages = {hit.id: hit for hit in self._store.get_passages(ids)}
+        ids = list(dict.fromkeys(place.chunk for place in first if place))
+        chunks = {hit.id: hit for hit in self._store.get_chunks(ids)}
         for line, place in zip(lines, first, strict=True):
-            line.passage = passages.get(place.passage) if place else None
+            line.chunk = chunks.get(place.chunk) if place else None
             named = sorted({titles.get(source, source) for source in line.documents})
             values = self._shown_values(line.thing).items()
             parts = [
                 f"{line.thing.name} ({line.thing.type})",
                 f"in: {'; '.join(named)}" if named else "",
                 *(f"{name} = {value[:100]}" for name, value in values),
-                *_position_in(line.passage, line.thing.name),
+                *_position_in(line.chunk, line.thing.name),
                 *line.links[:_MAX_LINKS],
                 *line.values,
                 place.quote[:140] if place else "",
@@ -533,10 +533,10 @@ class ListService:
         only: Mapping[str, Any] | None,
         found: list[ListItem],
     ) -> tuple[list[ListItem], list[ChunkHit]]:
-        """Return what only the passages have. A name that none of them has is wrong."""
-        if self._passages is None:
+        """Return what only the chunks have. A name that none of them has is wrong."""
+        if self._chunk_search is None:
             return [], []
-        hits = self._passages.retrieve(question, top_k=_PASSAGES_TO_CHECK, only=only)
+        hits = self._chunk_search.retrieve(question, top_k=_CHUNKS_TO_CHECK, only=only)
         chunks = [c for c in hits.chunks if not plan.about or c.title in plan.about]
         names = self._reader.missing(
             question,
@@ -626,14 +626,14 @@ def _checked_name(name: str, lines: list[_Line]) -> str:
     return lines[0].thing.name
 
 
-def _position_in(passage: ChunkHit | None, name: str) -> list[str]:
+def _position_in(chunk: ChunkHit | None, name: str) -> list[str]:
     """Return the section of a thing and the sentence that introduces its list."""
-    if passage is None:
+    if chunk is None:
         return []
-    before = passage.text[: max(0, passage.text.find(name))].splitlines()
+    before = chunk.text[: max(0, chunk.text.find(name))].splitlines()
     leads = [line.strip() for line in before if line.strip().endswith(":")]
     return [
-        f"section: {passage.section[-90:]}" if passage.section else "",
+        f"section: {chunk.section[-90:]}" if chunk.section else "",
         f"introduced by: {leads[-1][-160:]}" if leads else "",
     ]
 

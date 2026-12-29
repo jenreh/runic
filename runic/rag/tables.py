@@ -103,7 +103,7 @@ class _TablesFile(_Strict):
 
 @dataclass(frozen=True)
 class TableContent:
-    """The passages of the tables in one file and what each row says."""
+    """The chunks of the tables in one file and what each row says."""
 
     chunks: list[Chunk] = field(default_factory=list)
     found: list[tuple[Chunk, Extraction]] = field(default_factory=list)
@@ -156,7 +156,7 @@ def read_table(
 ) -> TableContent:
     """Read the tables of the file at *path*.
 
-    Every row becomes one line of text.  Lines are joined into passages of about
+    Every row becomes one line of text.  Lines are joined into chunks of about
     *size* characters, so a row can be found by a search too.
     """
     source = str(path)
@@ -168,7 +168,7 @@ def read_table(
             rows = [list(column) for column in zip(*rows, strict=True)]
         body = _Body(table, rows)
         content.left_out.extend(body.left_out())
-        for lines, extractions in body.passages(size):
+        for lines, extractions in body.chunks(size):
             number = len(content.chunks)
             chunk = Chunk(
                 id=f"{root}-c{number}",
@@ -221,8 +221,8 @@ class _Body:
                 items.append(LeftOut(reason="row without a name", item=text))
         return items
 
-    def passages(self, size: int) -> Iterator[tuple[list[str], list[Extraction]]]:
-        """Yield the lines of each passage with what their rows say."""
+    def chunks(self, size: int) -> Iterator[tuple[list[str], list[Extraction]]]:
+        """Yield the lines of each chunk with what their rows say."""
         lines: list[str] = []
         found: list[Extraction] = []
         for row in self._rows:

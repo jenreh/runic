@@ -185,7 +185,7 @@ def test_two_documents_support_one_fact_until_both_are_gone(service: Any) -> Non
     assert _rows(store, "MATCH (n) RETURN count(n)") == [[0]]
 
 
-def test_metadata_goes_to_the_document_and_its_passages(service: Any) -> None:
+def test_metadata_goes_to_the_document_and_its_chunks(service: Any) -> None:
     ingestion, store = service()
     metadata = {"customer": "Acme", "valid_from": "2026-05-01", "colour": "red"}
     report = ingestion.ingest_parsed(_document("GB-7", metadata=metadata))
@@ -203,7 +203,7 @@ def test_new_metadata_alone_is_written_too(service: Any) -> None:
     assert _rows(store, "MATCH (c:Chunk) RETURN c.customer") == [["Bolt"]]
 
 
-def test_the_subject_names_the_passages(service: Any) -> None:
+def test_the_subject_names_the_chunks(service: Any) -> None:
     ingestion, store = service()
     ingestion.ingest_parsed(
         _document("The shaft is new."), subject=Subject(name="GB-9")
@@ -227,20 +227,20 @@ def test_relations_are_followed_in_both_directions(service: Any) -> None:
     assert "GB-8" in {e.name for e in two_steps}
 
 
-def test_the_facts_of_a_passage_have_names_and_documents(service: Any) -> None:
+def test_the_facts_of_a_chunk_have_names_and_documents(service: Any) -> None:
     ingestion, store = service()
     ingestion.ingest_parsed(_document("GB-7 stands in hall 7.", "Nothing here."))
     first, second = (
         row[0] for row in _rows(store, "MATCH (c:Chunk) RETURN c.id ORDER BY c.seq")
     )
-    (fact,) = store.facts_of_passages([first], limit=10)
+    (fact,) = store.facts_of_chunks([first], limit=10)
     assert (fact.source_name, fact.rel_type, fact.target_name, fact.documents) == (
         "GB-7",
         "LOCATED_IN",
         "hall 7",
         ["gb7.pdf"],
     )
-    assert store.facts_of_passages([second], limit=10) == []
+    assert store.facts_of_chunks([second], limit=10) == []
 
 
 def test_text_of_the_model_never_becomes_a_label_or_a_relation(service: Any) -> None:
@@ -287,26 +287,26 @@ def test_a_graph_after_an_ingestion_has_no_gaps(service: Any) -> None:
 @pytest.mark.parametrize(
     ("damage", "gap"),
     [
-        ("MATCH ()-[m:MENTIONS]->() DELETE m", "things that lead to no passage"),
+        ("MATCH ()-[m:MENTIONS]->() DELETE m", "things that lead to no chunk"),
         (
             "MATCH (:Entity)-[r]->(:Entity) SET r.sources = []",
             "relations without a source",
         ),
         (
             "MATCH (:Entity)-[r]->(:Entity) SET r.sources = ['gone']",
-            "relations that lead to a missing passage",
+            "relations that lead to a missing chunk",
         ),
         (
             "MATCH (c:Chunk) SET c.embedding = NULL",
-            "passages without an embedding",
+            "chunks without an embedding",
         ),
         (
             "MATCH ()-[h:HAS_CHUNK]->() DELETE h",
-            "passages without a document",
+            "chunks without a document",
         ),
         (
             "MATCH ()-[n:NEXT_CHUNK]->() DELETE n",
-            "passages without the one before",
+            "chunks without the one before",
         ),
     ],
 )

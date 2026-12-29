@@ -122,7 +122,7 @@ ingestion service and only consulted by `ingest_document` — see [Ports](#ports
 | `query` | `query(q: str, *, mode: str = "auto", only: Mapping \| None = None) -> Answer` | Answer `q` using the configured retrievers; return a cited `Answer`. |
 | `retrieve` | `retrieve(q: str, *, mode: str = "auto", only: Mapping \| None = None) -> RetrievalContext` | Return the context for `q` without an answer. |
 
-`mode` is one of `"auto"`, `"local"`, `"hybrid"`, `"passages"`, or `"list"`; any other
+`mode` is one of `"auto"`, `"local"`, `"hybrid"`, `"chunks"`, or `"list"`; any other
 value raises `ValueError`. With an ontology file, `auto` lets the model plan the
 question. Without one it is a cheap heuristic (not an LLM classifier): it picks
 `local` when the query has 8 or fewer tokens and contains no broad-cue word
@@ -462,7 +462,7 @@ contract each port must honour.
 | `Synthesizer` | `synthesize(query: str, context: RetrievalContext) -> Answer` | Produce a cited answer from context. |
 | `Writer` | `add_chunk(chunk_node)`; `upsert_entity(key, name, type, description, embedding)`; `relate(src_key, rel_type, dst_key, description, confidence, source_chunk)`; `mention(chunk_id, entity_key)` | One graph unit-of-work; changes commit when the context manager exits. |
 | `SubjectExtractor` | `extract_about(chunk: Chunk, subject: Subject) -> Extraction` | Optional for an extractor that wants to know what the document is about. |
-| `PassageSearch` | `retrieve(query: str, *, top_k: int, only=None) -> RetrievalContext` | Search the passages directly, in every mode. |
+| `ChunkSearch` | `retrieve(query: str, *, top_k: int, only=None) -> RetrievalContext` | Search the chunks directly, in every mode. |
 | `QuestionReader` | `plan(...)`; `fitting(...)`; `choose(...)`; `group(...)`; `missing(...)`; `misfits(...)` | The model that plans a question and reads the lines of a list. |
 | `GraphStore` | `bootstrap_schema()`; `writer() -> AbstractContextManager[Writer]`; `vector_search(...)`; `fulltext_search(...)`; `get_entities(keys)`; `expand(keys, *, max_hops)`; `chunks_for_entities(keys, *, limit)` | The backend-isolating graph port; hides dialect differences. |
 
@@ -496,7 +496,7 @@ constructor to override any of them.
 | `Retriever` (`"highlevel"`) | `HighLevelRetriever` |
 | `Reranker` | `RRFReranker` |
 | `Synthesizer` | `PydanticAISynthesizer` |
-| `PassageSearch` | `PassageRetriever` |
+| `ChunkSearch` | `ChunkRetriever` |
 | `GraphStore` | `store.GraphStore` (exported as `GraphStoreAdapter`) |
 
 With an [ontology file](./ontology-file.md), the default chunker is `BlockChunker`, the
