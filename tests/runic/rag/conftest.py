@@ -25,6 +25,8 @@ def rag_settings() -> RagSettings:
     """A small, deterministic settings object for unit tests (no network)."""
     graph = f"rag_test_{secrets.token_hex(8)}"
     return RagSettings(
+        _env_file=None,  # a developer's .env must not change what the tests see
+        gleaning_passes=0,  # a scripted model has one answer per passage
         embedding_dim=16,
         backend="falkordb",
         falkordb_host="localhost",
