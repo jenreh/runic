@@ -17,7 +17,7 @@ Tick a box when the code and its tests are finished. The docs have boxes of thei
 | --- | --- | --- | --- |
 | 1 | Rename "passage" to "chunk" | 1 to 5 | Done, committed |
 | 2 | Port for readers and the Docling adapter | 6 to 20 | Done, committed |
-| 3 | Blocks, elements, next links, table headers | 21 to 28, 76 | Done, not committed |
+| 3 | Blocks, elements, next links, table headers | 21 to 28, 76 | Done, committed |
 | 4 | Reliable extraction, with and without an ontology | 29 to 41 | Open |
 | 5 | Embedding text, metadata, versions, outdated documents | 42 to 44, 55 to 57, 62, 63, 66 to 68, 70 | Open |
 | 6 | Annexes, own relations, suggestions from an ontology | 58 to 61, 64, 65, 69 | Open |
@@ -149,7 +149,7 @@ Tick a box when the code and its tests are finished. The docs have boxes of thei
 
 - Phase 4: add the check for chunks whose extraction has `failed` to `gaps.py` (76).
 - Phase 8: write the description of a figure to its element and its chunk, and list a figure without any text in `left_out` (46 to 48).
-- After the commit of phase 3: update `spec/docs/`, which another chat wrote. The glossary, the roadmap, the building blocks and the decision 0020 say that elements are only planned.
+- `spec/docs/` was brought up to date after the commit of phase 3 (2026-12-29).
 - Phase 12: Runewright needs the new reserved names, including `elements` and `many_things`.
 - Phase 11: raise the lower bound `runic-py[graphrag]>=0.11.0` in `packages/runic-rag-docling/pyproject.toml` to the new version of runic before the last release of the add-on.
 

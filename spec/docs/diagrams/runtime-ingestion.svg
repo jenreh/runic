@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 580" width="920" height="580" role="img" aria-labelledby="title desc">
+  <title id="title">What happens when a document is ingested</title>
+  <desc id="desc">The service reads and splits the document and gets facts and embeddings from the providers before anything is written. If a model call fails, nothing is written. Then one writer session removes the old version, writes the new one and commits. Without transactions a failing write leaves a partly written document.</desc>
+  <style>
+    .bg { fill: url(#paper); stroke: #e3e6ee; }
+    .pool { fill: #ffffff; fill-opacity: .55; stroke: #a9b1c4; }
+    .task { fill: #ffffff; stroke: #7c859b; }
+    .shape { fill: #ffffff; stroke: #7c859b; stroke-width: 1.4; }
+    .end { stroke-width: 3; }
+    .fail { fill: #fdf5f4; stroke: #b8574e; }
+    .bolt { fill: #b8574e; }
+    .line { fill: none; stroke: #7c859b; stroke-width: 1.3; }
+    .bad { stroke: #b8574e; }
+    .mark { stroke: #7c859b; stroke-width: 2.4; }
+    .tip { fill: #7c859b; }
+    .tip-bad { fill: #b8574e; }
+    text { font: 12px Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #454e65; }
+    .name { font-weight: 500; fill: #182036; }
+    .lane { font-size: 12px; font-weight: 600; fill: #866a2e; }
+    @media (prefers-color-scheme: dark) {
+      .bg { stroke: #2b3040; }
+      .p1 { stop-color: #1b1f2b; }
+      .p2 { stop-color: #14171f; }
+      .pool { fill-opacity: .025; stroke: #4a5269; }
+      .task, .shape { fill: #232836; stroke: #8d97b0; }
+      .fail { fill: #35252a; stroke: #de8a82; }
+      .bolt, .tip-bad { fill: #de8a82; }
+      .line, .mark { stroke: #8d97b0; }
+      .bad { stroke: #de8a82; }
+      .tip { fill: #8d97b0; }
+      text { fill: #c3cade; }
+      .name { fill: #eef0f7; }
+      .lane { fill: #d9b978; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop class="p1" offset="0" stop-color="#fcfdfe"/><stop class="p2" offset="1" stop-color="#f3f5f9"/></linearGradient>
+    <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0 1 L10 5 L0 9 z"/></marker>
+    <marker id="tip-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip-bad" d="M0 1 L10 5 L0 9 z"/></marker>
+  </defs>
+  <rect class="bg" x=".5" y=".5" width="919" height="579" rx="14"/>
+  <rect class="pool" x="16" y="20" width="888" height="104"/>
+  <path class="pool" d="M44 20 V124"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 72) rotate(-90)">Service</text>
+  <rect class="pool" x="16" y="124" width="888" height="212"/>
+  <path class="pool" d="M44 124 V336"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 230) rotate(-90)">Providers</text>
+  <rect class="pool" x="16" y="336" width="888" height="224"/>
+  <path class="pool" d="M44 336 V560"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 448) rotate(-90)">Graph</text>
+  <path class="line" d="M90 72 H128" marker-end="url(#tip)"/>
+  <path class="line" d="M232 72 H304 V156" marker-end="url(#tip)"/>
+  <path class="line" d="M356 184 H428 V100" marker-end="url(#tip)"/>
+  <path class="line" d="M480 72 H552 V368" marker-end="url(#tip)"/>
+  <path class="line" d="M604 396 H624" marker-end="url(#tip)"/>
+  <path class="line" d="M728 396 H748" marker-end="url(#tip)"/>
+  <path class="line" d="M852 396 H866" marker-end="url(#tip)"/>
+  <circle class="shape" cx="78" cy="72" r="12"/>
+  <text x="78" y="101" text-anchor="middle">Start</text>
+  <rect class="task" x="128" y="44" width="104" height="56" rx="9"/>
+  <text x="180" y="68.5" class="name" text-anchor="middle">Read and</text>
+  <text x="180" y="83.5" class="name" text-anchor="middle">split</text>
+  <rect class="task" x="252" y="156" width="104" height="56" rx="9"/>
+  <text x="304" y="180.5" class="name" text-anchor="middle">Extract and</text>
+  <text x="304" y="195.5" class="name" text-anchor="middle">embed</text>
+  <rect class="task" x="376" y="44" width="104" height="56" rx="9"/>
+  <text x="428" y="68.5" class="name" text-anchor="middle">Open writer</text>
+  <text x="428" y="83.5" class="name" text-anchor="middle">session</text>
+  <rect class="task" x="500" y="368" width="104" height="56" rx="9"/>
+  <text x="552" y="392.5" class="name" text-anchor="middle">Remove stale</text>
+  <text x="552" y="407.5" class="name" text-anchor="middle">version</text>
+  <rect class="task" x="624" y="368" width="104" height="56" rx="9"/>
+  <text x="676" y="392.5" class="name" text-anchor="middle">Write chunks</text>
+  <text x="676" y="407.5" class="name" text-anchor="middle">and facts</text>
+  <rect class="task" x="748" y="368" width="104" height="56" rx="9"/>
+  <text x="800" y="392.5" class="name" text-anchor="middle">Commit the</text>
+  <text x="800" y="407.5" class="name" text-anchor="middle">session</text>
+  <circle class="shape end" cx="878" cy="396" r="12"/>
+  <text x="878" y="425" text-anchor="middle">Stored</text>
+  <path class="line bad" d="M304 222 V256" marker-end="url(#tip-bad)"/>
+  <circle class="shape fail" cx="304" cy="212" r="10"/><circle class="shape fail" cx="304" cy="212" r="7.5"/>
+  <path class="bolt" transform="translate(304 212) scale(.75)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <circle class="shape end fail" cx="304" cy="270" r="12"/>
+  <path class="bolt" transform="translate(304 270)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <text x="304" y="299" text-anchor="middle">Nothing is</text>
+  <text x="304" y="314" text-anchor="middle">written</text>
+  <path class="line bad" d="M676 434 V468" marker-end="url(#tip-bad)"/>
+  <circle class="shape fail" cx="676" cy="424" r="10"/><circle class="shape fail" cx="676" cy="424" r="7.5"/>
+  <path class="bolt" transform="translate(676 424) scale(.75)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <circle class="shape end fail" cx="676" cy="482" r="12"/>
+  <path class="bolt" transform="translate(676 482)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <text x="676" y="511" text-anchor="middle">Partly written if</text>
+  <text x="676" y="526" text-anchor="middle">no transactions</text>
+</svg>

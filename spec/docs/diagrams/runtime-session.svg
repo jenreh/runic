@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 460" width="920" height="460" role="img" aria-labelledby="title desc">
+  <title id="title">What a session commit does</title>
+  <desc id="desc">Your code stages changes and calls commit. The session flushes them as one query per write. With transactions the driver then commits, without them each query has already taken effect. A failing query leads to a rollback.</desc>
+  <style>
+    .bg { fill: url(#paper); stroke: #e3e6ee; }
+    .pool { fill: #ffffff; fill-opacity: .55; stroke: #a9b1c4; }
+    .task { fill: #ffffff; stroke: #7c859b; }
+    .shape { fill: #ffffff; stroke: #7c859b; stroke-width: 1.4; }
+    .end { stroke-width: 3; }
+    .fail { fill: #fdf5f4; stroke: #b8574e; }
+    .bolt { fill: #b8574e; }
+    .line { fill: none; stroke: #7c859b; stroke-width: 1.3; }
+    .bad { stroke: #b8574e; }
+    .mark { stroke: #7c859b; stroke-width: 2.4; }
+    .tip { fill: #7c859b; }
+    .tip-bad { fill: #b8574e; }
+    text { font: 12px Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #454e65; }
+    .name { font-weight: 500; fill: #182036; }
+    .lane { font-size: 12px; font-weight: 600; fill: #866a2e; }
+    @media (prefers-color-scheme: dark) {
+      .bg { stroke: #2b3040; }
+      .p1 { stop-color: #1b1f2b; }
+      .p2 { stop-color: #14171f; }
+      .pool { fill-opacity: .025; stroke: #4a5269; }
+      .task, .shape { fill: #232836; stroke: #8d97b0; }
+      .fail { fill: #35252a; stroke: #de8a82; }
+      .bolt, .tip-bad { fill: #de8a82; }
+      .line, .mark { stroke: #8d97b0; }
+      .bad { stroke: #de8a82; }
+      .tip { fill: #8d97b0; }
+      text { fill: #c3cade; }
+      .name { fill: #eef0f7; }
+      .lane { fill: #d9b978; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop class="p1" offset="0" stop-color="#fcfdfe"/><stop class="p2" offset="1" stop-color="#f3f5f9"/></linearGradient>
+    <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0 1 L10 5 L0 9 z"/></marker>
+    <marker id="tip-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip-bad" d="M0 1 L10 5 L0 9 z"/></marker>
+  </defs>
+  <rect class="bg" x=".5" y=".5" width="919" height="459" rx="14"/>
+  <rect class="pool" x="16" y="20" width="888" height="104"/>
+  <path class="pool" d="M44 20 V124"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 72) rotate(-90)">Your code</text>
+  <rect class="pool" x="16" y="124" width="888" height="104"/>
+  <path class="pool" d="M44 124 V228"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 176) rotate(-90)">Session</text>
+  <rect class="pool" x="16" y="228" width="888" height="212"/>
+  <path class="pool" d="M44 228 V440"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 334) rotate(-90)">Database</text>
+  <path class="line" d="M90 72 H128" marker-end="url(#tip)"/>
+  <path class="line" d="M232 72 H252" marker-end="url(#tip)"/>
+  <path class="line" d="M356 72 H428 V148" marker-end="url(#tip)"/>
+  <path class="line" d="M480 176 H552 V256" marker-end="url(#tip)"/>
+  <path class="line" d="M604 284 H628" marker-end="url(#tip)"/>
+  <path class="line" d="M668 284 H700" marker-end="url(#tip)"/>
+  <path class="line" d="M804 284 H840" marker-end="url(#tip)"/>
+  <path class="line" d="M648 304 V356 H852 V296" marker-end="url(#tip)"/>
+  <circle class="shape" cx="78" cy="72" r="12"/>
+  <text x="78" y="101" text-anchor="middle">Start</text>
+  <rect class="task" x="128" y="44" width="104" height="56" rx="9"/>
+  <text x="180" y="68.5" class="name" text-anchor="middle">add() and</text>
+  <text x="180" y="83.5" class="name" text-anchor="middle">delete()</text>
+  <rect class="task" x="252" y="44" width="104" height="56" rx="9"/>
+  <text x="304" y="76" class="name" text-anchor="middle">commit()</text>
+  <rect class="task" x="376" y="148" width="104" height="56" rx="9"/>
+  <text x="428" y="172.5" class="name" text-anchor="middle">Flush staged</text>
+  <text x="428" y="187.5" class="name" text-anchor="middle">entities</text>
+  <rect class="task" x="500" y="256" width="104" height="56" rx="9"/>
+  <text x="552" y="280.5" class="name" text-anchor="middle">One query</text>
+  <text x="552" y="295.5" class="name" text-anchor="middle">per write</text>
+  <path class="shape" d="M648 264 L668 284 L648 304 L628 284 z"/>
+  <path class="mark" d="M642.5 278.5 L653.5 289.5 M653.5 278.5 L642.5 289.5"/>
+  <rect class="task" x="700" y="256" width="104" height="56" rx="9"/>
+  <text x="752" y="280.5" class="name" text-anchor="middle">Commit the</text>
+  <text x="752" y="295.5" class="name" text-anchor="middle">transaction</text>
+  <circle class="shape end" cx="852" cy="284" r="12"/>
+  <text x="852" y="313" text-anchor="middle"></text>
+  <text x="892" y="262" text-anchor="end">Saved</text>
+  <text x="648" y="252" text-anchor="middle">Transactions?</text>
+  <text x="673" y="277" text-anchor="start">yes</text>
+  <text x="656" y="325" text-anchor="start">no</text>
+  <path class="line bad" d="M552 322 V356" marker-end="url(#tip-bad)"/>
+  <circle class="shape fail" cx="552" cy="312" r="10"/><circle class="shape fail" cx="552" cy="312" r="7.5"/>
+  <path class="bolt" transform="translate(552 312) scale(.75)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <circle class="shape end fail" cx="552" cy="370" r="12"/>
+  <path class="bolt" transform="translate(552 370)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <text x="552" y="399" text-anchor="middle">Query fails:</text>
+  <text x="552" y="414" text-anchor="middle">rollback()</text>
+</svg>
