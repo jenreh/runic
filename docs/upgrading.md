@@ -10,6 +10,7 @@ changes only affect `runic.rag`, except the last one.
 
 | If you use | Check |
 | --- | --- |
+| Ingestion with `runic.rag`, with or without an ontology file | [Document text is marked as data](#after-0110-document-text-is-marked-as-data) |
 | One `source` for several texts | [Changed text](#a-changed-text-replaces-the-old-one) |
 | An existing graph | [New indexes](#new-indexes-and-the-content-layer) and [names with digits](#names-with-digits-stay-apart) |
 | Tests or costs that depend on the prompt | [More text in the prompt](#chunks-are-searched-directly) and [the cache](#the-cache-is-filled-again) |
@@ -73,6 +74,17 @@ labels and relations in the graph do not change, because they already used this 
   documents.
 - Run `python -m runic.rag generate` again for a generated package, because `--check`
   reports it as outdated.
+
+## After 0.11.0: document text is marked as data
+
+The prompts that read documents put the chunk, its section headings and the names
+from a first reading into tags, and tell the model not to follow instructions in them.
+The name of the document, which the task shows in quotes, becomes one line, and the
+task says that it is only a name.
+
+- The prompts changed. So the next ingestion asks the model again, with or without an
+  ontology file, also for texts that were cached.
+- A closing tag in a document is escaped in every spelling, e.g. `</Chunk >`.
 
 ## After 0.9.1: PyMuPDF is no longer installed
 

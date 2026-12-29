@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 from runic.rag.adapters._llm import build_agent
 from runic.rag.concurrency import estimate_tokens
 from runic.rag.domain import Answer, Citation, RetrievalContext
+from runic.rag.text import defuse_closing_tag
 
 if TYPE_CHECKING:
     from pydantic_ai import Agent
@@ -138,7 +139,7 @@ class PydanticAISynthesizer:
     @staticmethod
     def _neutralise(text: str) -> str:
         """Stop *text* from closing the ``<context>`` block it is embedded in."""
-        return text.replace(_CONTEXT_CLOSE, "<\\/context>")
+        return defuse_closing_tag(text, "context")
 
     @staticmethod
     def _render_entities(context: RetrievalContext) -> str:

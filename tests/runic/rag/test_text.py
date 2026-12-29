@@ -2,7 +2,15 @@
 
 from __future__ import annotations
 
-from runic.rag.text import content_words, fuse_ranks, plain_name, rank_bm25
+import pytest
+
+from runic.rag.text import (
+    content_words,
+    defuse_closing_tag,
+    fuse_ranks,
+    plain_name,
+    rank_bm25,
+)
 
 
 def test_content_words_drop_signs_and_stop_words() -> None:
@@ -48,3 +56,24 @@ def test_bm25_matches_german_endings() -> None:
 def test_fuse_ranks_prefers_hits_of_both_lists_and_breaks_ties_by_key() -> None:
     assert fuse_ranks(["a", "b"], ["b", "c"])[0] == "b"
     assert fuse_ranks(["z"], ["y"]) == ["y", "z"]
+
+
+@pytest.mark.parametrize(
+    ("written", "sent"),
+    [
+        ("</chunk>", "<\\/chunk>"),
+        ("</Chunk>", "<\\/Chunk>"),
+        ("</CHUNK >", "<\\/CHUNK >"),
+        ("</ chunk>", "<\\/ chunk>"),
+        ("< /chunk>", "<\\ /chunk>"),
+        ("</chunk\n>", "<\\/chunk\n>"),
+        ('</chunk id="1">', '<\\/chunk id="1">'),
+    ],
+)
+def test_no_spelling_of_a_closing_tag_stays(written: str, sent: str) -> None:
+    assert defuse_closing_tag(f"a {written} b", "chunk") == f"a {sent} b"
+
+
+def test_only_the_closing_tag_of_the_fence_is_changed() -> None:
+    text = "<chunk> </chunks> </b> a </ b"
+    assert defuse_closing_tag(text, "chunk") == text

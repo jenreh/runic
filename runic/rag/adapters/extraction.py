@@ -34,6 +34,7 @@ from runic.rag.domain import (
     ExtractedRelation,
     Extraction,
 )
+from runic.rag.text import DATA_RULE, fenced
 
 if TYPE_CHECKING:
     from pydantic_ai import Agent
@@ -56,7 +57,7 @@ _SYSTEM_PROMPT = (
     "phrase (e.g. WORKS_AT, FOUNDED, LOCATED_IN).\n"
     "- Prefer precision: omit anything not supported by the text. If there are "
     "no entities or relations, return empty lists."
-)
+) + DATA_RULE
 
 _GLEAN_PROMPT = (
     "Re-read the SAME text chunk and extract ONLY entities and relations you "
@@ -257,8 +258,8 @@ class PydanticAIExtractor:
 
     @staticmethod
     def _user_prompt(chunk: Chunk) -> str:
-        """Compose the user prompt embedding the chunk text and provenance."""
-        return f"Source: {chunk.source}\n\nText:\n{chunk.text}"
+        """Compose the user prompt: provenance and text, fenced as data."""
+        return fenced("chunk", f"Source: {chunk.source}\n\nText:\n{chunk.text}")
 
     @staticmethod
     def _merge(
