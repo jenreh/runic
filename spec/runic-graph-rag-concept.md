@@ -365,7 +365,7 @@ Phase 0 + 1 als ein erstes Inkrement schneiden: Paketgerüst, Ports, OGM-Modelle
 
 ## Anhang A — Architecture Decision Records (ADRs)
 
-Begründung aller substanziellen Entscheidungen dieses Dokuments. Format: Nygard-/MADR-Stil (Status, Kontext, Entscheidung, verworfene Alternativen, Konsequenzen). Datum 2026-06-21 für ADR-001 bis ADR-018 und 2026-12-26 für ADR-019 bis ADR-025, Decider: `jenreh`, Status `Accepted` sofern nicht anders vermerkt. ADR-019 bis ADR-025 haben den Status `Proposed`, bis der Branch `feature/rag-ontology-graph` übernommen ist.
+Begründung aller substanziellen Entscheidungen dieses Dokuments. Format: Nygard-/MADR-Stil (Status, Kontext, Entscheidung, verworfene Alternativen, Konsequenzen). Datum 2026-06-21 für ADR-001 bis ADR-018 und 2026-12-26 für ADR-019 bis ADR-025, Decider: `jenreh`, Status `Accepted` sofern nicht anders vermerkt. ADR-019 bis ADR-025 haben den Status `Proposed`, bis der Branch `feature/rag-ontology-graph` übernommen ist. ADR-026 bis ADR-032 stammen vom 2026-12-29 und haben den Status `Proposed`, bis die jeweilige Phase aus `spec/runic-rag-structure-concept.md` übernommen ist. Bis dahin gelten die älteren ADRs, die sie ersetzen.
 
 | ADR | Entscheidung | Betrifft |
 |---|---|---|
@@ -381,10 +381,10 @@ Begründung aller substanziellen Entscheidungen dieses Dokuments. Format: Nygard
 | 010 | Pydantic AI als LLM-/Extraktions-Abstraktion | §6 |
 | 011 | Phasenmodell mit opt-in Community/Temporalität (YAGNI) | §6 |
 | 012 | Vektor-KNN-Abstraktion mit normalisierter [0,1]-Ähnlichkeit | §9.1 |
-| 013 | `graspologic` (MIT) Default, `leidenalg` (GPL) opt-in | §9.2 |
+| 013 | `graspologic` (MIT) Default, `leidenalg` (GPL) opt-in (ersetzt durch 032) | §9.2 |
 | 014 | Zweistufige Entity-Resolution mit konfigurierbaren Schwellen | §9.3 |
 | 015 | Nebenläufigkeit über `ThreadPoolExecutor` + `RateLimiter` | §9.4 |
-| 016 | Kostenkontrolle: `BudgetGuard` + Lazy-Summaries + Cache | §9.5 |
+| 016 | Kostenkontrolle: `BudgetGuard` + Lazy-Summaries + Cache (Lazy-Summaries ersetzt durch 032) | §9.5 |
 | 017 | Retrieval: Dual-Level + Hybrid + RRF-Reranking | §6 (Phase 2) |
 | 018 | N+1-Vermeidung als verbindliche Designregel | §9.6 |
 | 019 | Ontologie-Datei mit eigenem Kantentyp je Relation (ersetzt 006 und 007, wenn eine Datei da ist) | §5 |
@@ -394,6 +394,13 @@ Begründung aller substanziellen Entscheidungen dieses Dokuments. Format: Nygard
 | 023 | Tabellen ohne Modell | §6 |
 | 024 | Korrekturen in einer eigenen Datei | §5 |
 | 025 | Generator für Klassen, Migration und Pipeline | §5 |
+| 026 | Docling liest die Dokumente, hinter dem Port `DocumentReader` (ersetzt 019 bis 022 des Docling-Konzepts) | Struktur-Konzept B, C |
+| 027 | Absätze, Tabellen und Bilder als eigene Knoten, ein Name für Chunk (ergänzt 020 und 021) | Struktur-Konzept A, D, G |
+| 028 | Die Extraktion läuft immer und meldet fehlende Chunks | Struktur-Konzept E |
+| 029 | Titel und Kapitelpfad im Embedding | Struktur-Konzept F |
+| 030 | Beziehungen zwischen Dokumenten und Versionen (ergänzt 020) | Struktur-Konzept H, I |
+| 031 | Eine Ontologie schlägt Dokumentbeziehungen nur vor (ergänzt 019) | Struktur-Konzept I |
+| 032 | Communities als eigener Schritt mit `graspologic-native` (ersetzt 013 und einen Teil von 016) | Struktur-Konzept M |
 
 ---
 
@@ -739,3 +746,113 @@ Begründung aller substanziellen Entscheidungen dieses Dokuments. Format: Nygard
 **Konsequenzen:**
 - (+) Eigener Code kann mit typisierten Klassen abfragen.
 - (−) Nach jeder Änderung der Datei muss der Generator laufen.
+
+### ADR-026: Docling liest die Dokumente, hinter dem Port `DocumentReader`
+
+**Kontext:** Die eingebauten Leser finden in PDF-Dateien keine Überschriften und keine Tabellen. Das Add-on `runic-rag-docling` erkennt beides, gibt aber fertige Chunks zurück. Dabei geht der größte Teil der Struktur verloren.
+
+**Entscheidung:** Das Extra `graphrag` bringt Docling mit. Docling steht hinter dem Port `DocumentReader`, der ein neutrales `DocumentLayout` liefert. Die Regeln für Überschriften, Kopfzeilen und Bildunterschriften stehen in `layout.py` und gelten für jeden Leser. Nur der Adapter importiert Docling, und er lädt es erst, wenn eine Datei gelesen wird. Die Wahl zwischen lokalem Docling und `docling-serve` bleibt. `DocumentParser`, `DocumentChunker`, `PdfReader` und das eigene Paket entfallen.
+
+**Alternativen:**
+- *Docling bleibt ein optionales Add-on*: verworfen, weil dann der Leser bestimmt, welche Struktur im Graphen steht.
+- *Docling direkt im Kern verwenden*: verworfen, weil später auch Dienste wie Azure Document Intelligence oder Amazon Textract lesen sollen.
+
+**Konsequenzen:**
+- (+) Jedes Dokument bekommt die gleiche Art von Struktur, egal welcher Leser es liest.
+- (+) Ein neuer Leser braucht nur einen Adapter. Gemeinsame Tests prüfen ihn.
+- (−) Wer `runic.rag` benutzt, installiert auch torch. Unter Linux können das mehrere Gigabyte sein.
+- (−) Eigene Implementierungen der alten Ports müssen umgestellt werden.
+
+### ADR-027: Absätze, Tabellen und Bilder als eigene Knoten
+
+**Kontext:** Der Graph kennt Abschnitte, Seiten und Chunks, aber nicht, was der Autor geschrieben hat. Eine Tabelle, die in mehrere Chunks geteilt wird, ist nicht mehr als eine Tabelle erkennbar. Außerdem heißt derselbe Knoten im Graphen `Chunk` und in der Suche "passage".
+
+**Entscheidung:** Ein `ContentElement` mit `kind` (`text`, `table` oder `figure`) steht zwischen Abschnitt und Chunk. Kurze Absätze eines Abschnitts teilen sich einen Chunk von etwa 1.200 Zeichen, und ein langes Element hat mehrere Chunks. Jeder Teil einer Tabelle beginnt mit Titel und Kopfzeilen. `NEXT_SECTION` und `NEXT_ELEMENT` halten die Lesereihenfolge fest. Im Code und in der Dokumentation bleibt nur der Name "Chunk".
+
+**Alternativen:**
+- *Ein Chunk je Absatz*: verworfen, weil kurze Absätze allein zu wenig Inhalt für die Suche haben.
+- *Ein eigenes Label für Tabellen und für Bilder*: verworfen, weil Apache AGE nur ein Label je Knoten speichert und eine Ontologie selbst einen Typ `Table` haben kann.
+- *Kanten für "vorher"*: verworfen, weil die Kante für "nächster" auch rückwärts gelesen werden kann.
+
+**Konsequenzen:**
+- (+) Die Suche kann vom Treffer zum Abschnitt, zum Kapitel und zum Dokument gehen.
+- (−) Die öffentlichen Namen mit "passage" ändern sich, und bestehende Graphen brauchen eine neue Ingestion.
+
+### ADR-028: Die Extraktion läuft immer und meldet fehlende Chunks
+
+**Kontext:** Scheitert das Modell an einem Chunk, speichert runic das ganze Dokument nicht. Ohne Ontologie-Datei verschwindet eine Relation ohne Meldung, wenn in der Antwort eine ihrer Entitäten fehlt.
+
+**Entscheidung:** Entitäten und Relationen werden immer extrahiert, mit den Typen der Ontologie oder mit allgemeinen Typen. Vorübergehende Fehler werden wiederholt, und falsche Einstellungen brechen sofort ab. Ein neues Dokument wird auch dann gespeichert, wenn einzelne Chunks scheitern. Jeder Chunk trägt einen `extraction_status`, und `extract_missing()` holt fehlende Chunks aus dem Graphen nach. Eine vollständige Version wird nie durch eine unvollständige ersetzt. Eine Anwendung kann die Extraktion abschalten.
+
+**Alternativen:**
+- *Ohne Ontologie nur die Struktur schreiben*: verworfen, weil dann ohne Vorbereitung kein Entitätsgraph entsteht.
+- *Bei einem Fehler abbrechen, wie bisher*: verworfen, weil ein einziger Chunk dann ein ganzes Dokument verhindert.
+
+**Konsequenzen:**
+- (+) Fehlende Chunks stehen im Bericht und lassen sich ohne die Datei nachholen.
+- (−) Ein Dokument kann für eine Weile unvollständig im Graphen stehen. Die Anwendung muss `complete` im Bericht prüfen.
+
+### ADR-029: Titel und Kapitelpfad im Embedding
+
+**Kontext:** Das Embedding enthält heute den Kapitelpfad, aber nicht den Titel. Ein Chunk wie "Der Druck beträgt 5 bar" passt dann zu jedem Handbuch.
+
+**Entscheidung:** Der Text für das Embedding besteht aus Titel, Kapitelpfad und Chunk. Der gespeicherte `text` bleibt der Text des Dokuments. `embedding_context` stellt das alte Verhalten wieder her, damit sich die Wirkung messen lässt.
+
+**Alternativen:**
+- *Ein Modell schreibt zu jedem Chunk einen Satz über den Zusammenhang*: verworfen, weil das einen Modellaufruf je Chunk kostet.
+
+**Konsequenzen:**
+- (+) Chunks aus ähnlichen Dokumenten lassen sich besser unterscheiden. Die Evaluation muss das noch zeigen.
+- (−) Ein neuer Titel erfordert neue Embeddings.
+
+### ADR-030: Beziehungen zwischen Dokumenten und Versionen
+
+**Kontext:** Dokumente stehen heute ohne Beziehung nebeneinander. Eine neue Version mit derselben Quelle löscht die alte. Mit einer anderen Quelle antworten beide Versionen. Ein Anhang kennt seinen Vertrag nicht.
+
+**Entscheidung:** Eine Kante `RELATED_DOCUMENT` mit `kind` verbindet Dokumente. Die festen Arten sind `replaces`, `annex_of`, `amends`, `drops` und `references`. Eine Anwendung kann eigene Arten verwenden.
+- Eine ersetzte Version bleibt vollständig im Graphen. Fragen lassen sie aus, außer mit `include_outdated`, mit einem früheren `as_of` oder wenn `only=` ihre Quelle nennt.
+- Ersetzt Vertrag B den Vertrag A, übernimmt B die Anhänge von A. Ausgenommen sind Anhänge, die ersetzt wurden oder die B mit `drops` verwirft. runic berechnet das für einen Tag und speichert es nicht als Kante.
+- Nennt der Text ein anderes Dokument, entsteht mindestens `references` mit dem Zitat. Diese Art ändert nicht, welche Dokumente gelten.
+- Die Beziehungen stehen auch als Property am Dokument. Deshalb ist die Reihenfolge der Ingestion egal.
+
+**Alternativen:**
+- *Nur ein Feld `supersedes`*: verworfen, weil es Anhänge und Verweise nicht abbildet.
+- *Die Regel für Anhänge in die Ontologie legen*: verworfen, weil sie nur Dokumente betrifft und auch ohne Ontologie gelten soll.
+- *Übernommene Anhänge als Kante speichern*: verworfen, weil die Kante nach jeder Änderung einer Beziehung falsch sein kann.
+- *Die neueste Version an der Versionsnummer erkennen*: verworfen, weil ein Irrtum ein gültiges Dokument verstecken würde.
+
+**Konsequenzen:**
+- (+) Alte Versionen bleiben auffindbar, und eine normale Frage mischt die Versionen nicht.
+- (−) Jemand muss angeben, welches Dokument ein anderes ersetzt.
+- (−) Jede Suche muss vorher wissen, welche Quellen an diesem Tag gelten.
+
+### ADR-031: Eine Ontologie schlägt Dokumentbeziehungen nur vor
+
+**Kontext:** In Verträgen stehen Sätze wie "Anlage C entfällt". Welche Formulierung was bedeutet, hängt vom Fachgebiet ab. Ein Modell kann einen solchen Satz falsch lesen.
+
+**Entscheidung:** Ein Relationstyp der Ontologie-Datei kann mit `document_relation` sagen, dass er auch eine Beziehung zwischen Dokumenten bedeutet. Aus der normalen Extraktion entsteht dann ein Vorschlag mit Zitat und `review: open`. Er wirkt erst, wenn eine Person oder die Anwendung ihn bestätigt. Ein abgelehnter Vorschlag kommt bei der nächsten Ingestion nicht wieder.
+
+**Alternativen:**
+- *Vorschläge sofort anwenden*: verworfen, weil ein falsches `replaces` oder `drops` ein gültiges Dokument verstecken würde.
+- *Feste Signalwörter in runic*: verworfen für `replaces` und `drops`, weil die Formulierungen je Fachgebiet verschieden sind.
+
+**Konsequenzen:**
+- (+) Es braucht keinen weiteren Modellaufruf, und bestehende Ontologie-Dateien bleiben gültig.
+- (−) Die Anwendung braucht eine Stelle, an der jemand die Vorschläge bestätigt.
+- (−) Ältere Versionen von runic lehnen eine Datei mit dem neuen Feld ab.
+
+### ADR-032: Communities als eigener Schritt mit `graspologic-native`
+
+**Kontext:** Fragen über eine ganze Sammlung brauchen Zusammenfassungen. ADR-013 wählte dafür `graspologic`. Für Python 3.14 lässt es sich aber nicht aus fertigen Paketen installieren. ADR-016 wollte Zusammenfassungen erst bei einer Frage schreiben.
+
+**Entscheidung:** `build_communities()` und der Befehl `communities` lesen nur den Graphen und laufen unabhängig von der Ingestion. Die Funktion ist ausgeschaltet, bis `RUNIC_RAG_COMMUNITIES` gesetzt ist. Die Gruppen findet der Leiden-Algorithmus aus `graspologic-native` (MIT), hinter dem Port `CommunityDetector`. Ein Lauf schreibt alle Zusammenfassungen, und ein Probelauf nennt vorher die Zahl der Modellaufrufe. Der Modus `global` sucht in den Zusammenfassungen und zitiert Chunks. `BudgetGuard` und Cache aus ADR-016 gelten weiter.
+
+**Alternativen:**
+- *Zusammenfassungen erst bei einer Frage schreiben*: verworfen, weil die erste Frage dann lange dauert und die Kosten vorher nicht bekannt sind.
+- *Communities nach jeder Ingestion neu bilden*: verworfen, weil jede neue Datei dann Modellaufrufe für die ganze Sammlung auslösen kann.
+- *`leidenalg`*: verworfen wie in ADR-013, wegen der GPL.
+
+**Konsequenzen:**
+- (+) Die Kosten sind vor dem Lauf bekannt. Ein neuer Lauf bezahlt nur geänderte Communities.
+- (−) Nach neuen Dokumenten sind die Communities veraltet, bis der Schritt wieder läuft.
+- (−) Die Funktionen von `graspologic-native` sind noch nicht erprobt.

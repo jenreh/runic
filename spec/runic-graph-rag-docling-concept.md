@@ -1,6 +1,7 @@
 # runic-rag-docling — Docling-Integration: Konzept & Implementierungsplan
 
 > Status: Draft v3 (Kern-Ports + Add-on) · Zielprojekt: `jenreh/runic` · Ablageort: `spec/runic-graph-rag-docling-concept.md`
+> Wird ersetzt durch `spec/runic-rag-structure-concept.md` und ADR-026 in `spec/runic-graph-rag-concept.md`, sobald Phase 2 dort umgesetzt ist.
 > Ergänzt `spec/runic-graph-rag-concept.md`. Der `runic.rag`-Kern erhält **zwei schlanke, dokumentbasierte Ports** (`DocumentParser`, `DocumentChunker`); die **schwere [Docling](https://github.com/docling-project/docling)-Implementierung** lebt in einem **eigenständigen, optionalen Add-on-Paket** (`runic-rag-docling`), das diese Ports erstklassig bedient — lokal **und** als Server, **ohne Workarounds**.
 
 ---
@@ -487,6 +488,8 @@ Ziel: Coverage ≥ 80 % je Suite; Unit-Suiten **ohne** Docling-Import.
 In Fortführung der ADR-Reihe aus `spec/runic-graph-rag-concept.md` (endet bei
 ADR-018). Format: Nygard-/MADR-Stil (Kontext, Entscheidung, verworfene
 Alternativen, Konsequenzen). Datum 2026-06-22, Decider: `jenreh`, Status `Accepted`.
+ADR-026 in `spec/runic-graph-rag-concept.md` ersetzt alle vier, sobald es umgesetzt
+ist. Die Nummern 019 bis 022 sind dort für andere Entscheidungen vergeben.
 
 | ADR | Entscheidung | Betrifft |
 |---|---|---|
