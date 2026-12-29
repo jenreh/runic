@@ -17,8 +17,11 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, create_model
 
+from runic.rag.adapters._llm import output_form
 from runic.rag.content import section_path
 from runic.rag.domain import ExtractedEntity, ExtractedRelation, Extraction, Subject
+from runic.rag.quotes import SECTION_LABEL
+from runic.rag.text import plain_name
 
 if TYPE_CHECKING:
     from pydantic_ai import Agent
@@ -32,17 +35,20 @@ log = logging.getLogger(__name__)
 __all__ = [
     "OTHER_TYPE",
     "OntologyExtractor",
+    "ask_again",
     "attribute_names",
+    "instructions",
     "list_of",
     "one_of",
     "output_model",
+    "passage_prompt",
 ]
 
 OTHER_TYPE = "Other"
 """The answer of the model for a thing that no type fits."""
 
 # Part of the cache key.  Raise it when the texts below change.
-_PROMPT_VERSION = "1"
+_PROMPT_VERSION = "2"
 
 _TASK = """\
 Extract things and relations from a passage of a document for a knowledge graph.
@@ -51,7 +57,8 @@ Extract things and relations from a passage of a document for a knowledge graph.
 
 Rules:
 - name: the shortest exact name from the passage, without article.
-- quote: a short passage copied exactly from the text.
+- quote: a short passage copied exactly from the text. Copy one unbroken passage and \
+leave nothing out.
 {values}- {subject}
 - Take only things that are named in the passage. Source and target must be names \
 from your list or "{name}".
@@ -76,7 +83,11 @@ _ANY_ALIAS = "only a general word for it, such as the device"
 
 _MISSED = (
     "Read the same passage again and return only the things and relations that you "
-    "missed. Return empty lists if there is nothing new."
+    "missed.{unrelated} Return empty lists if there is nothing new."
+)
+_UNRELATED = (
+    " These things have no relation yet: {names}. If the passage states one, return "
+    "it. Its other end may be a thing that you have already returned."
 )
 
 
@@ -149,13 +160,54 @@ def output_model(spec: OntologyFile) -> type[BaseModel]:
     )
 
 
+def instructions(
+    card: str, *, main_type: str | None, subject: Subject, values: str | None
+) -> str:
+    """Return the task for a passage of a document about *subject*.
+
+    *values* is "one" if things only have a ``value``, "many" if they have
+    attributes, else None.
+    """
+    aliases = " or ".join(f'"{alias}"' for alias in subject.aliases[:5])
+    about = (_MANY if subject.many else _ONE).format(
+        type=main_type or "thing",
+        name=subject.name,
+        aliases=aliases or _ANY_ALIAS,
+    )
+    asked = {"one": _ONE_VALUE, "many": _ATTRIBUTES}.get(values or "", "")
+    return _TASK.format(card=card, values=asked, subject=about, name=subject.name)
+
+
+def passage_prompt(section: str, text: str) -> str:
+    """Return a passage below its headings. The text cannot close its frame."""
+    text = text.replace("</passage>", "<\\/passage>")
+    head = f"{SECTION_LABEL}{section}\n" if section else ""
+    return f"{head}<passage>\n{text}\n</passage>"
+
+
+def ask_again(found: Any) -> str:
+    """Return the question for what is missing in *found*.
+
+    A small model often returns a thing and forgets its relation, so the things
+    without one are named.  *found* has ``entities`` and ``relations``.
+    """
+    ends = {plain_name(end) for r in found.relations for end in (r.source, r.target)}
+    names = dict.fromkeys(
+        e.name
+        for e in found.entities
+        if e.type != OTHER_TYPE and plain_name(e.name) not in ends
+    )
+    listed = ", ".join(f'"{name}"' for name in names)
+    return _MISSED.format(unrelated=_UNRELATED.format(names=listed) if names else "")
+
+
 class OntologyExtractor:
     """Extracts typed things and relations with the definitions of a file.
 
     Parameters
     ----------
     settings:
-        The chat model, and ``gleaning_passes`` for further readings.
+        The chat model, and ``gleaning_passes`` for further readings (default 1).
     spec:
         The checked ontology file.
     output_type, card:
@@ -179,11 +231,13 @@ class OntologyExtractor:
         self._output_type = output_type or output_model(spec)
         self._card = card or spec.card()
         self._agent = agent
+        further = settings.gleaning_passes
+        self.readings = 1 + (1 if further is None else max(0, further))
         parts = [
             _PROMPT_VERSION,
             settings.llm_provider,
             settings.llm_model,
-            str(settings.gleaning_passes),
+            str(self.readings),
             spec.digest(),
             self._card,
         ]
@@ -198,10 +252,10 @@ class OntologyExtractor:
         found = Extraction()
         prompt = self._passage(chunk)
         history: list[Any] | None = None
-        for _ in range(1 + max(0, self._settings.gleaning_passes)):
+        for _ in range(self.readings):
             run = self._get_agent().run_sync(
                 prompt,
-                output_type=self._output_type,
+                output_type=output_form(self._settings, self._output_type),
                 instructions=self._instructions(subject),
                 message_history=history,
             )
@@ -210,7 +264,7 @@ class OntologyExtractor:
                 entities=[*found.entities, *new.entities],
                 relations=[*found.relations, *new.relations],
             )
-            history, prompt = run.all_messages(), _MISSED
+            history, prompt = run.all_messages(), ask_again(found)
         log.debug(
             "Read %d things and %d relations in chunk %s",
             len(found.entities),
@@ -229,27 +283,17 @@ class OntologyExtractor:
         return self._agent
 
     def _instructions(self, subject: Subject) -> str:
-        aliases = " or ".join(f'"{alias}"' for alias in subject.aliases[:5])
-        about = (_MANY if subject.many else _ONE).format(
-            type=self._spec.main_type() or "thing",
-            name=subject.name,
-            aliases=aliases or _ANY_ALIAS,
-        )
-        values = ""
-        if self._spec.only_values():
-            values = _ONE_VALUE
-        elif attribute_names(self._spec):
-            values = _ATTRIBUTES
-        return _TASK.format(
-            card=self._card, values=values, subject=about, name=subject.name
+        values = "many" if attribute_names(self._spec) else None
+        return instructions(
+            self._card,
+            main_type=self._spec.main_type(),
+            subject=subject,
+            values="one" if self._spec.only_values() else values,
         )
 
     @staticmethod
     def _passage(chunk: Chunk) -> str:
-        section = section_path(chunk.headings)
-        text = chunk.text.replace("</passage>", "<\\/passage>")
-        head = f"Section: {section}\n" if section else ""
-        return f"{head}<passage>\n{text}\n</passage>"
+        return passage_prompt(section_path(chunk.headings), chunk.text)
 
 
 def _to_extraction(output: Any) -> Extraction:

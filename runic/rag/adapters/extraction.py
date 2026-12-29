@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, Field
 
+from runic.rag.adapters._llm import output_form
 from runic.rag.config import RagSettings
 from runic.rag.domain import (
     Chunk,
@@ -171,12 +172,13 @@ class PydanticAIExtractor:
     ) -> None:
         self._settings = settings
         self._agent = agent
+        self.readings = 1 + max(0, settings.gleaning_passes or 0)
         # Part of the cache key, so another model never gets an old answer.
         self.fingerprint = "|".join(
             [
                 settings.llm_provider,
                 settings.llm_model,
-                str(settings.gleaning_passes),
+                str(self.readings - 1),
                 _SYSTEM_PROMPT,
                 _GLEAN_PROMPT,
             ]
@@ -210,7 +212,7 @@ class PydanticAIExtractor:
         prompt = self._user_prompt(chunk)
         history = self._run_pass(prompt, output_type, entities, relations)
 
-        passes = max(0, self._settings.gleaning_passes)
+        passes = self.readings - 1
         for index in range(passes):
             log.debug("Gleaning pass %d/%d for chunk %s", index + 1, passes, chunk.id)
             history = self._run_pass(
@@ -247,7 +249,7 @@ class PydanticAIExtractor:
         """Run one agent pass, merge results in-place, return message history."""
         run = self.agent.run_sync(
             prompt,
-            output_type=output_type,
+            output_type=output_form(self._settings, output_type),
             message_history=message_history,
         )
         self._merge(run.output, entities, relations)

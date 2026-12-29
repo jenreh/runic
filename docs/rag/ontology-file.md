@@ -212,6 +212,19 @@ rag.query("How often is the guard checked?", only={"customer": "Pump Works"})
 and the model then uses the name of the subject. Use `Subject(name=..., many=True)`
 for a document about many things.
 
+### Two readings and exact quotes
+
+The model reads each passage twice. The second time it is asked for what it missed, and
+the things that have no relation yet are named. This doubles the calls of the model. Set
+`RUNIC_RAG_GLEANING_PASSES=0` to read each passage once.
+
+A fact is only written if its quote is in the passage. Small models often join two parts
+of a sentence with "..." or correct a misspelled word. Then runic stores the words that
+stand in the passage. It does not accept a quote with another number, with a word more or
+less, or with its parts in another order, because it could say something else.
+It also leaves a fact out if a word that it would replace is part of a name or a value of
+that fact.
+
 ### The report
 
 The report lists what was read but not written, with the reason:

@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, create_model
 
+from runic.rag.adapters._llm import output_form
 from runic.rag.adapters.ontology_extraction import list_of, one_of
 from runic.rag.concurrency import estimate_tokens
 from runic.rag.domain import ItemGroup, QuestionPlan
@@ -292,7 +293,11 @@ class OntologyQuestions:
             self._budget.check()
         output = (
             self._get_agent()
-            .run_sync(prompt, output_type=output_type, instructions=instructions)
+            .run_sync(
+                prompt,
+                output_type=output_form(self._settings, output_type),
+                instructions=instructions,
+            )
             .output
         )
         if self._budget is not None:

@@ -14,14 +14,21 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import TYPE_CHECKING, Any
 
-from runic.rag.domain import ExtractedEntity, ExtractedRelation, LeftOut, ReadFact
-from runic.rag.text import plain_name
+from runic.rag.domain import (
+    ExtractedEntity,
+    ExtractedRelation,
+    Extraction,
+    LeftOut,
+    ReadFact,
+)
+from runic.rag.quotes import SECTION_LABEL, find_quote
+from runic.rag.text import flat, plain_name
 from runic.rag.units import read_number
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
 
-    from runic.rag.domain import Chunk, Extraction, Subject
+    from runic.rag.domain import Chunk, Subject
     from runic.rag.ontology_file import Attribute, OntologyFile
 
 __all__ = [
@@ -31,7 +38,6 @@ __all__ = [
     "Mention",
     "Thing",
     "convert",
-    "flat",
 ]
 
 _QUOTE_LENGTH = 300
@@ -136,9 +142,31 @@ def convert(value: object, kind: str, unit: str | None = None) -> Any:
     return text or None
 
 
-def flat(text: str) -> str:
-    """Return *text* without case, signs and spaces, to compare a quote."""
-    return re.sub(r"[\W_]+", "", text).casefold()
+def _with_words_of(extraction: Extraction, chunk: Chunk) -> Extraction:
+    """Return *extraction* with almost exact quotes replaced by the text of *chunk*.
+
+    A quote stays as it is, and so is left out, if a word that would be replaced is
+    also in a name or a value: "chlorite" is not proven by the word "chloride".
+    """
+    text = " ".join([*chunk.headings, chunk.text])
+
+    def exact[T: (ExtractedEntity, ExtractedRelation)](item: T, *names: str) -> T:
+        quote = find_quote(item.quote, text)
+        if quote is None:
+            return item
+        replaced = _words(item.quote.removeprefix(SECTION_LABEL)) - _words(quote)
+        if replaced & _words(*names, *map(str, item.attributes.values())):
+            return item
+        return item.model_copy(update={"quote": quote})
+
+    return Extraction(
+        entities=[exact(e, e.name) for e in extraction.entities],
+        relations=[exact(r, r.source, r.target) for r in extraction.relations],
+    )
+
+
+def _words(*texts: str) -> set[str]:
+    return {word for text in texts for word in plain_name(text).split()}
 
 
 class FactBuilder:
@@ -211,6 +239,7 @@ class _Document:
         )
 
     def _read_chunk(self, chunk: Chunk, extraction: Extraction) -> None:
+        extraction = _with_words_of(extraction, chunk)
         text = flat(" ".join([*chunk.headings, chunk.text]))
         entities = [
             e for e in extraction.entities if self._usable_entity(e, chunk, text)
