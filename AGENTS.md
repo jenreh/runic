@@ -1,172 +1,99 @@
-# AGENTS.md
+# runic
 
----
+Python library for Cypher graph databases: `runic.ogm` (object-graph mapper),
+`runic.migrate` (schema migrations) and `runic.rag` (Graph-RAG). The add-on
+`runic-rag-docling` lives in `packages/` with its own `.python-version`.
 
-## 1) Golden Rules
+## Skills
 
-1. **Think → Memory → Tools → Code → Memory.** Use code-reasoning; search Memory and claude-context first; minimal diff; write learnings back.
-2. **Tests are truth.** Failures → fix code first. Change tests only if clearly wrong spec.
-3. **Minimal diff.** Add tests before code. Keep simple.
-4. **Consistency > cleverness.** Follow SOPs and stack idioms.
-5. **Memory multiplies.** Persist decisions, patterns, error signatures, proven fixes.
-6. **Files ≤ 1000 lines.** Exceed → refactor (see §5).
-7. No extensive docs/summaries/comments unless requested.
-8. No `--autogenerate` for Alembic migrations; write manually.
-9. No `cat` to create files; use tools.
-10. Log default: `logger.debug`. Important events: `logger.info`. Issues only: `logger.warning/error`. **No `print`.**
+The shared skills come from the
+[jenreh/agent-skills](https://github.com/jenreh/agent-skills) marketplace
+(plugins `jenreh-core`, `jenreh-python` and `jenreh-tools`), which
+`.claude/settings.json` enables. Don't copy them into this repository.
 
-> Prefer *local* changes over cross-module refactors.
+Skills that belong to this project live in `.agents/skills/`, so that several
+agents can use them. `.claude/skills` is a symlink to that folder.
 
----
+## Before you write code
 
-## 2) Task Bootstrap Pattern
+- Never guess. If you are unsure about a library, API, tool or behavior, read
+  the docs first (Context7 or a matching skill), because training data can be
+  out of date. If you still can't confirm it, say so.
+- Before you write, change or review Python, load the `python-coding` and
+  `python-clean-code` skills. They hold this project's style and design rules.
+- Before you add, move or restructure a package or module, or decide where logic
+  or I/O belongs, also load the `python-architecture` skill. Keep the existing
+  layout of `runic/`; restructure only when asked.
+- Where a skill contradicts this file or the repository, this file and the
+  repository win. In particular: Python is 3.14, release notes come from
+  git-cliff, and the pages in `docs/` keep their current structure.
 
-```markdown
-<!-- plan:start
-goal: <one line clear goal>
-constraints:
-- Python 3.13; Reflex UI; FastAPI; SQLAlchemy 2.0; Alembic; Pydantic; appkit_mantine;
-- logging: no f-strings in logger calls
-- files ≤ 1000 lines; apply design patterns where appropriate
-- minimal diff; add/adjust tests first
-definition_of_done:
-- tests pass; coverage ≥ 80% (non-Reflex classes & Reflex states); lint/type checks clean; memory updated
-steps:
-1) Search Memory for "<keywords>"
-2) Draft/adjust failing test to capture expected behavior
-3) Implement minimal code change
-4) Run task test; iterate until green
-5) Update Memory: decisions, patterns, error→fix
-plan:end -->
-```
+## Commands
 
----
+- `task test`: pytest with coverage, keep it at 80% or more.
+- `task format`, then `task lint` (ruff check and ty). Run both after a code
+  change and fix every finding.
+- `task test:integration:up`, then `task test:integration`: tests against real
+  backends, selected with `RUNIC_TEST_BACKENDS`.
+- Add dependencies with `uv add`, so uv.lock stays in step.
 
-## 3) Tooling Decision Matrix
+## Things the code doesn't tell you
 
-| Situation | Primary | Secondary | Store to Memory |
-| --- | --- | --- | --- |
-| API/pattern uncertainty | **Context7** | — | Canonical snippet + link; edge cases |
-| Ecosystem bug/issue | **DuckDuckGo** | Context7 | Minimal repro; versions; workaround |
-| Repeated test failure | **Memory (search)** | Context7 | Error signature → fix; root cause |
-| New feature scaffold | **Context7** | — | How‑to snippet; checklist |
-| House style/tooling | **This file** | Context7 | Checklist results |
+- Branch names follow the branching strategy in CONTRIBUTING.md.
+- No test checks the code snippets in `docs/`. When you change a public API,
+  find the snippets that use it and run or compile them.
+- `skill/runic-ogm/` and `skill/runic-migrate/` are the skills for users of the
+  library. Update them when the public API changes.
+- `/doc`needs to by in sync with the current implementation. Update as needed.
 
-Prefer official docs; widen via web search for cross-version issues.
+## Security
 
----
+- No credentials or default passwords in code. `.env` stays local.
+- Don't log secret values.
+- Pass values to Cypher as query parameters, never by string formatting.
+- Bind ports to 127.0.0.1 unless a deployment needs more.
+- In workflows, pass GitHub event data to `run:` through `env:`, to prevent
+  script injection.
+- Pin actions by SHA, tools and images by version and hooks by frozen SHA.
+- Name CVE-driven dependency updates in the commit message. `task security` runs
+  the dependency audit and the secret scan.
 
-## 4) SOP — Development Workflow
+## Documentation
 
-**Task Runner:** `task` (via `Taskfile.dist.yml`), not `make`.
+- In Markdown, link every embedded file (images, diagrams and other assets) with
+  its full GitHub URL, never with a relative path:
+  `https://github.com/jenreh/runic/blob/main/<path>?raw=true`. The file then
+  also shows outside the repository, for example on PyPI. Pages in `docs/` are
+  the exception: they are a pypress site, so use relative paths there, and add
+  each new page to the sidebar in `docs/pypress.json`.
+- Draw diagrams as SVG files in `docs/` and embed them as images. Keep them
+  professional, clean and high quality: a consistent grid, palette and font,
+  readable labels, aligned connectors and no overlaps. Render each diagram and
+  look at it before you commit it.
 
-### Prepare
+## Commits and releases
 
-1. Memory first — search prior solutions.
-2. Reasoning plan — Task Bootstrap Pattern.
-3. `task sync` (uv, Python 3.13).
-4. `task test` — snapshot current failures.
-
-### Triage Failures
-
-- Read first failing assertion; map to spec.
-- Tests match spec → fix code. Diverge → document; adjust spec/tests (after approval).
-- Add/adjust unit tests to codify expected behavior.
-
-### Implement (Minimal Diff)
-
-- Tests-first for new behavior. Approved stacks only. Apply design patterns (see §5).
-- **No `print`.** Use `logging` module.
-- **No f-strings in logger calls:**
-
-  ```python
-  import logging
-
-  log = logging.getLogger(__name__)
-  log.info("Loaded items: %d", count)  # ✅
-  # log.info(f"Loaded items: {count}") # ❌
-  ```
-
-- After every code change, run `task lint` — not just at PR time.
-
-### Quality Gates
-
-- `task lint`, `task format`, `task typecheck`.
-- `task test` — coverage ≥ **80%** non-Reflex classes & Reflex states.
-
-### Learn → write to **Memory**
-
-### Dependencies
-
-- add dependencies always be using `uv add <library name>`
-
----
-
-## 5) Python Code & Testing
-
-Full rules in **python-coding** skill. Key:
-
-- Python 3.14; uv; line length **88**.
-- No f-strings in logger calls.
-- Files **≤ 1000 lines**.
-- Test coverage ≥ 80%.
-- Type annotations on **all** functions/methods.
-
----
-
-## 6) Security & Config
-
-- No credentials in code/history; `.env` local, Key Vault prod.
-- Non-secret YAML; env `__` override pattern.
-- Parameterized logs; no sensitive values.
-- `SecretStr` → `.get_secret_value()`.
-- Update vulnerable deps; document CVE-driven updates in commits & Memory.
-- In workflows, pass GitHub event data to `run:` through `env:` (script injection).
-- Pin actions by SHA, tools by version, pre-commit hooks by frozen SHA.
-
----
-
-## 7) Search SOPs
-
-- **Context7 first** for framework truths; cite in Memory.
-- **DuckDuckGo** for cross-version issues; prefer official docs.
-- Store only final answer: minimal snippet + rationale + version pins + link.
-
----
-
-## 8) Task Checklist / Definition of Done
-
-- [ ] Tests added/updated; all green
-- [ ] Coverage ≥ 80%
-- [ ] `task format && task lint && task typecheck` pass
-- [ ] No file > 1000 lines
-- [ ] Clean architecture, no code smells, used python-clean-code principles
-- [ ] Migrations reviewed & documented
-- [ ] Documentation & README.md updated
-- [ ] Memory updated (decisions, patterns, error→fix, learnings)
-- [ ] Commit messages follow §9
-
----
-
-## 9) Commits and Releases
-
-- Write Conventional Commits (`<type>(<scope>): <summary>`), because release notes
-  and the version number come from them. A hook and CI check this.
+- Write Conventional Commits (`<type>(<scope>): <summary>`), because release
+  notes and the version number come from them. A hook and CI check this.
 - Mark every breaking change with `!` after the type and add a
-  `BREAKING CHANGE: <what breaks>` footer. Breaking means a user has to change
-  something: a public name or signature, a CLI command or option, a setting, an
-  extra, or stored data that an older version wrote.
-- Release with `task release:build` (`release:build-docling` for
-  `runic-rag-docling`), see CONTRIBUTING.md. Run `task release:suggest` first and
-  show the user the suggested version. Don't write release notes by hand.
+  `BREAKING CHANGE: <what breaks>` footer, because the hook can't detect one
+  from the diff. Breaking means a user has to change something: a public name or
+  signature, a CLI command or option, a setting, an extra, or stored data that
+  an older version wrote.
+- Release with `task release:build` (`task release:build-docling` for
+  `runic-rag-docling`), see CONTRIBUTING.md. Run `task release:suggest` first
+  and show the user the suggested version. Don't write release notes by hand.
 
----
+## Working style
 
-## 10) Important Skills
-
-| Skill | Purpose |
-| --- | --- |
-| `python-coding` | Python 3.14 style, logging, type annotations, design patterns, testing |
-| `python-clean-code` | Enforce Clean Code Developer (CCD) architecture and software quality principles |
-| `code-cleanup` | Refactor and simplify Python files modified in the current session if they get complex/big |
-| `boost` | Use when the user wants to refine, sharpen, or expand a rough idea into a detailed implementation prompt |
+- Work test-driven for every new behavior and bug fix, using the
+  `test-driven-development` skill. Write the test first, run it and see it fail
+  for the expected reason, then write the code that makes it pass. A test that
+  never failed doesn't show that it checks anything.
+- If an existing test fails, fix the code unless the test contradicts the
+  intended behavior.
+- Keep diffs small. Update README, docs/ and the skill when behavior changes.
+- After a complex change, such as one across several modules or with new classes
+  or branching, always check whether the code can be simplified, using the
+  `code-simplifier` skill. Simpler code is easier to review. Run `task test`
+  again afterwards.

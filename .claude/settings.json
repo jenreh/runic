@@ -1,4 +1,18 @@
 {
+  "extraKnownMarketplaces": {
+    "jenreh": {
+      "source": {
+        "source": "github",
+        "repo": "jenreh/agent-skills"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "jenreh-core@jenreh": true,
+    "jenreh-python@jenreh": true,
+    "jenreh-tools@jenreh": true,
+    "jenreh-graphdb@jenreh": false
+  },
   "permissions": {
     "allow": [
       "Bash(python)",
