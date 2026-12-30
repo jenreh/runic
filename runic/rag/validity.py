@@ -317,7 +317,8 @@ class DocumentsOnDay:
         ends += [
             date.fromisoformat(first) - timedelta(days=1)
             for new in self._sources.get((REPLACES, source), ())
-            if (first := _first_day(self._documents[new]))
+            # No day comes before the first one, which many systems write for "no date".
+            if (first := _first_day(self._documents[new])) > date.min.isoformat()
         ]
         return DocumentsOnDay(documents, min(ends)) if ends else None
 

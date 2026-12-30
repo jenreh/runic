@@ -233,7 +233,8 @@ runic also stores them on the chunks. So you can use them in `only=`, e.g.
 `only={"product": "GB-7"}`. A date is a `datetime.date` or a text like `"2026-05-01"`.
 
 A value that does not fit is not stored, e.g. a wrong date or a `valid_to` before
-`valid_from`. `report.left_out` lists it with the reason.
+`valid_from`. `report.left_out` lists it with the reason. A `valid_from` of `0001-01-01`,
+which many systems write for "no date", counts like a missing one.
 
 ---
 

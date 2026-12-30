@@ -47,6 +47,16 @@ def _outdated(*documents: StoredDocument, day: date = DAY) -> set[str]:
     return set(DocumentsOnDay(documents, day).outdated())
 
 
+def test_a_new_version_from_the_first_possible_day_is_no_error() -> None:
+    """Many systems write 0001-01-01 for "no date", so it counts like a missing one."""
+    new = _doc("B", "replaces A", valid_from="0001-01-01")
+    documents = DocumentsOnDay([A, new, C], DAY)
+    undated = DocumentsOnDay([A, _doc("B", "replaces A"), C], DAY)
+    assert documents.annexes_of("A") == undated.annexes_of("A") == {"C": "A"}
+    assert documents.annexes_of("B") == {"C": "A"}
+    assert documents.related_to("A", ["replaces"], include_outdated=True) == {"B"}
+
+
 # ── The table of the concept ────────────────────────────────────────────────
 
 
