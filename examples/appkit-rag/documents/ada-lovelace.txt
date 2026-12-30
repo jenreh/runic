@@ -1,0 +1,8 @@
+Ada Lovelace
+
+Ada Lovelace was a mathematician and the daughter of the poet Lord Byron. She met Charles
+Babbage in 1833 and worked with him on the Analytical Engine.
+
+In 1843 she translated an article by Luigi Federico Menabrea about the machine and added
+her own notes. Note G describes how the engine could compute Bernoulli numbers. It is
+often called the first computer program.

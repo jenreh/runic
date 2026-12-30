@@ -347,6 +347,8 @@ exclude = ["*.pyi"]
 [tool.pytest.ini_options]
 cache_dir = ".cache/pytest"
 testpaths = ["tests"]
+# The tests of the example projects import them from their folders.
+pythonpath = ["examples/appkit-rag/src"]
 # Evals (tests/evals) are excluded from the default suite; run explicitly with
 # `uv run pytest tests/evals`.
 addopts = "--ignore=tests/evals"
@@ -367,6 +369,7 @@ root = [
     "packages/runic-docling/src",
     "packages/runic-local/src",
     "packages/runic-openai/src",
+    "examples/appkit-rag/src",
 ]
 
 [tool.ty.src]

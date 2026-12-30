@@ -78,6 +78,9 @@ Run any of them with `uv run python examples/rag/<file>`.
 | 6 | [`06_evaluation.py`](06_evaluation.py) | Score answer + retrieval quality with [deepeval](https://github.com/confident-ai/deepeval) (faithfulness, answer relevancy, contextual recall) over a small golden set. |
 | 7 | [`07_ontology_file.py`](07_ontology_file.py) | Describe the domain in an ontology file: typed relations, a table that is read without a model, complete lists, and corrections by hand. The data in [`pump_station/`](pump_station) is invented. |
 
+[`examples/appkit-rag`](../appkit-rag) is a project of its own: an appkit application that a
+YAML file configures, with Claude Sonnet 5.6 and the embeddings of OpenAI.
+
 ### Flagship: `04_manager_magazin_pdf.py`
 
 This is the example to read if you only read one. It:

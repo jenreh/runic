@@ -1,0 +1,8 @@
+The Analytical Engine
+
+Charles Babbage designed the Analytical Engine in London. He described it for the first
+time in 1837. The machine was meant to be programmed with punched cards, an idea that
+came from the loom of Joseph Marie Jacquard. Babbage never completed the machine.
+
+Babbage had worked on the Difference Engine before. The British government paid for that
+project and stopped it in 1842.

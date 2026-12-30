@@ -113,6 +113,9 @@ An argument of `with_defaults()` wins over the registry, and the registry wins o
 provider in the settings. This works for `Chunker`, `Extractor`, `Embedder`, `Synthesizer`,
 `QuestionReader`, `DocumentReader` and `FigureDescriber`.
 
+[examples/appkit-rag](https://github.com/jenreh/runic/tree/main/examples/appkit-rag) is a
+complete project with a `config.yaml` for Claude and the embeddings of OpenAI.
+
 ---
 
 ## Settings reference
