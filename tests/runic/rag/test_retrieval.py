@@ -26,6 +26,7 @@ from runic.rag.adapters.retrieval import (
 )
 from runic.rag.domain import ChunkHit, EntityHit, RelationHit, ScoredKey
 from tests.runic.rag.fakes import FakeEmbedder
+from tests.runic.rag.settings_helpers import changed
 
 if TYPE_CHECKING:
     from runic.rag.config import RagSettings
@@ -131,7 +132,7 @@ def _chunk(cid: str) -> ChunkHit:
 
 @pytest.fixture
 def embedder(rag_settings: RagSettings) -> FakeEmbedder:
-    return FakeEmbedder(dim=rag_settings.embedding_dim)
+    return FakeEmbedder(dim=rag_settings.embedding.dim)
 
 
 # ── VectorRetriever ───────────────────────────────────────────────────────────
@@ -176,7 +177,7 @@ def test_vector_retriever_searches_entity_embedding_with_top_k(
     assert vs["label"] == "Entity"
     assert vs["prop"] == "embedding"
     assert vs["k"] == 7
-    assert vs["dim"] == rag_settings.embedding_dim
+    assert vs["dim"] == rag_settings.embedding.dim
 
 
 def test_vector_retriever_respects_top_k_for_chunks(
@@ -268,7 +269,7 @@ def test_local_retriever_expands_neighbourhood(
         expand_result=([alice, acme, berlin], relations),
         chunks=[_chunk("c0")],
     )
-    rag_settings = rag_settings.model_copy(update={"max_hops": 2})
+    rag_settings = changed(rag_settings, max_hops=2)
     ctx = LocalRetriever(store, embedder, rag_settings).retrieve("acme", top_k=10)
 
     keys = {e.canonical_key for e in ctx.entities}
@@ -286,7 +287,7 @@ def test_local_retriever_passes_max_hops(
         vector_hits=[ScoredKey(key="person:alice", score=0.9)],
         expand_result=([_entity("person:alice", "Alice")], []),
     )
-    rag_settings = rag_settings.model_copy(update={"max_hops": 3})
+    rag_settings = changed(rag_settings, max_hops=3)
     LocalRetriever(store, embedder, rag_settings).retrieve("q", top_k=5)
 
     (exp,) = store.calls_named("expand")

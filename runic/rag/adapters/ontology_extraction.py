@@ -232,13 +232,13 @@ class OntologyExtractor:
         self._output_type = output_type or output_model(spec)
         self._card = card or spec.card()
         self._agent = agent
-        further = settings.gleaning_passes
+        further = settings.extractor.gleaning_passes
         self.readings = 1 + (1 if further is None else max(0, further))
         parts = [
             _PROMPT_VERSION,
             ENDS_PROMPT,
-            settings.llm_provider,
-            settings.llm_model,
+            settings.llm.provider,
+            settings.llm.model,
             str(self.readings),
             spec.digest(),
             self._card,

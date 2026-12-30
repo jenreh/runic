@@ -178,13 +178,11 @@ def _make_settings(graph: str) -> RagSettings:
     every run of this example is affordable by default.
     """
     base = load_settings()
-    return base.model_copy(
-        update={
-            "falkordb_graph": graph,
-            "max_llm_calls": MAX_LLM_CALLS,
-            "max_tokens": MAX_TOKENS,
-        }
+    database = base.database.model_copy(update={"graph": graph})
+    limits = base.limits.model_copy(
+        update={"max_llm_calls": MAX_LLM_CALLS, "max_tokens": MAX_TOKENS}
     )
+    return base.model_copy(update={"database": database, "limits": limits})
 
 
 def _reset_graph(driver: GraphDriver) -> None:
@@ -341,12 +339,7 @@ def _run_one(
     _emit("=" * 78)
 
     settings = _make_settings(graph)
-    driver = create_driver(
-        "falkordb",
-        host=settings.falkordb_host,
-        port=settings.falkordb_port,
-        graph=graph,
-    )
+    driver = create_driver("falkordb", **settings.database.connection())
     try:
         _reset_graph(driver)
         rag = _build_rag(driver, settings, ontology)

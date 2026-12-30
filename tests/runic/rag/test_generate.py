@@ -234,8 +234,8 @@ def _create(package: Any, driver: Any, tmp_path: Path) -> Any:
         )
 
     settings = RagSettings(
-        embedding_dim=16,
-        openai_api_key="sk-test",
+        embedding={"dim": 16, "api_key": "sk-test"},
+        llm={"api_key": "sk-test"},
         cache_dir=str(tmp_path / "cache"),
         **rag_connection(driver),
     )

@@ -23,7 +23,7 @@ from runic.rag.text import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
+    from collections.abc import Collection, Iterable, Mapping
 
     from runic.rag.config import RagSettings
     from runic.rag.domain import ChunkHit
@@ -75,15 +75,24 @@ class ChunkRetriever:
         self._filters = CHUNK_FILTERS | frozenset(filters)
 
     def retrieve(
-        self, query: str, *, top_k: int, only: Mapping[str, Any] | None = None
+        self,
+        query: str,
+        *,
+        top_k: int,
+        only: Mapping[str, Any] | None = None,
+        without: Collection[str] = (),
     ) -> RetrievalContext:
         """Return the *top_k* chunks for *query*.
 
         *only* keeps chunks whose fields have these exact values, e.g.
-        ``{"source": "manual.pdf"}``.
+        ``{"source": "manual.pdf"}``, and *without* names the sources of the documents
+        to leave out.
         """
         self._check_filter(only)
-        rankings = [self.by_words(query, only=only), self.by_meaning(query, only=only)]
+        rankings = [
+            self.by_words(query, only=only, without=without),
+            self.by_meaning(query, only=only, without=without),
+        ]
         scores = rank_scores(*rankings)
         ranked = self._store.get_chunks(fuse_ranks(*rankings))
         chosen = self._documents_first(query, ranked, top_k)[:top_k]
@@ -98,20 +107,28 @@ class ChunkRetriever:
         return RetrievalContext(query=query, chunks=hits)
 
     def by_words(
-        self, query: str, *, only: Mapping[str, Any] | None = None
+        self,
+        query: str,
+        *,
+        only: Mapping[str, Any] | None = None,
+        without: Collection[str] = (),
     ) -> list[str]:
         """Return chunk ids ranked by the words of *query*."""
         texts = self._store.chunks_by_words(
-            content_words(query), k=_WORD_CANDIDATES, only=only
+            content_words(query), k=_WORD_CANDIDATES, only=only, without=without
         )
         return rank_bm25(texts, query)[:_FUSED_CANDIDATES]
 
     def by_meaning(
-        self, query: str, *, only: Mapping[str, Any] | None = None
+        self,
+        query: str,
+        *,
+        only: Mapping[str, Any] | None = None,
+        without: Collection[str] = (),
     ) -> list[str]:
         """Return chunk ids ranked by the meaning of *query*."""
         return self._store.chunks_by_vector(
-            self._embed(query), k=_FUSED_CANDIDATES, only=only
+            self._embed(query), k=_FUSED_CANDIDATES, only=only, without=without
         )
 
     def _check_filter(self, only: Mapping[str, Any] | None) -> None:
@@ -131,7 +148,7 @@ class ChunkRetriever:
         documents than hits the quota would only replace good hits by weaker
         ones, so it is not used then.
         """
-        quota = self._settings.chunks_per_document
+        quota = self._settings.retrieval.chunks_per_document
         if quota < 1 or len({hit.source for hit in ranked}) > top_k:
             return ranked
         asked = f" {plain_name(query)} "

@@ -56,8 +56,8 @@ class _Echo:
 def load(graph_driver: Any, tmp_path: Path) -> Callable[..., Any]:
     """Load one table and return the project and the report."""
     settings = RagSettings(
-        embedding_dim=16,
-        openai_api_key="sk-test",
+        embedding={"dim": 16, "api_key": "sk-test"},
+        llm={"api_key": "sk-test"},
         cache_dir=str(tmp_path / "cache"),
         **rag_connection(graph_driver),
     )

@@ -30,22 +30,21 @@ from runic.rag._dialects import (
     _cosine,
     _Dialect,
     _is_index_missing,
-    _parse_bolt_uri,
-    uses_tls,
 )
-from runic.rag.chunks import RELATION_COLUMNS, ChunkReads, relation_hit
-from runic.rag.config import reveal_secret
+from runic.rag.chunks import RELATION_COLUMNS, STILL_READ, ChunkReads, relation_hit
 from runic.rag.content_store import ContentWrites
 from runic.rag.correction_store import CorrectionWrites
+from runic.rag.document_store import DocumentReads, DocumentWrites
 from runic.rag.domain import ChunkHit, EntityHit, RelationHit, ScoredKey
 from runic.rag.extraction_store import ExtractionReads
 from runic.rag.gaps import find_gaps
 from runic.rag.list_store import ListReads
 from runic.rag.ontology import Ontology
 from runic.rag.text import content_words
+from runic.rag.value_sources import entry_start, value_sources
 
 if TYPE_CHECKING:
-    from collections.abc import Generator, Sequence
+    from collections.abc import Collection, Generator, Sequence
 
     from runic.rag.config import RagSettings
 
@@ -74,7 +73,23 @@ _CHUNK_FIELDS = (
 # ── Writer (unit of work) ─────────────────────────────────────────────────────
 
 
-class _Writer(ContentWrites, CorrectionWrites):
+# Each document states one description, so its new one takes the place of the old one.
+_STATED = (
+    "{0}.value_sources = [v IN coalesce({0}.value_sources, []) "
+    "WHERE NOT v STARTS WITH $own] + $stated"
+)
+
+
+def _stated(source: str, description: str) -> dict[str, Any]:
+    """Return the parameters of :data:`_STATED`."""
+    known = source and description
+    return {
+        "own": entry_start(source, "description"),
+        "stated": value_sources(source, {"description": description}) if known else [],
+    }
+
+
+class _Writer(ContentWrites, CorrectionWrites, DocumentWrites):
     """One graph unit-of-work backed by a single OGM session (ADR-005).
 
     ``vector_expr`` is the backend-specific Cypher for storing a ``$vec``
@@ -118,11 +133,14 @@ class _Writer(ContentWrites, CorrectionWrites):
         type: str,  # noqa: A002 - mirrors domain vocabulary
         description: str,
         embedding: list[float] | None,
+        *,
+        source: str = "",
     ) -> None:
         """MERGE an entity by canonical_key (get-or-create + field update)."""
         self._session.execute(
             "MERGE (e:Entity {canonical_key: $key}) "
             "SET e.name = $name, e.type = $type, e.description = $description, "
+            f"{_STATED.format('e')}, "
             f"e.embedding = CASE WHEN $vec IS NULL THEN e.embedding "
             f"ELSE {self._vector_expr} END",
             {
@@ -131,6 +149,7 @@ class _Writer(ContentWrites, CorrectionWrites):
                 "type": type,
                 "description": description,
                 "vec": list(embedding) if embedding is not None else None,
+                **_stated(source, description),
             },
         )
 
@@ -143,6 +162,7 @@ class _Writer(ContentWrites, CorrectionWrites):
         confidence: float,
         *,
         source_chunk: str,
+        source: str = "",
     ) -> None:
         """MERGE an idempotent RELATES_TO edge carrying relation metadata."""
         self._session.execute(
@@ -151,7 +171,9 @@ class _Writer(ContentWrites, CorrectionWrites):
             "SET r.description = $description, r.confidence = $confidence, "
             "r.source_chunk = $source_chunk, "
             "r.sources = CASE WHEN $source_chunk IN coalesce(r.sources, []) "
-            "THEN r.sources ELSE coalesce(r.sources, []) + [$source_chunk] END",
+            "THEN r.sources ELSE coalesce(r.sources, []) + [$source_chunk] END, "
+            "r.documents = [d IN coalesce(r.documents, []) WHERE d <> $source] "
+            f"+ $documents, {_STATED.format('r')}",
             {
                 "src": src_key,
                 "dst": dst_key,
@@ -159,6 +181,9 @@ class _Writer(ContentWrites, CorrectionWrites):
                 "description": description,
                 "confidence": confidence,
                 "source_chunk": source_chunk,
+                "source": source,
+                "documents": [source] if source else [],
+                **_stated(source, description),
             },
         )
 
@@ -174,7 +199,7 @@ class _Writer(ContentWrites, CorrectionWrites):
 # ── GraphStore ─────────────────────────────────────────────────────────────────
 
 
-class GraphStore(ChunkReads, ExtractionReads, ListReads):
+class GraphStore(ChunkReads, DocumentReads, ExtractionReads, ListReads):
     """Backend-isolating graph adapter wrapping a :class:`runic.ogm.Session`.
 
     Parameters
@@ -183,7 +208,7 @@ class GraphStore(ChunkReads, ExtractionReads, ListReads):
         An OGM driver (e.g. from :func:`runic.ogm.driver.factory.create_driver`).
     settings:
         Runtime configuration; ``backend`` selects the dialect and
-        ``embedding_dim`` is the REAL vector-index dimension (never 0).
+        ``embedding.dim`` is the REAL vector-index dimension (never 0).
     schema_models:
         OGM model classes to bootstrap. Defaults to the generic ontology models.
     typed_relations:
@@ -208,7 +233,7 @@ class GraphStore(ChunkReads, ExtractionReads, ListReads):
         self._typed_relations = typed_relations
         self._word_language = word_language
         self._models: list[type] = schema_models or Ontology.default().schema_models()
-        self._dialect: _Dialect | None = _DIALECTS.get(settings.backend)
+        self._dialect: _Dialect | None = _DIALECTS.get(settings.database.backend)
         # An optional pre-built migrate adapter (constructor injection / DIP).
         # When omitted, one is derived from the driver/settings per backend.
         self._adapter: Any = adapter
@@ -218,7 +243,7 @@ class GraphStore(ChunkReads, ExtractionReads, ListReads):
     def bootstrap_schema(self) -> None:
         """Ensure entity types, then create indexes idempotently (FACTS 2/5).
 
-        VECTOR indexes are created with the REAL ``settings.embedding_dim`` (never
+        VECTOR indexes are created with the REAL ``settings.embedding.dim`` (never
         the placeholder 0 that ``SchemaManager.sync_schema`` would use). Already
         existing indexes/constraints are tolerated.
         """
@@ -230,7 +255,7 @@ class GraphStore(ChunkReads, ExtractionReads, ListReads):
 
             msg = (
                 f"Cannot bootstrap schema: no migrate adapter for backend "
-                f"{self._settings.backend!r}. For FalkorDB the driver must expose "
+                f"{self._settings.database.backend!r}. For FalkorDB the driver must expose "
                 f"falkordb_connection(); for Neo4j/Memgraph/ArcadeDB/AGE the "
                 f"connection settings must be configured (or pass adapter=)."
             )
@@ -247,13 +272,13 @@ class GraphStore(ChunkReads, ExtractionReads, ListReads):
         except Exception as exc:  # noqa: BLE001 - types created on write; non-fatal
             log.warning(
                 "ensure_entity_types skipped for %s (types created on write): %s",
-                self._settings.backend,
+                self._settings.database.backend,
                 exc,
             )
 
-        dim = self._settings.embedding_dim
+        dim = self._settings.embedding.dim
         if dim <= 0:
-            msg = "embedding_dim must be > 0 for vector indexes"
+            msg = "embedding.dim must be > 0 for vector indexes"
             raise ValueError(msg)
 
         # Subtypes share the "Entity" label, so dedupe specs across all models
@@ -383,8 +408,7 @@ class GraphStore(ChunkReads, ExtractionReads, ListReads):
 
         from runic.migrate.adapters import create_adapter
 
-        s = self._settings
-        backend = s.backend
+        backend = self._settings.database.backend
         if backend == "falkordb":
             from runic.migrate.adapters.falkordb import FalkorDBAdapter
 
@@ -393,78 +417,16 @@ class GraphStore(ChunkReads, ExtractionReads, ListReads):
                 db, graph = conn()
                 return FalkorDBAdapter(db, graph)
             return None
+        connection = self._settings.database.connection()
         if backend == "neo4j":
-            host, port = _parse_bolt_uri(s.neo4j_uri or "bolt://localhost")
-            return create_adapter(
-                "neo4j",
-                host=host,
-                port=port,
-                database=s.neo4j_database,
-                username=s.neo4j_username or "neo4j",
-                password=reveal_secret(s.neo4j_password),
-                encrypted=uses_tls(s.neo4j_uri, unstated=True),
-            )
-        if backend == "memgraph":
-            host, port = _parse_bolt_uri(s.memgraph_uri or "bolt://localhost:7687")
-            return create_adapter(
-                "memgraph",
-                host=host,
-                port=port,
-                database=s.memgraph_database,
-                username=s.memgraph_username or "",
-                password=reveal_secret(s.memgraph_password),
-                encrypted=uses_tls(s.memgraph_uri),
-            )
-        if backend == "relatedb":
-            host, port = _parse_bolt_uri(s.relatedb_uri or "bolt://localhost:7687")
-            return create_adapter(
-                "relatedb",
-                host=host,
-                port=port,
-                database=s.relatedb_database,
-                username=s.relatedb_username,
-                password=reveal_secret(s.relatedb_password),
-                encrypted=uses_tls(s.relatedb_uri),
-            )
-        if backend == "arcadedb":
-            return create_adapter(
-                "arcadedb",
-                host=s.arcadedb_host,
-                port=s.arcadedb_port,
-                database=s.arcadedb_database,
-                username=s.arcadedb_username,
-                password=reveal_secret(s.arcadedb_password),
-            )
-        if backend == "age":
-            return create_adapter(
-                "age",
-                host=s.age_host,
-                port=s.age_port,
-                database=s.age_database,
-                graph=s.age_graph,
-                username=s.age_username,
-                password=reveal_secret(s.age_password),
-            )
+            connection["username"] = connection["username"] or "neo4j"
         if backend == "neptune":
-            if not s.neptune_endpoint:
-                return None
-            return create_adapter(
-                "neptune",
-                endpoint=s.neptune_endpoint,
-                port=s.neptune_port,
-                use_iam_auth=s.neptune_use_iam_auth,
-                region=s.neptune_region,
-                graph_name=s.neptune_graph,
-            )
-        if backend == "neptune_analytics":
-            if not s.neptune_analytics_graph_id:
-                return None
-            return create_adapter(
-                "neptune_analytics",
-                graph_id=s.neptune_analytics_graph_id,
-                region=s.neptune_analytics_region,
-            )
-        return None
+            connection["graph_name"] = self._settings.database.value("graph")
+        # Neptune has no default address: without one there is nothing to connect to.
+        required = {"neptune": "endpoint", "neptune_analytics": "graph_id"}.get(backend)
+        if required and not connection[required]:
+            return None
+        return create_adapter(backend, **connection)
 
     # ── Writer ────────────────────────────────────────────────────────────────
 
@@ -727,13 +689,8 @@ class GraphStore(ChunkReads, ExtractionReads, ListReads):
             f"MATCH path = (s)-[:RELATES_TO*1..{hops}]->(t:Entity) "
             "WITH relationships(path) AS rels "
             "UNWIND rels AS r "
-            "WITH DISTINCT startNode(r) AS sn, endNode(r) AS en, r "
-            # Explicit AS aliases: AGE maps RETURN items to SQL columns by name,
-            # so unaliased sn.canonical_key + en.canonical_key would collide.
-            "RETURN sn.canonical_key AS sk, sn.name AS sname, sn.type AS stype, "
-            "sn.description AS sdesc, en.canonical_key AS ek, en.name AS ename, "
-            "en.type AS etype, en.description AS edesc, "
-            "r.rel_type AS rtype, r.description AS rdesc",
+            "WITH DISTINCT startNode(r) AS a, endNode(r) AS b, r "
+            f"RETURN {RELATION_COLUMNS}, a.description AS sd, b.description AS td",
             {"keys": keys},
         )
         entities: dict[str, EntityHit] = {}
@@ -741,17 +698,15 @@ class GraphStore(ChunkReads, ExtractionReads, ListReads):
             entities[hit.canonical_key] = hit
         relations: list[RelationHit] = []
         for row in result.rows:
-            self._collect_hit(entities, row[0], row[1], row[2], row[3])
-            self._collect_hit(entities, row[4], row[5], row[6], row[7])
-            if row[0] is not None and row[4] is not None:
-                relations.append(
-                    RelationHit(
-                        source_key=str(row[0]),
-                        target_key=str(row[4]),
-                        rel_type=str(row[8] or ""),
-                        description=str(row[9] or ""),
-                    )
-                )
+            hit = relation_hit(row)
+            source, target = row[-2:]
+            self._collect_hit(
+                entities, hit.source_key, hit.source_name, hit.source_type, source
+            )
+            self._collect_hit(
+                entities, hit.target_key, hit.target_name, hit.target_type, target
+            )
+            relations.append(hit)
         return list(entities.values()), relations
 
     def find_gaps(self) -> dict[str, int]:
@@ -767,12 +722,18 @@ class GraphStore(ChunkReads, ExtractionReads, ListReads):
         return self.get_entities(list(dict.fromkeys([*keys, *ends]))), relations
 
     def relations_along(
-        self, keys: Sequence[str], relations: Sequence[str], *, max_hops: int
+        self,
+        keys: Sequence[str],
+        relations: Sequence[str],
+        *,
+        max_hops: int,
+        without: Collection[str] = (),
     ) -> list[RelationHit]:
         """Follow *relations* from *keys*, with at most ``_MAX_FOLLOWED`` in each step.
 
         An empty list allows all.  Only relations connect two entities, so no list
-        of types is needed then.  The caller chooses the best ones.
+        of types is needed then.  The caller chooses the best ones.  What only the
+        documents in *without* state is left out.
         """
         limit = _MAX_FOLLOWED
         hits: dict[tuple[str, str, str], RelationHit] = {}
@@ -782,7 +743,9 @@ class GraphStore(ChunkReads, ExtractionReads, ListReads):
             found = [
                 hit
                 for end in ("a", "b")
-                for hit in self._relations_at(end, sorted(edge), limit, relations)
+                for hit in self._relations_at(
+                    end, sorted(edge), limit, relations, without
+                )
             ]
             for hit in found[:limit]:
                 key = (hit.source_key, hit.rel_type, hit.target_key)
@@ -795,15 +758,20 @@ class GraphStore(ChunkReads, ExtractionReads, ListReads):
         return list(hits.values())
 
     def _relations_at(
-        self, end: str, keys: list[str], limit: int, only: Sequence[str]
+        self,
+        end: str,
+        keys: list[str],
+        limit: int,
+        only: Sequence[str],
+        without: Collection[str],
     ) -> list[RelationHit]:
         result = self._driver.execute(
             f"MATCH (a:Entity)-[r]->(b:Entity) WHERE {end}.canonical_key IN $keys "
-            "AND (size($types) = 0 OR type(r) IN $types) "
+            f"AND (size($types) = 0 OR type(r) IN $types) AND {STILL_READ} "
             f"RETURN {RELATION_COLUMNS} ORDER BY sk, rel, tk LIMIT {limit}",
-            {"keys": keys, "types": list(only)},
+            {"keys": keys, "types": list(only), "without": list(without)},
         )
-        return [relation_hit(row) for row in result.rows]
+        return [relation_hit(row, without) for row in result.rows]
 
     @staticmethod
     def _collect_hit(

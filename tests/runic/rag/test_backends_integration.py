@@ -131,7 +131,7 @@ def _build_rag(store: GraphStore, settings: RagSettings) -> GraphRAG:
     )
     from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
 
-    embedder = FakeEmbedder(settings.embedding_dim)
+    embedder = FakeEmbedder(settings.embedding.dim)
     return GraphRAG(
         store,
         ontology=Ontology.default(),
@@ -159,8 +159,10 @@ def backend_rag(request: pytest.FixtureRequest) -> Iterator[tuple[str, GraphRAG]
     backend: str = request.param
     graph_name = random_graph_name(prefix=f"ragbk_{backend}")
     driver, cleanup = make_driver(backend, graph_name)
-    settings = RagSettings.model_validate(
-        {"backend": backend, "embedding_dim": 16, "openai_api_key": "sk-test"}
+    settings = RagSettings(
+        database={"backend": backend},
+        embedding={"dim": 16, "api_key": "sk-test"},
+        llm={"api_key": "sk-test"},
     )
     store = GraphStore(
         driver,

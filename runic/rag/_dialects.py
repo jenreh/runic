@@ -247,7 +247,7 @@ def uses_tls(uri: str | None, *, unstated: bool = False) -> bool:
     return scheme.lower() not in {"bolt", "neo4j"} if found else unstated
 
 
-def _parse_bolt_uri(uri: str) -> tuple[str, int]:
+def parse_bolt_uri(uri: str) -> tuple[str, int]:
     """Parse ``bolt://host:port`` into ``(host, port)`` (default localhost:7687)."""
     rest = uri.split("://", 1)[-1]
     host = rest.split(":", 1)[0].split("/", 1)[0] or "localhost"

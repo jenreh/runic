@@ -151,7 +151,7 @@ class ChunkReader:
         self, prompt: str, history: list[Any], usage: RunUsage
     ) -> tuple[Extraction, list[Any]]:
         """Ask once and return the answer with the conversation so far."""
-        model = self.settings.llm_model
+        model = self.settings.llm.model
         try:
             run = self.agent.run_sync(
                 prompt,
@@ -162,7 +162,7 @@ class ChunkReader:
                 retries={"output": _CORRECTIONS},
                 capabilities=[
                     RetryOnModelErrors(
-                        max_attempts=self.settings.extraction_retries + 1,
+                        max_attempts=self.settings.extractor.retries + 1,
                         max_delay=_LONGEST_WAIT,
                     )
                 ],
@@ -173,16 +173,16 @@ class ChunkReader:
             # The answer of the provider can contain a part of the key.
             raise ConfigError(
                 f"The provider refused the key for the chat model {model!r}. Check "
-                f"the key of llm_provider={self.settings.llm_provider!r}."
+                f"the key of llm.provider={self.settings.llm.provider!r}."
             ) from None
         except ModelNotFoundError as exc:
             raise ConfigError(
-                f"The provider has no chat model {model!r}. Check RUNIC_RAG_LLM_MODEL."
+                f"The provider has no chat model {model!r}. Check RUNIC_RAG_LLM__MODEL."
             ) from exc
         except (ModelFeatureUnsupportedError, ModelSchemaTooComplexError) as exc:
             raise ConfigError(
                 f"The chat model {model!r} cannot answer in the format of the "
-                "extraction. Choose another one with RUNIC_RAG_LLM_MODEL."
+                "extraction. Choose another one with RUNIC_RAG_LLM__MODEL."
             ) from exc
         except ModelQuotaExceededError as exc:
             raise BudgetExceededError("The quota of the provider is used up") from exc

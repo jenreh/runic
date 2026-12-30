@@ -3,7 +3,7 @@
 Four commands mirror the facade verbs, and one writes code:
 
 * ``bootstrap`` — create the entity types and indexes.
-* ``ingest <path> [--source]`` — ingest a document from disk.
+* ``ingest <path> [--source] [--replaces]`` — ingest a document from disk.
 * ``extract`` — read the stored chunks that have no entities yet.
 * ``query <text> [--mode]`` — ask a question and print the cited answer.
 * ``generate <ontology.yaml> <target> [--check]`` — turn an ontology file into a
@@ -65,9 +65,13 @@ def ingest(
     source: str | None = typer.Option(
         None, "--source", help="The name of the document in the graph (the path)."
     ),
+    replaces: str | None = typer.Option(
+        None, "--replaces", help="The source of the old version of this document."
+    ),
 ) -> None:
     """Ingest a document at PATH into the knowledge graph."""
-    _show(f"Ingested {path}", _build().ingest_document(path, source=source))
+    report = _build().ingest_document(path, source=source, replaces=replaces)
+    _show(f"Ingested {path}", report)
 
 
 @app.command()
@@ -82,6 +86,9 @@ def _show(done: str, report: IngestionReport) -> None:
         f"{done}: {report.chunks} chunks, {report.entities} entities, "
         f"{report.relations} relations, {report.mentions} mentions."
     )
+    if report.missing_documents:
+        names = ", ".join(report.missing_documents)
+        typer.echo(f"Not in the graph yet: {names}", err=True)
     if report.complete:
         return
     for chunk in report.failed:
@@ -113,7 +120,9 @@ def query(
     if answer.citations:
         typer.echo("\nCitations:")
         for citation in answer.citations:
-            typer.echo(f"- [{citation.chunk_id}] {citation.source}")
+            named = citation.document not in ("", citation.source)
+            document = f" ({citation.document})" if named else ""
+            typer.echo(f"- [{citation.chunk_id}] {citation.source}{document}")
 
 
 @app.command()

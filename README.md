@@ -282,9 +282,7 @@ from runic.ogm import create_driver
 from runic.rag import GraphRAG, Ontology, RagSettings
 
 settings = RagSettings()
-driver = create_driver(
-    "falkordb", host="localhost", port=6379, graph=settings.falkordb_graph
-)
+driver = create_driver("falkordb", **settings.database.connection())
 
 # with_defaults() wires the full adapter stack from your environment:
 # block chunker, extractor, embedder, resolver, retrievers, reranker, synthesizer.
@@ -324,7 +322,7 @@ uv add "runic-py[graphrag-openai,falkordb]"   # Graph-RAG extras + a backend dri
 
 > [!NOTE]
 > Set `OPENAI_API_KEY` (or place it in a local `.env`) before running, or set
-> `RUNIC_RAG_LLM_PROVIDER=ollama` and `RUNIC_RAG_EMBEDDING_PROVIDER=ollama` to run fully local.
+> `RUNIC_RAG_LLM__PROVIDER=ollama` and `RUNIC_RAG_EMBEDDING__PROVIDER=ollama` to run fully local.
 
 ---
 

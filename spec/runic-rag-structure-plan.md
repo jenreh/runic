@@ -19,7 +19,7 @@ Tick a box when the code and its tests are finished. The docs have boxes of thei
 | 2 | Port for readers and the Docling adapter | 6 to 20 | Done, committed |
 | 3 | Blocks, elements, next links, table headers | 21 to 28, 76 | Done, committed |
 | 4 | Reliable extraction, with and without an ontology | 29 to 41, rest of 76 | Done, committed |
-| 5 | Embedding text, metadata, versions, outdated documents | 42 to 44, 55 to 57, 62, 63, 66 to 68, 70 | Open |
+| 5 | Embedding text, metadata, versions, outdated documents | 42 to 44, 55 to 57, 62, 63, 66 to 68, 70, the part of 58 to 60 that `replaces` needs | Done, committed |
 | 6 | Annexes, own relations, suggestions from an ontology | 58 to 61, 64, 65, 69 | Open |
 | 7 | References inside and between documents, widening | 49 to 54, 71 to 73 | Open |
 | 8 | Figures | 45 to 48 | Open |
@@ -149,6 +149,46 @@ Tick a box when the code and its tests are finished. The docs have boxes of thei
 - [x] Simplify the code, then all checks with the embedded FalkorDB on 2026-12-30 (3,607 passed, coverage 92%), the docs build, the links and the secret scan
 - [x] The integration tests of `runic.rag` with Neo4j (232), Memgraph (232), ArcadeDB (232), AGE (229) and RelateDB (233) on 2026-12-30. They pass.
 
+## Phase 5: versions and outdated documents
+
+### Embedding text
+
+- [x] `content.py`: the text for the embedding holds the title, the chapter path and the chunk text (42)
+- [x] Setting `embedding.context` with `title_and_section`, `section` and `none` (43)
+- [x] The setting and a version number of the structure are part of `text_hash` (44)
+
+### Metadata
+
+- [x] `product`, `version`, `language`, `valid_from` and `valid_to` without an ontology, on the document and its chunks, also for a text and a table (55, 56)
+- [x] A declaration in the ontology file wins, and both dates must have the type `date` (55)
+- [x] Unknown metadata goes to `left_out` (57)
+
+### Relations between documents, as far as `replaces` needs them
+
+- [x] `replaces=` on all `ingest_*` methods and `ingest --replaces` (59)
+- [x] The property `document_relations` holds the relations, and the edges `RELATED_DOCUMENT` are created from it in any order of ingestion (58, 60)
+- [x] The report names a missing document (60)
+- [x] A document that replaces itself, also over several steps, raises a `ValueError` (62)
+
+### Outdated documents
+
+- [x] A pure function computes for a day which documents are not valid, and their successor (63)
+- [x] Descriptions of entities and relations are stored with the document that states them (67)
+- [x] `as_of` and `include_outdated` in `query` and `retrieve` (66, 67)
+- [x] Left out in the chunk search, the relations, the entities, the lists and the single values (67)
+- [x] Version with the title in the context, the citations and the lists, and a note with the successor (68)
+- [x] Lists compare documents by source (68)
+- [x] `rag.list_documents()` (70)
+
+### Tests, docs and checks
+
+- [x] Success criterion 6
+- [x] Docs: page about versions, `configuration.md`, `api.md`, `ingestion.md`, `retrieval.md`, `ontology-file.md`, `upgrading.md`, `custom-ports.md`
+- [x] `spec/docs/`, ADR status
+- [x] Simplify the code
+- [x] The integration tests of `runic.rag` with Neo4j (299), Memgraph (299), RelateDB (300), ArcadeDB (299) and AGE (296, 3 skipped) on 2026-12-30. They pass.
+- [x] All checks with the embedded FalkorDB on 2026-12-30, together with the grouped settings that another session wrote in the same working tree (3,767 passed, coverage 93%), ruff, ty, the docs build, the links and the secret scan
+
 ## Decisions made during the work
 
 - **Phase 2 keeps the blocks as they are today.** `layout.py` joins neighbouring text of the same section and page into one block that begins with its heading. One block for each paragraph follows in phase 3, together with the chunker that joins them again (12, 23, 26). Otherwise every short paragraph would be a chunk of its own until then.
@@ -190,6 +230,17 @@ Tick a box when the code and its tests are finished. The docs have boxes of thei
 - **The report of `extract_missing()` lists every chunk that is still missing**, also those of documents that were not tried because the budget is used up (36, 37).
 - **An ingestion with the extraction turned off can replace a document with entities**, if its text, model or ontology has changed. The rule about incomplete versions is only about failed chunks. The docs have a warning (30, 35).
 - **`with_defaults` has the new argument `chunker=`**, so an application can keep the `ParagraphChunker` (31).
+- **A description is a value with a source too.** Entities and relations keep it in `value_sources`, so a question that leaves a document out does not see its words (67).
+- **One `Scope` for each question** (`services/scope.py`). It holds what the question leaves out and the names of the documents, and every search and list gets the same one. So no part of an answer comes from a document that another part leaves out (66, 67).
+- **The port `Retriever` has not changed.** An entity retriever does not know the documents. If a document is left out, runic asks it for twice as many hits, and `leave_out` of the store removes what only these documents state (67).
+- **`RetrievalContext.documents` holds the version, the state and the successor** of the documents, in place of fields on each hit. The successor of a shown document is in this list too (68).
+- **Two documents with the same title and version are told apart by their source**, which is added in brackets in a list (68).
+- **With `only=`, facts and values are limited to the documents of the hits**, because another document can state another value for the same thing (67).
+- **With `include_outdated=True`, a single value is the one that was stored last.** The graph keeps one value for each attribute. The docs name this limit and say to ask once for each version (66, 67).
+- **The command `query` has no option for old versions**, because the concept names none. It shows the version of each cited document (68).
+- **A store without `DocumentStore` still works.** Every question then uses all documents, and `as_of`, `include_outdated` and `replaces=` raise a `ConfigError` (66).
+- **`product`, `version`, `valid_from` and `valid_to` have an index**, as every metadata field of an ontology file has. A class of the mapper keeps the field of its base class, so a file that declares one of these names would lose its index otherwise (55).
+- **If a document is ingested again without `replaces=`, its relations stay.** A new `replaces=` takes the place of the old one (60).
 - **Runewright is changed only in a git worktree**, because another chat works in its main checkout.
 
 ## Todos for later phases
@@ -197,7 +248,9 @@ Tick a box when the code and its tests are finished. The docs have boxes of thei
 - Phase 10: add one example that ingests a document, completes failed chunks with `extract_missing()` and builds communities.
 - Phase 8: write the description of a figure to its element and its chunk, and list a figure without any text in `left_out` (46 to 48).
 - `spec/docs/` was brought up to date after the commit of phase 3 (2026-12-29).
-- Phase 12: Runewright needs the new reserved names, including `elements` and `many_things`.
+- Phase 12: Runewright needs the new reserved names, including `elements`, `many_things` and `related_documents`.
+- Phase 12: Runewright needs the grouped settings, e.g. `settings.retrieval.top_k`. A prototype there imports `services.ingestion._embedded`, which is a method now. The ports have new arguments, which are `without` for `ChunkSearch` and `source` for `Writer`.
+- Phase 6: `amends`, `drops` and own kinds use the same property and edge as `replaces`. The edge has only the property `kind` so far, so `method`, the quotes and `review` follow then (52, 61, 65).
 - Phase 11: raise the lower bound `runic-py[graphrag]>=0.11.0` in `packages/runic-rag-docling/pyproject.toml` to the new version of runic before the last release of the add-on.
 
 ## Not checked yet
@@ -208,6 +261,8 @@ Tick a box when the code and its tests are finished. The docs have boxes of thei
 - Docling has only converted two small PDF files in this work. Try real manuals before the release.
 - The handling of model errors was only tested with a scripted model, never with a real provider.
 - The functions of `graspologic-native` are not tried yet (80).
+- The effect of the title in the embedding is not measured. This belongs to the evaluation in phase 11 (43).
+- Each question reads the title, the version and the relations of all documents. The time for a graph with many thousand documents is not measured.
 
 ## Rules that are easy to forget
 

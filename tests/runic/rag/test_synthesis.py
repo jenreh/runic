@@ -25,6 +25,7 @@ from runic.rag.domain import (
     EntityHit,
     RelationHit,
     RetrievalContext,
+    StoredDocument,
 )
 from runic.rag.exceptions import BudgetExceededError
 
@@ -266,6 +267,41 @@ def test_budget_guard_blocks_when_exhausted(
     with pytest.raises(BudgetExceededError):
         synth.synthesize("q", _context())
     assert built == []
+
+
+def test_the_prompt_names_the_version_and_its_successor() -> None:
+    documents = [
+        StoredDocument(
+            source="v1.pdf",
+            title="PS-7",
+            metadata={"version": "1"},
+            valid=False,
+            replaced_by="v2.pdf",
+        ),
+        StoredDocument(source="v2.pdf", title="PS-7", metadata={"version": "2"}),
+    ]
+    chunks = [
+        ChunkHit(id=s, text="t", source=s, title="PS-7", section="Data", score=1)
+        for s in ("v1.pdf", "v2.pdf", "other.pdf")
+    ]
+    relation = RelationHit(
+        source_key="a",
+        target_key="b",
+        rel_type="R",
+        description="",
+        documents=["v1.pdf", "v2.pdf"],
+    )
+    prompt = PydanticAISynthesizer._build_prompt(
+        "q",
+        RetrievalContext(
+            query="q", chunks=chunks, relations=[relation], documents=documents
+        ),
+    )
+    first = "[chunk:v1.pdf] PS-7, version 1, Data "
+    assert f"{first}(source: v1.pdf, replaced by v2.pdf)" in prompt
+    assert "[chunk:v2.pdf] PS-7, version 2, Data (source: v2.pdf)" in prompt
+    assert "[chunk:other.pdf] PS-7, Data (source: other.pdf)" in prompt
+    assert "(read in v1.pdf [replaced by v2.pdf], v2.pdf)" in prompt
 
 
 def test_prompt_fences_context_as_untrusted_data() -> None:

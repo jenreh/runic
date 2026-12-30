@@ -41,7 +41,7 @@ check (it tests for method *presence*, not signatures).
 | `DocumentReader` | `supports(source)`; `read(path) -> DocumentLayout`; `fingerprint` | another library or service that reads files in `ingest_document` |
 
 The full method signatures and the value objects they exchange are in the
-[API reference](./api.md#ports).
+[API reference](./api.md#ports). It also lists the smaller ports, e.g. `ChunkSearch`.
 
 The `DocumentReader` works only for files, so `ingest_text(text, *, source)` never uses it.
 If your reader does not support a file type, Docling reads the file. If Docling does not know
@@ -341,21 +341,16 @@ from runic.rag import (
 )
 from runic.rag.concurrency import BudgetGuard
 
-settings = RagSettings(falkordb_graph="custom_demo")
+settings = RagSettings(database={"graph": "custom_demo"})
 ontology = Ontology.default()
 
 # Build the store once and share it with every retriever.
-driver = create_driver(
-    "falkordb",
-    host=settings.falkordb_host,
-    port=settings.falkordb_port,
-    graph=settings.falkordb_graph,
-)
+driver = create_driver("falkordb", **settings.database.connection())
 store = GraphStoreAdapter(driver, settings, schema_models=ontology.schema_models())
 embedder = OpenAIEmbedder(settings)
 
 # One budget spans ingestion AND the query path (see below).
-budget = BudgetGuard(max_llm_calls=settings.max_llm_calls, max_tokens=settings.max_tokens)
+budget = BudgetGuard(max_llm_calls=settings.limits.max_llm_calls, max_tokens=settings.limits.max_tokens)
 
 rag = GraphRAG(
     store,
@@ -385,7 +380,7 @@ A few things this scaffold makes explicit:
   *could* pass the bare driver as the first argument and let the facade wrap it,
   but then you have no store reference to give the retrievers.
 - **Share one `BudgetGuard`** across ingestion and the query path so
-  `max_llm_calls` / `max_tokens` cap the whole run rather than each component in
+  `limits.max_llm_calls` / `limits.max_tokens` cap the whole run rather than each component in
   isolation — exactly what `with_defaults()` does internally.
 - Everything you don't customize is the stock adapter, constructed the same way
   `with_defaults()` constructs it.
@@ -428,7 +423,7 @@ so a swapped-in reranker still behaves.
 `GraphStore` and `Writer` are the only **backend-aware** ports — they hide the
 dialect differences between FalkorDB, Neo4j, and the other drivers. You almost
 never need to reimplement them: the store is *already* swappable by changing
-`RUNIC_RAG_BACKEND` or passing a different driver, which gives you all five
+`RUNIC_RAG_DATABASE__BACKEND` or passing a different driver, which gives you all five
 supported backends for free. See [configuration](./configuration.md#switching-backends).
 
 Reimplement `GraphStore` only to target persistence the OGM does not cover. If
@@ -438,6 +433,13 @@ you do, honour these contracts so the ingestion pipeline keeps working:
   `Writer`. Every `add_chunk` / `upsert_entity` / `relate` / `mention` stages a
   change; commit them when the context exits cleanly and roll back on exception.
   Ingestion wraps a whole document in one writer.
+- **Store who states a description.** `upsert_entity` and `relate` get the `source` of the
+  document. Without it, a description from an [old version](./versions.md) can reach an
+  answer.
+- **Know the documents.** Old versions are left out only if the store also implements
+  `DocumentStore`, and `replaces=` only works if the writer implements `DocumentWriter`.
+  Without `DocumentStore`, every question uses all documents, and `as_of` and
+  `include_outdated` raise a `ConfigError`.
 - **Writes are idempotent.** Re-ingesting the same content must not duplicate
   nodes or edges — implement upserts as `MERGE`-equivalent operations keyed on
   the canonical key / id.
@@ -445,7 +447,7 @@ you do, honour these contracts so the ingestion pipeline keeps working:
   normalised `[0, 1]` similarity; `get_entities` may hydrate with a placeholder
   score that retrievers overlay with the real seed score.
 - **`bootstrap_schema()` is idempotent** and must size the vector index to the
-  real `embedding_dim`.
+  real `embedding.dim`.
 - **Quote the `label` and `prop` you are handed.** Both are interpolated into
   Cypher, so a graph whose embedding property is called `count` — or whose label
   is `Match` — must still work. The built-in store backtick-quotes them for
@@ -468,7 +470,7 @@ The checklist that separates a drop-in port from a subtly-broken one:
   idempotent `MERGE` writes never duplicate on re-ingest. Random or sequential
   ids defeat the cache and the dedup.
 - **Match the embedder dimension.** A custom `Embedder` must return vectors whose
-  length equals `settings.embedding_dim`, and its `dimension` property must agree
+  length equals `settings.embedding.dim`, and its `dimension` property must agree
   — the vector index is sized to that number at bootstrap. A mismatch surfaces as
   a vector error at query time.
 - **Mind the cross-cutting concerns.** The services wrap extraction and embedding
@@ -483,6 +485,10 @@ The checklist that separates a drop-in port from a subtly-broken one:
   `FulltextRetriever` takes no embedder; the resolver depends on the slim
   `VectorSearcher` slice of the store, not the whole surface. Narrow ports are
   easier to fake and harder to misuse.
+- **Leave out old versions in a chunk search.** `ChunkSearch.retrieve` gets `without`, the
+  sources of the documents that a question must not use. Remove them before you take the
+  best `top_k`, or a question gets too few chunks. A `Retriever` does not get them. runic
+  asks it for twice as many hits and removes what only these documents state.
 - **Let the extractor say why it fails.** Raise an `ExtractionError` with the reason if it
   cannot read one chunk. runic then stores the document without the facts of this chunk
   and [reports it](./ingestion.md#if-the-model-fails). Raise a `BudgetExceededError` if no

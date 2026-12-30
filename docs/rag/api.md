@@ -48,7 +48,7 @@ def with_defaults(
 Build a fully-wired `GraphRAG` with the production adapters. All arguments are
 optional — the driverless form is the documented default:
 
-- `driver` — `None` builds a driver from `settings.backend` (FalkorDB on
+- `driver` — `None` builds a driver from `settings.database.backend` (FalkorDB on
   localhost by default, otherwise Neo4j/Memgraph/ArcadeDB/AGE/Neptune/RelateDB).
 - `settings` — `None` calls `load_settings()` (reads the environment + `.env`).
 - `ontology` — `None` uses the file in `settings.ontology_file`, or
@@ -104,16 +104,17 @@ and is Docling by default.
 | Method | Signature | Description |
 |---|---|---|
 | `bootstrap_schema` | `bootstrap_schema() -> None` | Create the entity types and indexes for the ontology. Idempotent. |
-| `ingest_text` | `ingest_text(text: str, *, source: str) -> IngestionReport` | Ingest `text` tagged with the required `source`; return the report. |
-| `ingest_document` | `ingest_document(path: str \| Path, *, source: str \| None = None, subject: Subject \| None = None, metadata: dict \| None = None) -> IngestionReport` | Read a file with its structure and ingest it; return the report. `source` is the path by default. |
-| `ingest_parsed` | `ingest_parsed(document: ParsedDocument, *, subject: Subject \| None = None) -> IngestionReport` | Ingest a document that your own reader has already read. |
-| `ingest_rows` | `ingest_rows(path: str \| Path, *, mapping: str \| Path) -> IngestionReport` | Ingest the tables of a CSV file or a spreadsheet without a model. Needs an ontology file. |
+| `ingest_text` | `ingest_text(text: str, *, source: str, metadata: dict \| None = None, replaces: str \| Path \| None = None) -> IngestionReport` | Ingest `text` tagged with the required `source`; return the report. |
+| `ingest_document` | `ingest_document(path: str \| Path, *, source: str \| None = None, subject: Subject \| None = None, metadata: dict \| None = None, replaces: str \| Path \| None = None) -> IngestionReport` | Read a file with its structure and ingest it; return the report. `source` is the path by default. `replaces` names the [old version](./versions.md). |
+| `ingest_parsed` | `ingest_parsed(document: ParsedDocument, *, subject: Subject \| None = None, replaces: str \| Path \| None = None) -> IngestionReport` | Ingest a document that your own reader has already read. |
+| `ingest_rows` | `ingest_rows(path: str \| Path, *, mapping: str \| Path, metadata: dict \| None = None, replaces: str \| Path \| None = None) -> IngestionReport` | Ingest the tables of a CSV file or a spreadsheet without a model. Needs an ontology file. |
 | `extract_missing` | `extract_missing() -> IngestionReport` | Read the stored chunks that [have no entities yet](./ingestion.md#if-the-model-fails). The files are not needed. |
 | `remove_document` | `remove_document(source: str) -> int` | Remove a document and everything that only it supports; return the number of removed chunks. |
 | `apply_corrections` | `apply_corrections(path: str \| Path) -> CorrectionReport` | Apply the [corrections](./ontology-file.md#corrections-by-hand) of a person. Needs an ontology file. |
 | `find_gaps` | `find_gaps() -> dict[str, int]` | Count things, relations, elements and chunks without their connection, and chunks whose extraction failed. |
-| `query` | `query(q: str, *, mode: str = "auto", only: Mapping \| None = None) -> Answer` | Answer `q` using the configured retrievers; return a cited `Answer`. |
-| `retrieve` | `retrieve(q: str, *, mode: str = "auto", only: Mapping \| None = None) -> RetrievalContext` | Return the context for `q` without an answer. |
+| `query` | `query(q: str, *, mode: str = "auto", only: Mapping \| None = None, as_of: date \| str \| None = None, include_outdated: bool = False) -> Answer` | Answer `q` using the configured retrievers; return a cited `Answer`. Only [valid documents](./versions.md#which-documents-are-valid) are used. |
+| `retrieve` | `retrieve(q: str, *, mode: str = "auto", only: Mapping \| None = None, as_of: date \| str \| None = None, include_outdated: bool = False) -> RetrievalContext` | Return the context for `q` without an answer. |
+| `list_documents` | `list_documents(*, as_of: date \| str \| None = None) -> list[StoredDocument]` | Return all documents with their metadata and relations, and whether they are valid. |
 
 `mode` is one of `"auto"`, `"local"`, `"hybrid"`, `"chunks"`, or `"list"`; any other
 value raises `ValueError`. With an ontology file, `auto` lets the model plan the
@@ -125,7 +126,7 @@ otherwise. See [retrieval](./retrieval.md) for what each mode does.
 
 ::: warning
 `bootstrap_schema()` raises `ValueError` when `embedding_dim <= 0` — the vector
-index needs a real dimension. Keep `RUNIC_RAG_EMBEDDING_DIM` aligned with your
+index needs a real dimension. Keep `RUNIC_RAG_EMBEDDING__DIM` aligned with your
 embedding model (1536 for `text-embedding-3-small`).
 :::
 
@@ -175,17 +176,33 @@ the `RUNIC_RAG_*` environment variables; `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` a
 `OLLAMA_BASE_URL` are read unprefixed.
 
 ```python
-class RagSettings(BaseSettings): ...
+class RagSettings(BaseSettings):
+    backend: str
+    ontology_file: str | None
+    reader: str
+    cache_dir: str
+    llm: LLMSettings
+    embedding: EmbeddingSettings
+    openai: OpenAISettings
+    anthropic: AnthropicSettings
+    ollama: OllamaSettings
+    falkordb: FalkorDBSettings  # also neo4j, memgraph, relatedb, arcadedb,
+    ...                         # age, neptune, neptune_analytics
+    chunking: ChunkingSettings
+    extractor: ExtractionSettings
+    resolution: ResolutionSettings
+    limits: LimitSettings
+    retrieval: RetrievalSettings
 
 def load_settings() -> RagSettings: ...
 ```
 
 `load_settings()` calls `dotenv.load_dotenv()` first (so a local `.env` is
 visible to pydantic-settings and to the OpenAI client), then returns a validated
-`RagSettings`. Key defaults: `llm_model="gpt-5.4-nano"`,
-`embedding_model="text-embedding-3-small"`, `embedding_dim=1536`,
-`backend="falkordb"`, `top_k=10`, `max_hops=2`. The full environment table lives
-in [configuration](./configuration.md).
+`RagSettings`. Key defaults: `llm.model="gpt-5.4-nano"`,
+`embedding.model="text-embedding-3-small"`, `embedding.dim=1536`,
+`backend="falkordb"`, `retrieval.top_k=10`, `retrieval.max_hops=2`. The groups and
+the full environment table are in [configuration](./configuration.md).
 
 ---
 
@@ -233,8 +250,9 @@ a field empty if the file does not provide the value.
 #### `ParsedDocument` and `Block`
 
 A document that was read, before it is cut into chunks. A `ParsedDocument` has `source`,
-`title`, `blocks`, `language`, `media_type` and `metadata`. A `Block` is a part of it, e.g.
-a paragraph. Only `text` is required:
+`title`, `blocks`, `language`, `media_type`, `metadata` and `relations`. The `relations` are
+a list of `DocumentRelation(kind, target)`, e.g. `kind="replaces"` with the source of the old
+version. A `Block` is a part of the document, e.g. a paragraph. Only `text` is required:
 
 | Field | Meaning |
 | --- | --- |
@@ -307,6 +325,7 @@ was written this run.
 | `facts` | `list[ReadFact]` | The values and relations that were written, only with an ontology file. |
 | `failed` | `list[FailedChunk]` | The chunks that the model could not read, each with `chunk_id`, `source` and `reason`. |
 | `old_version_kept` | `bool` | `True` if nothing was written, because a chunk failed and a complete old version is in the graph. |
+| `missing_documents` | `list[str]` | The documents that this one replaces and that are not in the graph yet. |
 | `complete` | `bool` (property) | `True` if `failed` is empty. |
 
 See [If the model fails](./ingestion.md#if-the-model-fails) for what to do with failed chunks.
@@ -368,6 +387,22 @@ The assembled evidence for a query.
 | `entities` | `list[EntityHit]` | Retrieved entities (default empty). |
 | `chunks` | `list[ChunkHit]` | Retrieved source chunks (default empty). |
 | `relations` | `list[RelationHit]` | Expanded relations (default empty). |
+| `documents` | `list[StoredDocument]` | The documents behind the chunks and relations, and those that have replaced them. |
+
+#### `StoredDocument`
+
+A document in the graph. `list_documents()` returns it too.
+
+| Field | Type | Description |
+|---|---|---|
+| `source` | `str` | What identifies the document. |
+| `title` | `str` | The title. |
+| `metadata` | `dict[str, Any]` | The stored values, e.g. `version`. In a `RetrievalContext`, only the version and the dates. |
+| `relations` | `list[DocumentRelation]` | The relations to other documents, each with `kind` and `target`. |
+| `valid` | `bool` | Whether it is valid on the day in question. |
+| `replaced_by` | `str \| None` | The source of the newest version that has replaced it. |
+| `name` | `str` (property) | The title with the version. |
+| `note` | `str` (property) | Why the document is not valid, e.g. `replaced by v2.pdf`. Empty if it is valid. |
 
 ### Answer side
 
@@ -380,6 +415,7 @@ A reference to a source chunk supporting an answer.
 | `chunk_id` | `str` | Id of the cited chunk. |
 | `source` | `str` | Origin tag of the cited chunk. |
 | `text` | `str` | The cited chunk text. |
+| `document` | `str` | The title of the document with its version. |
 
 #### `Answer`
 
@@ -458,6 +494,8 @@ relation between two entities.
 | `description` | `Field(default="")` | Relation description. |
 | `confidence` | `Field(default=1.0)` | Extractor confidence. |
 | `source_chunk` | `Field(default="")` | Id of the chunk the relation came from. |
+| `documents` | `list[str] \| None` | The sources of the documents that have this relation. |
+| `value_sources` | `list[str] \| None` | Which document states which description. |
 
 ### `FactEdge`
 
@@ -475,7 +513,7 @@ you follow the edges with these relations:
 
 | Node | Relations |
 | --- | --- |
-| `ContentDocument` | `sections`, `elements`, `pages`, `chunks` |
+| `ContentDocument` | `sections`, `elements`, `pages`, `chunks`, `related_documents` (the documents that this one replaces) |
 | `ContentSection` | `sections`, `elements`, `chunks`, `following`, `previous` |
 | `ContentElement` | `chunks`, `following`, `previous` |
 | `ContentPage` | `chunks` |
@@ -502,9 +540,11 @@ contract each port must honour.
 | `Retriever` | `retrieve(query: str, *, top_k: int) -> RetrievalContext` | Build a retrieval context for a query. |
 | `Reranker` | `rerank(query: str, contexts: list[RetrievalContext], *, top_k: int) -> RetrievalContext` | Fuse, reorder, and trim contexts into one. |
 | `Synthesizer` | `synthesize(query: str, context: RetrievalContext) -> Answer` | Produce a cited answer from context. |
-| `Writer` | `add_chunk(chunk_node)`; `upsert_entity(key, name, type, description, embedding)`; `relate(src_key, rel_type, dst_key, description, confidence, source_chunk)`; `mention(chunk_id, entity_key)` | One graph unit-of-work; changes commit when the context manager exits. |
+| `Writer` | `add_chunk(chunk_node)`; `upsert_entity(key, name, type, description, embedding, *, source="")`; `relate(src_key, rel_type, dst_key, description, confidence, *, source_chunk, source="")`; `mention(chunk_id, entity_key)` | One graph unit-of-work; changes commit when the context manager exits. |
 | `SubjectExtractor` | `extract_about(chunk: Chunk, subject: Subject) -> Extraction` | Optional for an extractor that wants to know what the document is about. |
-| `ChunkSearch` | `retrieve(query: str, *, top_k: int, only=None) -> RetrievalContext` | Search the chunks directly, in every mode. |
+| `ChunkSearch` | `retrieve(query: str, *, top_k: int, only=None, without=()) -> RetrievalContext` | Search the chunks directly, in every mode. `without` holds the sources of the documents that the question leaves out. |
+| `DocumentStore` | `documents(fields=...) -> list[StoredDocument]`; `leave_out(context, without) -> RetrievalContext` | Optional for a store. Without it, every question uses all documents. |
+| `DocumentWriter` | `document_relations(source) -> list[DocumentRelation]`; `relate_document(source, relations) -> list[str]` | Optional for a writer. It stores that one document replaces another. |
 | `QuestionReader` | `plan(...)`; `fitting(...)`; `choose(...)`; `group(...)`; `missing(...)`; `misfits(...)` | The model that plans a question and reads the lines of a list. |
 | `GraphStore` | `bootstrap_schema()`; `writer() -> AbstractContextManager[Writer]`; `vector_search(...)`; `fulltext_search(...)`; `get_entities(keys)`; `expand(keys, *, max_hops)`; `chunks_for_entities(keys, *, limit)` | The backend-isolating graph port; hides dialect differences. |
 
@@ -545,7 +585,7 @@ and `OntologyQuestions` is the `QuestionReader`.
 ::: info
 `ParagraphChunker`, `CrossEncoderReranker`, `OllamaEmbedder` and
 `SentenceTransformerEmbedder` are exported alternatives. Pass them to the constructor, or choose the embedder with
-`RUNIC_RAG_EMBEDDING_PROVIDER` (`ollama` or `sentence-transformers`).
+`RUNIC_RAG_EMBEDDING__PROVIDER` (`ollama` or `sentence-transformers`).
 :::
 
 ---

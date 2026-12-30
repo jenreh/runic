@@ -19,10 +19,11 @@ from runic.migrate.adapters.falkordb import FalkorDBAdapter
 from runic.ogm.core.descriptors import Field
 from runic.ogm.core.models import Node
 from runic.ogm.schema.index_manager import IndexSpec
+from runic.rag._dialects import parse_bolt_uri
 from runic.rag.config import RagSettings
 from runic.rag.exceptions import ConfigError
 from runic.rag.facade import GraphRAG
-from runic.rag.store import GraphStore, _is_index_missing, _parse_bolt_uri
+from runic.rag.store import GraphStore, _is_index_missing
 
 
 class _FakeResult:
@@ -76,7 +77,7 @@ def test_is_index_missing_false_for_hard_errors(message: str) -> None:
     assert _is_index_missing(Exception(message)) is False
 
 
-# ── _parse_bolt_uri ────────────────────────────────────────────────────────────
+# ── parse_bolt_uri ────────────────────────────────────────────────────────────
 
 
 @pytest.mark.parametrize(
@@ -89,8 +90,8 @@ def test_is_index_missing_false_for_hard_errors(message: str) -> None:
         ("bolt://localhost:notaport", ("localhost", 7687)),
     ],
 )
-def test_parse_bolt_uri(uri: str, expected: tuple[str, int]) -> None:
-    assert _parse_bolt_uri(uri) == expected
+def testparse_bolt_uri(uri: str, expected: tuple[str, int]) -> None:
+    assert parse_bolt_uri(uri) == expected
 
 
 @pytest.mark.parametrize("backend", ["neo4j", "memgraph", "relatedb"])
@@ -128,8 +129,10 @@ def test_an_address_that_does_not_mention_tls_changes_nothing(
 
 def _addresses(backend: str, uri: str | None) -> list[str]:
     """Return where the driver and the connection for the indexes go."""
-    settings = RagSettings.model_validate(
-        {"backend": backend, f"{backend}_uri": uri, "openai_api_key": "sk-test"}
+    settings = RagSettings(
+        database={"backend": backend, "uri": uri},
+        llm={"api_key": "sk-test"},
+        embedding={"api_key": "sk-test"},
     )
     with patch("neo4j.GraphDatabase.driver", return_value=MagicMock()) as bolt:
         GraphRAG._build_driver(settings)

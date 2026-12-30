@@ -26,7 +26,7 @@ sources:
 | List answers | The question, chunks and entries | Selected rows | Shapes the answer |
 | Answer synthesis | The question and the retrieved context | Text with citations | Returned to the caller |
 
-Database access uses the credentials the application supplies. runic adds no authorization of its own: whoever can call the facade can read the whole graph. `only=` restricts a search, but the application has to set it; it is not access control.
+Database access uses the credentials the application supplies. runic adds no authorization of its own: whoever can call the facade can read the whole graph. `only=` restricts a search, but the application has to set it; it is not access control. Leaving out outdated documents is no access control either, because `include_outdated=True` returns them.
 
 The `runic` command line runs `env.py` and revision scripts as Python with the rights of the caller. Treat revision files like any other code.
 
@@ -40,7 +40,8 @@ runic has no interactive confirmation prompts. The calling process has to guard 
 | `runic downgrade` across an `irreversible` revision | Refused without `--force` |
 | Failed revision with `snapshot = True` | Restored from the snapshot (FalkorDB only) |
 | `remove_document()` | None |
-| Ingesting a changed document under the same `source` | None: the old version is replaced |
+| Ingesting a changed document under the same `source` | None: the old version is replaced. A `source` of its own and `replaces=` keep it |
+| `replaces=` with a wrong source | None: questions leave out a valid document until the new one is removed or states another source |
 
 ## Prompt injection and data leaks
 <!-- section: injection-and-leaks blocking -->
@@ -49,7 +50,7 @@ Document text is untrusted input.
 
 | Call that reads documents | Protection |
 | --- | --- |
-| Answer synthesis | Context in `<context>` tags, told to treat it as data; closing tags in the text are neutralised |
+| Answer synthesis | Context in `<context>` tags, told to treat it as data; closing tags in the text are neutralised. The version and the successor of a document stand in the same tags |
 | Extraction with an ontology file | Chunk, section headings and follow-up names in tags, told to treat them as data; closing tags in them are neutralised. The subject's name (by default the document title) and aliases stand quoted on one line each in the task, declared as only a name. Code checks every fact against the file before writing |
 | Extraction without an ontology file | Chunk, section headings and the names of missing entities in tags, told to treat them as data; closing tags in them are neutralised. Entity types are constrained by the output schema; names, relation types and descriptions are free |
 | List reading | Told to treat tagged text as data; closing tags in it are neutralised |

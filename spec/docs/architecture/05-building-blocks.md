@@ -51,12 +51,13 @@ sources:
 | --- | --- |
 | `facade.py` | `GraphRAG`, the only place that chooses adapters |
 | `ports.py`, `domain.py` | Protocols and value objects |
-| `services/` | `IngestionService` with the reading of the chunks (`extraction.py`) and the writing of what was found (`fact_writing.py`), `RetrievalService`, list answers, corrections ([0003](09-decisions/0003-separate-ingestion-and-retrieval.md)) |
+| `services/` | `IngestionService` with the reading of the chunks (`extraction.py`) and the writing of what was found (`fact_writing.py`), `RetrievalService`, the documents that a question may use (`scope.py`), list answers, corrections ([0003](09-decisions/0003-separate-ingestion-and-retrieval.md)) |
 | `adapters/` | Chunking, extraction, embedding, resolution, retrieval, reranking, synthesis, question planning |
 | `adapters/readers/` | The Docling reader, the only code that imports Docling |
-| `store.py`, `content_store.py`, `extraction_store.py`, `list_store.py`, `correction_store.py`, `_dialects.py` | `GraphStore` on top of the mapper, with the differences per backend |
+| `store.py`, `content_store.py`, `document_store.py`, `extraction_store.py`, `list_store.py`, `correction_store.py`, `_dialects.py` | `GraphStore` on top of the mapper, with the differences per backend |
 | `models.py` | Node and edge classes of the knowledge graph |
 | `ontology*.py`, `facts.py`, `tables.py`, `gaps.py`, `generate.py` | Ontology file, fact checks, table import, gap report, code generator |
+| `metadata.py`, `validity.py` | Metadata that every document can have, and the rules for outdated documents ([0030](09-decisions/0030-document-relations-and-versions.md)) |
 | `layout.py` | Rules for headings and layout that apply to every reader |
 | `concurrency.py` | `BudgetGuard`, `RateLimiter`, `ContentCache`, thread pool |
 
@@ -75,7 +76,7 @@ The add-on in `packages/runic-rag-docling` is now only a pointer package; readin
 | Resolver | `TwoStageResolver` | same |
 | Reranker | `RRFReranker` | same |
 | Synthesizer | `PydanticAISynthesizer` | same |
-| Embedder | by `embedding_provider`: OpenAI, Ollama or sentence-transformers | same |
+| Embedder | by `embedding.provider`: OpenAI, Ollama or sentence-transformers | same |
 
 Ingestion and retrieval share one `BudgetGuard`, so the limits count for the whole run.
 

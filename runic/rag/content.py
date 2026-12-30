@@ -15,7 +15,9 @@ from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from itertools import accumulate
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
+
+from runic.rag.text import flat
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -25,9 +27,12 @@ if TYPE_CHECKING:
 __all__ = [
     "HEADING_NUMBER",
     "SECTION_SEPARATOR",
+    "STRUCTURE_VERSION",
     "ContentLayer",
+    "EmbeddingContext",
     "build_content",
     "document_id",
+    "embedding_text",
     "full_headings",
     "heading_paths",
     "locate_chunks",
@@ -38,6 +43,15 @@ __all__ = [
 SECTION_SEPARATOR = " > "
 
 HEADING_NUMBER = re.compile(r"(\d+(?:\.\d+)*)\.?\s+\S")
+
+STRUCTURE_VERSION = "1"
+"""Raise this if the same document leads to other nodes, edges or chunk texts.
+
+It is part of the hash of a document, so its next ingestion replaces the old graph.
+"""
+
+type EmbeddingContext = Literal["title_and_section", "section", "none"]
+"""What is embedded together with the text of a chunk."""
 
 type Row = dict[str, Any]
 # The label and the id of a node.
@@ -78,6 +92,24 @@ def text_hash(*parts: str) -> str:
 def section_path(headings: tuple[str, ...]) -> str:
     """Return the headings above a chunk as one line."""
     return SECTION_SEPARATOR.join(headings)
+
+
+def embedding_text(
+    chunk: Chunk, context: EmbeddingContext = "title_and_section"
+) -> str:
+    """Return the text of *chunk* below its place in the document.
+
+    A chunk often says only "the pump", so its embedding needs the name of the
+    document and of the chapter.  The stored text of the chunk stays as it is.
+    """
+    title, headings = chunk.title, chunk.headings
+    if context == "none":
+        return chunk.text
+    if context == "section":
+        title = ""
+    elif headings and flat(headings[0]) == flat(title):
+        headings = headings[1:]
+    return "\n".join(filter(None, [title, section_path(headings), chunk.text]))
 
 
 def full_headings(
@@ -197,6 +229,7 @@ def build_content(
             "language": document.language,
             "media_type": document.media_type,
             "text_hash": text_hash(
+                STRUCTURE_VERSION,
                 version,
                 rules,
                 document.title,

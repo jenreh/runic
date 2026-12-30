@@ -29,6 +29,7 @@ from runic.rag.facade import GraphRAG
 from runic.rag.ontology import Ontology
 from tests._backends import rag_connection
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
+from tests.runic.rag.settings_helpers import grouped
 
 pytestmark = pytest.mark.integration
 
@@ -80,10 +81,10 @@ def _document(source: str, title: str, texts: list[str], **more: Any) -> ParsedD
 def build(graph_driver: Any, tmp_path: Path) -> Any:
     def make(*, chunks: bool = True, **changes: Any) -> GraphRAG:
         settings = RagSettings(
-            embedding_dim=16,
-            openai_api_key="sk-test",
+            embedding={"dim": 16, "api_key": "sk-test"},
+            llm={"api_key": "sk-test"},
             cache_dir=str(tmp_path),
-            **changes,
+            **grouped(**changes),
             **rag_connection(graph_driver),
         )
         ontology = Ontology.from_file(FILE)

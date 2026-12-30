@@ -107,7 +107,8 @@ CORPUS: dict[str, str] = {
 def _build_settings() -> RagSettings:
     """Load settings from the environment, pinning this example's graph name."""
     settings = load_settings()
-    return settings.model_copy(update={"falkordb_graph": _GRAPH_NAME})
+    database = settings.database.model_copy(update={"graph": _GRAPH_NAME})
+    return settings.model_copy(update={"database": database})
 
 
 def _ingest_corpus(rag: GraphRAG) -> None:
@@ -182,7 +183,9 @@ def main() -> None:
     """Ingest a corpus, then contrast local vs hybrid vs auto retrieval."""
     load_dotenv()
     settings = _build_settings()
-    log.info("Using FalkorDB graph %r on %s", _GRAPH_NAME, settings.falkordb_host)
+    log.info(
+        "Using FalkorDB graph %r on %s", _GRAPH_NAME, settings.database.address()[0]
+    )
 
     rag = GraphRAG.with_defaults(settings=settings)
     rag.bootstrap_schema()

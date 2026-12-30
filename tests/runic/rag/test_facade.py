@@ -115,7 +115,7 @@ def rag(falkordb_driver: object, rag_settings: RagSettings) -> GraphRAG:
 
     settings = rag_settings
     ontology = Ontology.default()
-    embedder = FakeEmbedder(settings.embedding_dim)
+    embedder = FakeEmbedder(settings.embedding.dim)
     store = GraphStore(
         falkordb_driver, settings, schema_models=ontology.schema_models()
     )

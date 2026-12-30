@@ -10,6 +10,7 @@ import pytest
 from runic.rag.adapters.embedding import OllamaEmbedder, OpenAIEmbedder
 from runic.rag.config import RagSettings
 from runic.rag.exceptions import ConfigError, RagError
+from tests.runic.rag.settings_helpers import grouped
 
 pytestmark = pytest.mark.usefixtures("clean_rag_env")
 
@@ -54,15 +55,13 @@ class _FakeClient:
 
 
 def _settings(**overrides: Any) -> RagSettings:
-    # ``openai_api_key`` / ``ollama_base_url`` have unprefixed validation
-    # aliases, so they must be supplied by their alias name, not field name.
     base: dict[str, Any] = {
         "embedding_dim": 4,
         "embedding_model": "text-embedding-3-small",
-        "OPENAI_API_KEY": "sk-test",
+        "openai_api_key": "sk-test",
     }
     base.update(overrides)
-    return RagSettings(**base)
+    return RagSettings(**grouped(**base))
 
 
 def _make(cls: type, dim: int = 4, **settings_kw: Any) -> tuple[Any, _FakeEmbeddings]:
@@ -177,7 +176,7 @@ def test_empty_vector_raises_rag_error(cls: type) -> None:
 
 
 def test_openai_requires_api_key() -> None:
-    settings = RagSettings(embedding_dim=4, openai_api_key=None)
+    settings = RagSettings(embedding={"dim": 4, "api_key": None}, llm={"api_key": None})
     with pytest.raises(ConfigError, match="OPENAI_API_KEY"):
         OpenAIEmbedder(settings)
 
@@ -218,5 +217,5 @@ def test_ollama_honours_configured_base_url(monkeypatch: pytest.MonkeyPatch) -> 
         return _FakeClient(_FakeEmbeddings(dim=4))
 
     monkeypatch.setattr("openai.OpenAI", fake_openai)
-    OllamaEmbedder(_settings(OLLAMA_BASE_URL="http://ollama.local:11434/v1"))
+    OllamaEmbedder(_settings(ollama_base_url="http://ollama.local:11434/v1"))
     assert captured["base_url"] == "http://ollama.local:11434/v1"

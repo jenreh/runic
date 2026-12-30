@@ -25,7 +25,8 @@ everything in a single writer session.
 1. **Chunk.** Short paragraphs of the same section and page are joined into chunks of
    about `chunk_size` characters. Tables get chunks of their own. Each chunk keeps its
    `source` tag and a sequence number.
-2. **Extract.** The chunk texts are embedded in batches. Then every chunk is sent to the
+2. **Extract.** The chunk texts are embedded in batches, each together with the title of its
+   document and its headings. Then every chunk is sent to the
    LLM in parallel, together with its headings, to extract entities and relations. The
    [ontology](./ontologies.md) says which entity types are allowed.
 3. **Resolve.** Each extracted entity is mapped to a canonical key — a
@@ -110,14 +111,27 @@ report = rag.ingest_document("docs/whitepaper.pdf")
 report = rag.ingest_document("/tmp/upload-7f3a.pdf", source="whitepaper.pdf")
 ```
 
-`source` identifies the document. If you ingest a changed text with the same `source`, it
-replaces the old one.
+`source` identifies the document. If you ingest a changed text with the same `source`, runic
+deletes the old text. To keep the old version, give the new one a `source` of its own and
+state what it replaces. See [Versions of documents](./versions.md).
 
 [Reading documents](./docling.md) lists the file types and the settings.
 
-With an ontology file you can also pass `subject`, which says what the document is
-about, and `metadata`, e.g. the customer. See
-[Metadata](./ontology-file.md#metadata).
+`metadata` holds values that are not in the text, e.g. the version and the dates of a
+document:
+
+```python
+report = rag.ingest_document(
+    "manual-v2.pdf",
+    metadata={"version": "2", "valid_from": "2026-05-01"},
+    replaces="manual-v1.pdf",
+)
+```
+
+[Versions of documents](./versions.md#values-without-an-ontology-file) lists the names that
+every document can have. An [ontology file](./ontology-file.md#metadata) can add others, e.g.
+the customer. With an ontology file you can also pass `subject`, which says what the
+document is about.
 
 If your own reader already knows the sections, pages and tables of a document, pass
 them as [blocks](./api.md#parseddocument-and-block). runic then stores the right section and
@@ -160,6 +174,7 @@ written this run:
 | `complete` | `True` if the model has read every chunk |
 | `failed` | the chunks that the model could not read, with the reason |
 | `old_version_kept` | `True` if nothing was written, because a complete old version is in the graph |
+| `missing_documents` | documents that this one [replaces](./versions.md) and that are not in the graph yet |
 
 Because every write is a `MERGE`, the report counts *distinct* graph elements,
 not raw operations. Re-ingesting identical text yields identical counts and adds
@@ -175,7 +190,7 @@ replace the generic ones.
 
 ::: info
 `with_defaults(settings=...)` is the driverless form: it builds a FalkorDB
-driver on `localhost:6379` from `settings.backend`. To target a different
+driver on `localhost:6379` from `settings.database.backend`. To target a different
 backend or an existing driver, see [configuration](./configuration.md).
 :::
 
@@ -187,7 +202,7 @@ runic treats an error of the model by its kind:
 
 | Error | What runic does |
 | --- | --- |
-| A temporary error, e.g. a rate limit or a timeout | It tries again with growing waits, up to `RUNIC_RAG_EXTRACTION_RETRIES` times. If the provider asks for a wait of more than 90 seconds, the chunk fails. |
+| A temporary error, e.g. a rate limit or a timeout | It tries again with growing waits, up to `RUNIC_RAG_EXTRACTOR__RETRIES` times. If the provider asks for a wait of more than 90 seconds, the chunk fails. |
 | An answer in the wrong format | It sends the error to the model, up to three times. |
 | A chunk or an answer that is too long | It reads the chunk in two halves. |
 | A relation that names an entity which is not in the answer | It asks once more. If the entity is still missing, the relation is listed in `left_out`. |
@@ -232,7 +247,7 @@ cannot answer in the format that the extraction needs.
 
 ### Without entities
 
-Set `RUNIC_RAG_EXTRACTION=false` to store only the structure and the embeddings. runic then
+Set `RUNIC_RAG_EXTRACTOR__ENABLED=false` to store only the structure and the embeddings. runic then
 calls no chat model during an ingestion, and the mode `auto` only searches the chunks.
 
 You can add the entities at any time with `rag.extract_missing()`. It also works while the
@@ -333,26 +348,29 @@ which ingests the same pages under two ontologies and compares the results.
 ## Controlling cost & performance
 
 Ingestion calls the LLM once per chunk and the embedder in batches, so a large
-corpus can be expensive. `RagSettings` exposes four levers. Override them on a
-loaded settings object with `model_copy`, then pass it to `with_defaults`:
+corpus can be expensive. `RagSettings` exposes four levers. Change the group that
+holds them with `model_copy`, then pass the settings to `with_defaults`:
 
 ```python
 from runic.rag import GraphRAG, load_settings
 
-settings = load_settings().model_copy(
+settings = load_settings()
+limits = settings.limits.model_copy(
     update={
-        "max_llm_calls": 300,   # hard cap on LLM calls (0 = unlimited)
-        "max_tokens": 0,        # hard cap on estimated tokens (0 = unlimited)
-        "embed_batch_size": 128,
+        "max_llm_calls": 300,  # hard cap on LLM calls (0 = unlimited)
+        "max_tokens": 0,  # hard cap on estimated tokens (0 = unlimited)
         "concurrency": 8,
         "requests_per_minute": 0,
-        "cache_dir": ".cache/runic-rag",
     }
+)
+embedding = settings.embedding.model_copy(update={"batch_size": 128})
+settings = settings.model_copy(
+    update={"limits": limits, "embedding": embedding, "cache_dir": ".cache/runic-rag"}
 )
 rag = GraphRAG.with_defaults(settings=settings)
 ```
 
-**`BudgetGuard` (`max_llm_calls` / `max_tokens`).** A hard ceiling on spend.
+**`BudgetGuard` (`limits.max_llm_calls` / `limits.max_tokens`).** A hard ceiling on spend.
 `with_defaults` builds **one shared** `BudgetGuard` that spans ingestion *and*
 the query path, so the caps cover the whole run rather than each component in
 isolation. The guard checks *before* each request and counts every answer of the
@@ -368,20 +386,20 @@ the prompt and the ontology. For an embedding it is the model, the endpoint and 
 document prefix, and for a local model also the dimension. runic logs a warning if
 the graph holds chunks that another embedding model wrote.
 
-**Batched embeddings (`embed_batch_size`).** Chunk and entity texts are embedded
-in one `embed_batch` request per group of `embed_batch_size` texts instead of
+**Batched embeddings (`embedding.batch_size`).** Chunk and entity texts are embedded
+in one `embed_batch` request per group of `embedding.batch_size` texts instead of
 one request per text, so a document with K distinct texts issues
 `ceil(K / embed_batch_size)` requests. Each batch counts as a single budget /
 rate-limit unit.
 
-**Concurrency & throttling (`concurrency` / `requests_per_minute`).**
-Per-chunk extraction runs in parallel across `concurrency` workers.
-`requests_per_minute` rate-limits every LLM/embedder request (`0` disables the
+**Concurrency & throttling (`limits.concurrency` / `limits.requests_per_minute`).**
+Per-chunk extraction runs in parallel across `limits.concurrency` workers.
+`limits.requests_per_minute` rate-limits every LLM/embedder request (`0` disables the
 limit) — raise concurrency for speed, set a rate limit to stay under a provider
 quota.
 
 ::: warning
-If `max_llm_calls` or `max_tokens` is reached while the model reads the chunks, the
+If `limits.max_llm_calls` or `limits.max_tokens` is reached while the model reads the chunks, the
 remaining chunks [count as failed](#if-the-model-fails). If it is reached before, the
 ingestion raises `BudgetExceededError` and stores nothing. A cap can be passed by a few
 calls, because the chunks that are read at the same time still finish and the names of
@@ -400,7 +418,7 @@ The full environment-variable table (`RUNIC_RAG_*`) lives in
 - **Tag a meaningful `source` per document.** It is what shows up in citations
   (`Citation.source`) and on every `MENTIONS` edge — a stable, human-readable id
   pays off when you trace an answer back to its origin.
-- **Cap cost on big PDFs.** Set `max_llm_calls` before ingesting a large
+- **Cap cost on big PDFs.** Set `limits.max_llm_calls` before ingesting a large
   document, so that the extraction stops there instead of draining your quota.
 - **Check `report.complete` after each ingestion.** If it is `False`, call
   `rag.extract_missing()` later.

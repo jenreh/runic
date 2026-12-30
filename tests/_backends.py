@@ -418,7 +418,7 @@ def random_graph_name(prefix: str = "test") -> str:
 
 
 def rag_connection(driver: Any) -> dict[str, Any]:
-    """Return the fields of ``RagSettings`` for the database of ``graph_driver``.
+    """Return the arguments of ``RagSettings`` for the database of ``graph_driver``.
 
     ``GraphStore`` opens a connection of its own for the indexes, so a test that names
     another backend than its driver never reaches the database that it wants to test.
@@ -427,33 +427,31 @@ def rag_connection(driver: Any) -> dict[str, Any]:
     env = os.environ.get
     fields = {
         "falkordb": {},
-        "neo4j": {"neo4j_uri": env("RUNIC_NEO4J_URI", "bolt://localhost:7687")},
-        "memgraph": {
-            "memgraph_uri": env("RUNIC_MEMGRAPH_URI", "bolt://localhost:7688")
-        },
+        "neo4j": {"uri": env("RUNIC_NEO4J_URI", "bolt://localhost:7687")},
+        "memgraph": {"uri": env("RUNIC_MEMGRAPH_URI", "bolt://localhost:7688")},
         "relatedb": {
-            "relatedb_uri": env("RUNIC_RELATEDB_URI", "bolt://localhost:7689"),
-            "relatedb_username": env("RUNIC_RELATEDB_USERNAME", "relate"),
-            "relatedb_password": env("RUNIC_RELATEDB_PASSWORD", ""),
+            "uri": env("RUNIC_RELATEDB_URI", "bolt://localhost:7689"),
+            "username": env("RUNIC_RELATEDB_USERNAME", "relate"),
+            "password": env("RUNIC_RELATEDB_PASSWORD", ""),
         },
         "arcadedb": {
-            "arcadedb_host": env("RUNIC_ARCADEDB_HOST", "localhost"),
-            "arcadedb_port": int(env("RUNIC_ARCADEDB_PORT", "2424")),
-            "arcadedb_database": graph,
-            "arcadedb_username": "root",
-            "arcadedb_password": env("RUNIC_ARCADEDB_PASSWORD", "playwithdata"),
+            "host": env("RUNIC_ARCADEDB_HOST", "localhost"),
+            "port": int(env("RUNIC_ARCADEDB_PORT", "2424")),
+            "database": graph,
+            "username": "root",
+            "password": env("RUNIC_ARCADEDB_PASSWORD", "playwithdata"),
         },
         "age": {
-            "age_host": env("RUNIC_AGE_HOST", "localhost"),
-            "age_port": int(env("RUNIC_AGE_PORT", "5432")),
-            "age_database": "postgres",
-            "age_graph": graph,
-            "age_username": "postgres",
-            "age_password": env("RUNIC_AGE_PASSWORD", "postgres"),
+            "host": env("RUNIC_AGE_HOST", "localhost"),
+            "port": int(env("RUNIC_AGE_PORT", "5432")),
+            "database": "postgres",
+            "graph": graph,
+            "username": "postgres",
+            "password": env("RUNIC_AGE_PASSWORD", "postgres"),
         },
     }
     if backend not in fields:
         import pytest
 
         pytest.skip(f"no settings of runic.rag for a test with {backend}")
-    return {"backend": backend, **fields[backend]}
+    return {"database": {"backend": backend, **fields[backend]}}

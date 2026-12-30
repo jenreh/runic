@@ -90,7 +90,9 @@ class ChunkExtraction:
                 raise
             return FailedChunk(chunk_id=chunk.id, source=chunk.source, reason=reason)
 
-        results = parallel_map(read_one, chunks, max_workers=self._settings.concurrency)
+        results = parallel_map(
+            read_one, chunks, max_workers=self._settings.limits.concurrency
+        )
         pairs = list(zip(chunks, results, strict=True))
         failed = [result for result in results if isinstance(result, FailedChunk)]
         for chunk in failed:
@@ -134,7 +136,7 @@ class ChunkExtraction:
             self._spend(chunk, exc.requests)
             raise
         # An extractor that does not count its requests makes one for each reading.
-        passes = 1 + max(0, self._settings.gleaning_passes or 0)
+        passes = 1 + max(0, self._settings.extractor.gleaning_passes or 0)
         self._spend(chunk, found.requests or getattr(extractor, "readings", passes))
         self._cache.set(key, found.model_dump(mode="json"))
         return found

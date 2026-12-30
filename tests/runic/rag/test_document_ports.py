@@ -20,6 +20,7 @@ from runic.rag.domain import Block, Chunk, ParsedDocument, Subject
 from runic.rag.exceptions import ReadingError
 from runic.rag.services.ingestion import IngestionReport, IngestionService
 from tests.runic.rag.fakes import CloudReader, FakeEmbedder, FakeExtractor
+from tests.runic.rag.settings_helpers import changed
 
 if TYPE_CHECKING:
     from runic.rag.config import RagSettings
@@ -46,6 +47,8 @@ class _RecordingWriter:
         type: str,  # noqa: A002 - mirrors port signature
         description: str,
         embedding: list[float] | None,  # noqa: ARG002 - unused here
+        *,
+        source: str = "",  # noqa: ARG002 - unused here
     ) -> None:
         self.entities[key] = (name, type, description)
 
@@ -58,6 +61,7 @@ class _RecordingWriter:
         confidence: float,
         *,
         source_chunk: str,
+        source: str = "",
     ) -> None:  # pragma: no cover - no relations in these fakes
         return None
 
@@ -108,7 +112,7 @@ def _service(
         store=cast("GraphStore", store),
         chunker=cast("Chunker", chunker),
         extractor=cast("Extractor", FakeExtractor({})),
-        embedder=FakeEmbedder(settings.embedding_dim),
+        embedder=FakeEmbedder(settings.embedding.dim),
         resolver=TwoStageResolver(settings),
         settings=settings,
         reader=reader,
@@ -220,7 +224,7 @@ def test_ingest_chunks_empty_guard_touches_nothing(
     rag_settings: RagSettings, tmp_path: Path
 ) -> None:
     """An empty chunk list returns a zero report without any store interaction."""
-    settings = rag_settings.model_copy(update={"cache_dir": str(tmp_path)})
+    settings = changed(rag_settings, cache_dir=str(tmp_path))
     store = _FakeStore()
     service = _service(settings, store, chunker=_SentinelChunker())
 

@@ -76,11 +76,11 @@ class _BaseEmbedder:
     """
 
     def __init__(self, settings: RagSettings, client: _EmbeddingsClient) -> None:
-        self._model = settings.embedding_model
-        self._dim = settings.embedding_dim
+        self._model = settings.embedding.model
+        self._dim = settings.embedding.dim
         self._client = client
-        self._query_prefix = settings.embedding_query_prefix
-        self._document_prefix = settings.embedding_document_prefix
+        self._query_prefix = settings.embedding.query_prefix
+        self._document_prefix = settings.embedding.document_prefix
 
     @property
     def fingerprint(self) -> str:
@@ -158,18 +158,18 @@ class OpenAIEmbedder(_BaseEmbedder):
         self, settings: RagSettings, *, client: _EmbeddingsClient | None = None
     ) -> None:
         super().__init__(settings, client or self._build_client(settings))
-        self._endpoint = settings.openai_base_url or ""
+        self._endpoint = settings.embedding.base_url or ""
 
     @staticmethod
     def _build_client(settings: RagSettings) -> OpenAI:
         """Construct an OpenAI client from *settings* credentials."""
-        if not settings.openai_api_key:
+        if not settings.embedding.api_key:
             raise ConfigError(
-                "OPENAI_API_KEY is required when embedding_provider='openai'."
+                "OPENAI_API_KEY is required when embedding.provider='openai'."
             )
         return _openai_client(
-            api_key=settings.openai_api_key.get_secret_value(),
-            base_url=settings.openai_base_url,
+            api_key=settings.embedding.api_key.get_secret_value(),
+            base_url=settings.embedding.base_url,
         )
 
 
@@ -180,11 +180,11 @@ class OllamaEmbedder(_BaseEmbedder):
         self, settings: RagSettings, *, client: _EmbeddingsClient | None = None
     ) -> None:
         super().__init__(settings, client or self._build_client(settings))
-        url = settings.ollama_base_url or _DEFAULT_OLLAMA_BASE_URL
+        url = settings.embedding.base_url or _DEFAULT_OLLAMA_BASE_URL
         self._endpoint = f"ollama|{url}"
 
     @staticmethod
     def _build_client(settings: RagSettings) -> OpenAI:
         """Construct an OpenAI-compatible client pointed at the Ollama server."""
-        base_url = settings.ollama_base_url or _DEFAULT_OLLAMA_BASE_URL
+        base_url = settings.embedding.base_url or _DEFAULT_OLLAMA_BASE_URL
         return _openai_client(api_key="ollama", base_url=base_url)

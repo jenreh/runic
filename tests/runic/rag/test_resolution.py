@@ -17,6 +17,7 @@ from runic.rag.adapters.resolution import (
 from runic.rag.config import RagSettings
 from runic.rag.domain import ExtractedEntity, ScoredKey
 from tests.runic.rag.fakes import FakeEmbedder
+from tests.runic.rag.settings_helpers import grouped
 
 # ── Stub store ────────────────────────────────────────────────────────────────
 
@@ -72,9 +73,7 @@ def _settings(**overrides: object) -> RagSettings:
         "llm_tiebreak": False,
     }
     base.update(overrides)
-    # model_validate accepts a plain dict (no per-field kwarg type-checking on
-    # an object-valued mapping), keeping ty happy for this dynamic test helper.
-    return RagSettings.model_validate(base)
+    return RagSettings(**grouped(**base))
 
 
 # ── Stage 1: canonical key normalization ──────────────────────────────────────

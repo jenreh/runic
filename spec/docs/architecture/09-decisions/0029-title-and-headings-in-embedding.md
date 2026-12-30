@@ -10,7 +10,7 @@ sources:
 ## Status
 <!-- section: status -->
 
-Proposed, 2026-12-29. Not implemented (phase 5 of the plan).
+Proposed, 2026-12-29. Implemented on branch `feature/automatic-document-structure` (phase 5 of the structure plan), not merged or released.
 
 ## Context
 <!-- section: context -->
@@ -22,7 +22,7 @@ Option: let a model write a context sentence per chunk. That costs one call per 
 ## Decision
 <!-- section: decision -->
 
-The embedded text is title, chapter path and chunk. The stored `text` stays the text of the document. `embedding_context` restores the old behaviour so the effect can be measured.
+The embedded text is title, chapter path and chunk. The stored `text` stays the text of the document. The setting `embedding.context` restores the old behaviour so the effect can be measured.
 
 ## Consequences
 <!-- section: consequences -->

@@ -4,7 +4,7 @@
 
 1. **Chunk** the source text via the injected :class:`~runic.rag.ports.Chunker`.
 2. **Embed** all chunk texts in batched
-   :meth:`~runic.rag.ports.Embedder.embed_batch` passes (``settings.embed_batch_size``
+   :meth:`~runic.rag.ports.Embedder.embed_batch` passes (``settings.embedding.batch_size``
    texts per request), then **extract** entities/relations from each chunk *in
    parallel* (ADR-016, see :mod:`runic.rag.services.extraction`). The entity texts in
    stage 3 are batched the same way. Every LLM/embedder request is rate-limited
@@ -26,6 +26,8 @@ checks the extraction against the file, and each relation gets its own edge type
 
 ``source`` is the identity of a document.  A changed text with a known source
 replaces the old text, together with everything that only the old text supported.
+A new version that should keep the old one needs a source of its own, and *replaces*
+names the old source.
 
 If the model fails for a chunk, the document is stored without the facts of this
 chunk.  Only a complete version in the graph is never replaced by an incomplete one.
@@ -53,20 +55,34 @@ from runic.rag.concurrency import (
 from runic.rag.content import (
     ContentLayer,
     build_content,
+    embedding_text,
     locate_chunks,
     section_path,
 )
-from runic.rag.domain import FailedChunk, LeftOut, ParsedDocument, Subject
+from runic.rag.domain import (
+    DocumentRelation,
+    FailedChunk,
+    ParsedDocument,
+    Subject,
+)
 from runic.rag.exceptions import ConfigError
-from runic.rag.facts import FactBuilder, convert, count_reasons
+from runic.rag.facts import FactBuilder, count_reasons
+from runic.rag.metadata import checked_metadata, metadata_fields
 from runic.rag.models import Chunk as ChunkNode
 from runic.rag.ontology import Ontology
-from runic.rag.ports import BlockSplitter, ContentWriter, ExtractionStore
+from runic.rag.ports import (
+    BlockSplitter,
+    ContentWriter,
+    DocumentStore,
+    DocumentWriter,
+    ExtractionStore,
+)
 from runic.rag.services.compat import StoredModelCheck
 from runic.rag.services.extraction import ChunkExtraction, ExtractedChunks
 from runic.rag.services.fact_writing import EntityFacts, TypedFacts
 from runic.rag.services.report import IngestionReport
 from runic.rag.tables import read_table
+from runic.rag.validity import REPLACES, check_replaced
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -109,7 +125,7 @@ class IngestionService:
         ontology-independent knobs).
     budget_guard:
         Optional shared :class:`~runic.rag.concurrency.BudgetGuard`. When omitted
-        one is derived from ``settings.max_llm_calls`` / ``settings.max_tokens``.
+        one is derived from ``settings.limits.max_llm_calls`` / ``settings.limits.max_tokens``.
     ontology:
         The entity-type vocabulary handed to the extractor. Defaults to the
         generic built-in ontology.
@@ -141,12 +157,12 @@ class IngestionService:
         self._ontology = ontology or Ontology.default()
         self._reader = reader or make_reader(settings.reader)
         self._budget = budget_guard or BudgetGuard(
-            max_llm_calls=settings.max_llm_calls,
-            max_tokens=settings.max_tokens,
+            max_llm_calls=settings.limits.max_llm_calls,
+            max_tokens=settings.limits.max_tokens,
         )
-        self._rate_limiter = RateLimiter(settings.requests_per_minute)
+        self._rate_limiter = RateLimiter(settings.limits.requests_per_minute)
         self._cache = ContentCache(settings.cache_dir)
-        self._model_check = StoredModelCheck(store, settings.embedding_model)
+        self._model_check = StoredModelCheck(store, settings.embedding.model)
         self._extraction = ChunkExtraction(
             extractor,
             entity_types=self._ontology.entity_types(),
@@ -160,14 +176,23 @@ class IngestionService:
 
     # ── Public API ────────────────────────────────────────────────────────────
 
-    def ingest(self, text: str, *, source: str) -> IngestionReport:
+    def ingest(
+        self,
+        text: str,
+        *,
+        source: str,
+        metadata: dict[str, Any] | None = None,
+        replaces: str | Path | None = None,
+    ) -> IngestionReport:
         """Ingest *text* tagged with *source*; return the write counts.
 
         Idempotent: re-ingesting identical text MERGEs onto the same nodes/edges,
         so counts stay stable and no duplicates are created. Changed text with a
-        known *source* replaces the old text.
+        known *source* replaces the old text.  See :meth:`ingest_parsed` for *metadata*
+        and *replaces*.
         """
-        return self.ingest_parsed(parse_text(text, source=source))
+        document = _with_metadata(parse_text(text, source=source), metadata)
+        return self.ingest_parsed(document, replaces=replaces)
 
     def ingest_document(
         self,
@@ -176,39 +201,59 @@ class IngestionService:
         source: str | None = None,
         subject: Subject | None = None,
         metadata: dict[str, Any] | None = None,
+        replaces: str | Path | None = None,
     ) -> IngestionReport:
         """Read the file at *path* and ingest it; return the write counts.
 
         *source* identifies the document, by default it is the string form of *path*.
         An unchanged file is read only once if ``settings.cache_dir`` is set.  See
-        :meth:`ingest_parsed` for *subject* and *metadata*.
+        :meth:`ingest_parsed` for the other arguments.
         """
         document = read_document(
             path, source=source, reader=self._reader, cache=self._cache
         )
-        return self.ingest_parsed(_with_metadata(document, metadata), subject=subject)
+        document = _with_metadata(document, metadata)
+        return self.ingest_parsed(document, subject=subject, replaces=replaces)
 
     def ingest_parsed(
-        self, document: ParsedDocument, *, subject: Subject | None = None
+        self,
+        document: ParsedDocument,
+        *,
+        subject: Subject | None = None,
+        replaces: str | Path | None = None,
     ) -> IngestionReport:
         """Ingest a document that an application has already read.
 
         *subject* says what the document is about, e.g. one product.  Its name is
         shown with every chunk, because the text often only says "the device".
         Without it ``subject_of`` decides, which uses the title by default.
+
+        ``document.metadata`` can hold the version and the dates of the document, and
+        the fields of the ontology file.  *replaces* is the source of the old version,
+        which stays in the graph.  It can also arrive later.
         """
+        document = _replacing(document, replaces)
         document, subject = self._named(document, subject)
         return self._ingest_chunks(document, self._split(document), subject)
 
     def ingest_table(
-        self, path: str | Path, tables: Sequence[TableMapping]
+        self,
+        path: str | Path,
+        tables: Sequence[TableMapping],
+        *,
+        metadata: dict[str, Any] | None = None,
+        replaces: str | Path | None = None,
     ) -> IngestionReport:
-        """Ingest the tables of the file at *path* without a model."""
+        """Ingest the tables of the file at *path* without a model.
+
+        See :meth:`ingest_parsed` for *metadata* and *replaces*.
+        """
         if self._facts is None:
             raise ConfigError("Tables need an ontology file.")
         spec = self._ontology.spec
-        size = spec.content.chunk_size if spec else self._settings.chunk_size
+        size = spec.content.chunk_size if spec else self._settings.chunking.size
         document = ParsedDocument(source=str(path), title=Path(path).stem)
+        document = _replacing(_with_metadata(document, metadata), replaces)
         document, subject = self._named(document, None)
         content = read_table(path, tables, title=document.title, size=size)
         document = document.model_copy(update={"blocks": content.blocks})
@@ -338,9 +383,10 @@ class IngestionService:
             log.debug("No chunks produced for source %s", source)
             self._remove_emptied(source)
             return IngestionReport()
+        self._check_relations(document)
 
         # The embeddings come first.  If they fail, nothing was paid for the facts.
-        vectors = self.embed_texts([_embedded(chunk) for chunk in chunks])
+        vectors = self.embed_texts([self._embedded(chunk) for chunk in chunks])
         extracted = read()
         if extracted.failed and self._has_complete_version(source):
             log.warning(
@@ -350,16 +396,24 @@ class IngestionService:
                 len(chunks),
             )
             return IngestionReport(failed=extracted.failed, old_version_kept=True)
-        metadata, unknown = self._checked_metadata(document)
+        metadata, unknown = checked_metadata(
+            document.metadata, metadata_fields(self._ontology.spec, "document")
+        )
         layer = build_content(
             document,
             chunks,
             version=self._version,
             metadata=metadata,
-            rules=rules,
+            rules=f"{self._settings.embedding.context}|{rules}",
             subject=subject,
         )
-        report = self._write(layer, vectors, extracted, subject)
+        report = self._write(layer, vectors, extracted, subject, document.relations)
+        if report.missing_documents:
+            log.warning(
+                "%s names documents that are not in the graph yet: %s",
+                source,
+                ", ".join(report.missing_documents),
+            )
         report = report.model_copy(
             update={
                 "chunks": len(chunks),
@@ -379,6 +433,15 @@ class IngestionService:
             log.info("Left out of %s: %s", source, count_reasons(report.left_out))
         return report
 
+    def _check_relations(self, document: ParsedDocument) -> None:
+        """Stop before anything is paid for if *document* would replace itself."""
+        if not document.relations:
+            return
+        if not isinstance(self._store, DocumentStore):
+            raise ConfigError("This store cannot store relations between documents.")
+        targets = [r.target for r in document.relations if r.kind == REPLACES]
+        check_replaced(document.source, targets, self._store.documents())
+
     def _has_complete_version(self, source: str) -> bool:
         store = self._store
         return isinstance(store, ExtractionStore) and store.has_complete_document(
@@ -389,7 +452,7 @@ class IngestionService:
         self, source: str, chunks: list[Chunk], subject: Subject
     ) -> ExtractedChunks:
         """Let the model read *chunks*, if the extraction is turned on."""
-        if not self._settings.extraction:
+        if not self._settings.extractor.enabled:
             return ExtractedChunks()
         return self._extract(source, chunks, subject, whole=True)
 
@@ -403,7 +466,7 @@ class IngestionService:
             log.warning(
                 "The model found nothing in %s. Check whether it can answer in the "
                 "format of the extraction, or choose another one with "
-                "RUNIC_RAG_LLM_MODEL.",
+                "RUNIC_RAG_LLM__MODEL.",
                 source,
             )
         return extracted
@@ -413,25 +476,6 @@ class IngestionService:
         """The version of the ontology file, or an empty string without one."""
         spec = self._ontology.spec
         return spec.version if spec else ""
-
-    def _checked_metadata(
-        self, document: ParsedDocument
-    ) -> tuple[dict[str, Any], list[LeftOut]]:
-        """Return the metadata that the ontology names, and what does not fit."""
-        spec = self._ontology.spec
-        fields = spec.metadata_for("document") if spec else []
-        known = {field.name: field for field in fields}
-        checked: dict[str, Any] = {}
-        left_out: list[LeftOut] = []
-        for name, raw in document.metadata.items():
-            field = known.get(name)
-            value = convert(raw, field.type, field.unit) if field else None
-            if value is None:
-                reason = "metadata that the ontology does not name or of a wrong type"
-                left_out.append(LeftOut(reason=reason, item=f"{name} = {raw}"))
-            else:
-                checked[name] = value
-        return checked, left_out
 
     def _remove_emptied(self, source: str) -> None:
         """Remove the stored version of a document that has no text any more."""
@@ -461,6 +505,9 @@ class IngestionService:
 
     # ── Stage 2: batched embed (cached/budgeted/limited) ───────────────────────
 
+    def _embedded(self, chunk: Chunk) -> str:
+        return embedding_text(chunk, self._settings.embedding.context)
+
     def embed_texts(
         self, texts: list[str], *, within_budget: bool = True
     ) -> dict[str, list[float]]:
@@ -468,7 +515,7 @@ class IngestionService:
 
         Distinct texts are resolved once. Cache hits are served from the
         :class:`~runic.rag.concurrency.ContentCache` and never re-embedded; the
-        remaining texts are split into ``settings.embed_batch_size`` groups, each
+        remaining texts are split into ``settings.embedding.batch_size`` groups, each
         sent as ONE :meth:`Embedder.embed_batch` request that counts as a single
         :class:`~runic.rag.concurrency.RateLimiter`/:class:`BudgetGuard` unit,
         then cached. An all-cached input issues no request at all.
@@ -491,7 +538,7 @@ class IngestionService:
             else:
                 pending.append(text)
 
-        size = self._settings.embed_batch_size
+        size = self._settings.embedding.batch_size
         step = size if size > 0 else len(pending)
         # strict=False: the final group is intentionally short when len(pending)
         # is not a multiple of the batch size.
@@ -514,7 +561,7 @@ class IngestionService:
         The embedder says what decides its vectors; one without a ``fingerprint``
         is known by the model name.
         """
-        scope = getattr(self._embedder, "fingerprint", self._settings.embedding_model)
+        scope = getattr(self._embedder, "fingerprint", self._settings.embedding.model)
         return f"embed|{scope}|{text}"
 
     # ── Stage 3+4: resolve canonical keys, then write one unit of work ──────────
@@ -537,7 +584,7 @@ class IngestionService:
             embed=embed,
             source=source,
             version=self._version,
-            model=self._settings.llm_model,
+            model=self._settings.llm.model,
         )
 
     def _write(
@@ -546,29 +593,35 @@ class IngestionService:
         vectors: dict[str, list[float]],
         extracted: ExtractedChunks,
         subject: Subject,
+        stated: Sequence[DocumentRelation],
     ) -> IngestionReport:
-        """Write the document, its chunks and their facts in one unit of work."""
-        facts = self._prepare(layer.document["source"], extracted, subject)
+        """Write the document, its chunks and their facts in one unit of work.
+
+        *stated* are the relations to other documents that this call names.
+        """
+        source = layer.document["source"]
+        facts = self._prepare(source, extracted, subject)
         statuses = extracted.statuses()
         with self._store.writer() as writer:
+            relations = _all_relations(writer, source, stated)
             removed = self._remove_old_version(writer, layer)
             for chunk in layer.chunks:
-                vector = vectors[_embedded(chunk)]
+                vector = vectors[self._embedded(chunk)]
                 status = statuses.get(chunk.id, "off")
                 self._write_chunk(writer, chunk, vector, status)
             self._write_content(writer, layer)
-            return facts.write(writer, replaced=bool(removed))
+            report = facts.write(writer, replaced=bool(removed))
+            missing = _relate(writer, source, relations)
+        return report.model_copy(update={"missing_documents": missing})
 
     def _write_content(self, writer: Writer, layer: ContentLayer) -> None:
         """Write the document around its chunks if the store supports it."""
         if not isinstance(writer, ContentWriter):
             return
         writer.write_content(layer)
-        spec = self._ontology.spec
-        if spec is not None:
-            shared = {f.name for f in spec.metadata_for("chunk")}
-            fields = {n: v for n, v in layer.document.items() if n in shared}
-            writer.set_chunk_fields([chunk.id for chunk in layer.chunks], fields)
+        shared = {field.name for field in metadata_fields(self._ontology.spec, "chunk")}
+        fields = {n: v for n, v in layer.document.items() if n in shared}
+        writer.set_chunk_fields([chunk.id for chunk in layer.chunks], fields)
 
     def _write_chunk(
         self,
@@ -589,7 +642,7 @@ class IngestionService:
                 page=chunk.page,
                 kind=chunk.kind,
                 language=chunk.language,
-                embedding_model=self._settings.embedding_model,
+                embedding_model=self._settings.embedding.model,
                 extraction_status=status,
                 embedding=Vector(vector),
             )
@@ -616,10 +669,32 @@ def _with_metadata(
     return document.model_copy(update={"metadata": merged})
 
 
-def _embedded(chunk: Chunk) -> str:
-    """Return the text of *chunk* with the headings above it, for the embedding.
+def _replacing(document: ParsedDocument, old: str | Path | None) -> ParsedDocument:
+    """Return *document* as the new version of the one with the source *old*."""
+    if old is None:
+        return document
+    replaces = DocumentRelation(kind=REPLACES, target=str(old))
+    return document.model_copy(update={"relations": [*document.relations, replaces]})
 
-    The title is left out, because it is the same for all chunks of a document
-    and would make them alike.
+
+def _all_relations(
+    writer: Writer, source: str, stated: Sequence[DocumentRelation]
+) -> list[DocumentRelation]:
+    """Return the *stated* relations of a document and the stored ones of other kinds.
+
+    So an ingestion that names no relation keeps what an earlier one has stated.
     """
-    return "\n".join(filter(None, [section_path(chunk.headings), chunk.text]))
+    if not isinstance(writer, DocumentWriter):
+        return list(stated)
+    kinds = {relation.kind for relation in stated}
+    stored = writer.document_relations(source)
+    return [*(r for r in stored if r.kind not in kinds), *stated]
+
+
+def _relate(
+    writer: Writer, source: str, relations: Sequence[DocumentRelation]
+) -> list[str]:
+    """Write the *relations* of a document, and return the missing documents."""
+    if not isinstance(writer, DocumentWriter):
+        return []
+    return writer.relate_document(source, relations)

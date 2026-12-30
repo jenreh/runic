@@ -4,15 +4,16 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
+from appkit_commons.configuration.base import BaseConfig
 from pydantic import Field, SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import SettingsConfigDict
 
 __all__ = ["DoclingSettings"]
 
 type _Page = Annotated[int, Field(ge=1)]
 
 
-class DoclingSettings(BaseSettings):
+class DoclingSettings(BaseConfig):
     """Settings from the environment, with the prefix ``RUNIC_DOCLING_``.
 
     ``local`` runs Docling in this process, and ``server`` sends the files to a

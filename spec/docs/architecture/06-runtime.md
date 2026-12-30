@@ -41,7 +41,8 @@ All model calls happen before anything is written. The stages are described in [
 
 ![Ingestion: read, chunk, extract and embed first, then one writer session replaces the old version](../diagrams/runtime-ingestion.svg)
 
-- `source` identifies a document. If its text, model or rules have changed, the old version is removed inside the same writer session that writes the new one.
+- `source` identifies a document. If its text, model or rules have changed, the old version is removed inside the same writer session that writes the new one. A new version with a source of its own keeps the old one, see [versions](https://runic.rehpoehler.de/en/latest/rag/versions.html).
+- The relations of a document are a property of its node, and the edges are created from it. So a removed node gets its edges back when its document is ingested again ([0030](09-decisions/0030-document-relations-and-versions.md)).
 - The chunks are embedded first. If this fails, nothing is written and nothing was paid for the extraction.
 - A chunk that the model cannot read does not stop the others. A new document is written with `extraction_status` `failed` on this chunk. If a complete version is in the graph, nothing is written and that one stays ([0028](09-decisions/0028-extraction-reports-failed-chunks.md)).
 - `extract_missing()` reads the chunks that are not `done` from the graph and writes one session for each document. What an application has to do is in [ingestion](https://runic.rehpoehler.de/en/latest/rag/ingestion.html#if-the-model-fails).

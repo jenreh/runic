@@ -92,8 +92,8 @@ class _Project:
         self.path = folder / "corrections.jsonl"
         self.entries: list[dict[str, Any]] = []
         settings = RagSettings(
-            embedding_dim=16,
-            openai_api_key="sk-test",
+            embedding={"dim": 16, "api_key": "sk-test"},
+            llm={"api_key": "sk-test"},
             cache_dir=str(folder / "cache"),
             **rag_connection(driver),
         )

@@ -32,6 +32,7 @@ from runic.rag.domain import Chunk, Extraction, Subject
 from runic.rag.exceptions import BudgetExceededError, ConfigError, ExtractionError
 from runic.rag.ontology_file import load_ontology
 from tests.runic.rag.fakes import CUT_OFF, ScriptedModel
+from tests.runic.rag.settings_helpers import changed
 
 if TYPE_CHECKING:
     from runic.rag.config import RagSettings
@@ -88,7 +89,7 @@ def read(request: pytest.FixtureRequest, rag_settings: RagSettings) -> Read:
 
     def run(model: ScriptedModel, text: str = "GB-7 runs.", **changes: Any) -> Any:
         fields = {"kind": changes.pop("kind", "text")}
-        settings = rag_settings.model_copy(update=changes)
+        settings = changed(rag_settings, **changes)
         chunk = Chunk(
             id="c1", text=text, seq=0, source="a", headings=("1 Data",), **fields
         )
@@ -213,7 +214,7 @@ def test_a_wrong_key_stops_everything(read: Read) -> None:
 @pytest.mark.parametrize(
     ("kind", "advice"),
     [
-        (ModelNotFoundError, "RUNIC_RAG_LLM_MODEL"),
+        (ModelNotFoundError, "RUNIC_RAG_LLM__MODEL"),
         (ModelSchemaTooComplexError, "format"),
     ],
 )

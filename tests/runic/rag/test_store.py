@@ -44,7 +44,7 @@ def populated(
     store: GraphStore, rag_settings: RagSettings
 ) -> tuple[GraphStore, dict[str, list[float]]]:
     """Populate the graph: 2 chunks, 4 entities (2 near-dupes), relations."""
-    dim = rag_settings.embedding_dim
+    dim = rag_settings.embedding.dim
     near_a = _unit([1.0, 0.0, 0.0], dim)
     near_b = _unit([0.99, 0.01, 0.0], dim)  # almost identical to near_a
     distinct_c = _unit([0.0, 1.0, 0.0], dim)

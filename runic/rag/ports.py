@@ -15,6 +15,7 @@ from runic.rag.domain import (
     Chunk,
     ChunkHit,
     DocumentLayout,
+    DocumentRelation,
     EntityHit,
     ExtractedEntity,
     Extraction,
@@ -24,12 +25,13 @@ from runic.rag.domain import (
     RelationHit,
     RetrievalContext,
     ScoredKey,
+    StoredDocument,
     Subject,
     UnreadDocument,
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Collection, Mapping, Sequence
     from pathlib import Path
     from typing import Any
 
@@ -44,6 +46,8 @@ __all__ = [
     "Chunker",
     "ContentWriter",
     "DocumentReader",
+    "DocumentStore",
+    "DocumentWriter",
     "Embedder",
     "EntityResolver",
     "ExtractionStore",
@@ -234,8 +238,13 @@ class Writer(Protocol):
         type: str,  # noqa: A002 - mirrors domain vocabulary
         description: str,
         embedding: list[float] | None,
+        *,
+        source: str = "",
     ) -> None:
-        """Insert or update an entity identified by its canonical *key*."""
+        """Insert or update an entity identified by its canonical *key*.
+
+        *source* names the document that states the description.
+        """
         ...
 
     def relate(
@@ -247,8 +256,12 @@ class Writer(Protocol):
         confidence: float,
         *,
         source_chunk: str,
+        source: str = "",
     ) -> None:
-        """Create a typed relation edge between two entities."""
+        """Create a typed relation edge between two entities.
+
+        *source* names the document of the chunk.
+        """
         ...
 
     def mention(self, chunk_id: str, entity_key: str) -> None:
@@ -378,9 +391,17 @@ class ChunkSearch(Protocol):
     """Finds chunks for a question, optionally only those with given fields."""
 
     def retrieve(
-        self, query: str, *, top_k: int, only: Mapping[str, Any] | None = None
+        self,
+        query: str,
+        *,
+        top_k: int,
+        only: Mapping[str, Any] | None = None,
+        without: Collection[str] = (),
     ) -> RetrievalContext:
-        """Return the *top_k* chunks for *query* as a context without entities."""
+        """Return the *top_k* chunks for *query* as a context without entities.
+
+        No chunk comes from a document whose source is in *without*.
+        """
         ...
 
 
@@ -389,11 +410,17 @@ class ChunkStore(Protocol):
     """The reads of the content layer (see :mod:`runic.rag.chunks`).
 
     Separate from :class:`GraphStore`, so a store without a content layer still
-    satisfies that port.
+    satisfies that port.  *without* holds the sources of the documents that a question
+    leaves out.
     """
 
     def chunks_by_words(
-        self, words: Sequence[str], *, k: int, only: Mapping[str, Any] | None = None
+        self,
+        words: Sequence[str],
+        *,
+        k: int,
+        only: Mapping[str, Any] | None = None,
+        without: Collection[str] = (),
     ) -> dict[str, str]:
         """Return the *k* chunks with the rarest *words*, as id → text."""
         ...
@@ -404,6 +431,7 @@ class ChunkStore(Protocol):
         *,
         k: int,
         only: Mapping[str, Any] | None = None,
+        without: Collection[str] = (),
     ) -> list[str]:
         """Return the ids of the *k* closest chunks, best first."""
         ...
@@ -435,24 +463,66 @@ class ChunkStore(Protocol):
         limit: int,
         only_here: bool = False,
         relations: Sequence[str] = (),
+        without: Collection[str] = (),
     ) -> list[RelationHit]:
         """Return relations of the things that the chunks mention."""
         ...
 
 
 @runtime_checkable
-class ThingStore(Protocol):
-    """The reads of whole groups of things (see :mod:`runic.rag.list_store`)."""
+class DocumentStore(Protocol):
+    """Knows the documents, so that a question can leave out those that are not valid."""
 
-    def document_names(self, only: Mapping[str, Any] | None = None) -> dict[str, str]:
-        """Return the title of every document with a chunk that *only* allows."""
+    def documents(self, fields: Sequence[str] = ...) -> list[StoredDocument]:
+        """Return every document with its relations and the metadata *fields*.
+
+        By default these are the version and the dates.
+        """
+        ...
+
+    def leave_out(
+        self, context: RetrievalContext, without: Collection[str]
+    ) -> RetrievalContext:
+        """Return *context* without what only the documents in *without* state."""
+        ...
+
+
+@runtime_checkable
+class DocumentWriter(Protocol):
+    """Stores what a document is for others, e.g. that it replaces one."""
+
+    def document_relations(self, source: str) -> list[DocumentRelation]:
+        """Return the stored relations of a document."""
+        ...
+
+    def relate_document(
+        self, source: str, relations: Sequence[DocumentRelation]
+    ) -> list[str]:
+        """Store *relations*, link the document, and return the missing targets."""
+        ...
+
+
+@runtime_checkable
+class ThingStore(Protocol):
+    """The reads of whole groups of things (see :mod:`runic.rag.list_store`).
+
+    What only the documents in *without* state is left out.
+    """
+
+    def documents_with(self, only: Mapping[str, Any]) -> list[str]:
+        """Return the source of every document with a chunk that *only* allows."""
         ...
 
     def describes_one_thing_each(self) -> bool:
         """Whether every document is about one certain thing."""
         ...
 
-    def document_texts(self, only: Mapping[str, Any] | None = None) -> dict[str, str]:
+    def document_texts(
+        self,
+        only: Mapping[str, Any] | None = None,
+        *,
+        without: Collection[str] = (),
+    ) -> dict[str, str]:
         """Return the text of every document, from the chunks that *only* allows."""
         ...
 
@@ -466,27 +536,41 @@ class ThingStore(Protocol):
         *,
         fields: Sequence[str] = (),
         only: Mapping[str, Any] | None = None,
+        without: Collection[str] = (),
     ) -> list[ListedThing]:
         """Return every thing with one of *types*."""
         ...
 
     def things_named_in(
-        self, question: str, *, fields: Sequence[str] = ()
+        self,
+        question: str,
+        *,
+        fields: Sequence[str] = (),
+        without: Collection[str] = (),
     ) -> list[ListedThing]:
         """Return the things that *question* names."""
         ...
 
     def relations_along(
-        self, keys: Sequence[str], relations: Sequence[str], *, max_hops: int
+        self,
+        keys: Sequence[str],
+        relations: Sequence[str],
+        *,
+        max_hops: int,
+        without: Collection[str] = (),
     ) -> list[RelationHit]:
         """Follow only *relations* from *keys*; an empty list allows all."""
         ...
 
-    def links_to(self, keys: Sequence[str]) -> list[tuple[str, str, str]]:
+    def links_to(
+        self, keys: Sequence[str], *, without: Collection[str] = ()
+    ) -> list[tuple[str, str, str]]:
         """Return (thing, relation, linked thing) for the things in *keys*."""
         ...
 
-    def values_of_types(self, types: Sequence[str]) -> list[tuple[str, str, str]]:
+    def values_of_types(
+        self, types: Sequence[str], *, without: Collection[str] = ()
+    ) -> list[tuple[str, str, str]]:
         """Return (thing, name, value) for the linked things that have a value."""
         ...
 

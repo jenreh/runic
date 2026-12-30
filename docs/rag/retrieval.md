@@ -23,7 +23,7 @@ print(answer.text)
 `query()` takes the question and an optional `mode` keyword:
 
 ```text
-rag.query(q, *, mode="auto", only=None)
+rag.query(q, *, mode="auto", only=None, as_of=None, include_outdated=False)
 # mode in {"auto", "local", "hybrid", "chunks", "list"}
 ```
 
@@ -55,18 +55,19 @@ The mode decides which entities and relations are added to that.
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `top_chunks` | Chunks for the model. | `20` |
-| `chunks_per_document` | Chunks that every document gets first if the question names none. `0` turns it off. | `1` |
-| `context_hits` | How many of the best hits are shown with the text around them. | `3` |
-| `context_before`, `context_after` | Chunks before and after such a hit. | `1`, `1` |
-| `context_page`, `context_section` | Show the whole page or section of such a hit. | `false` |
-| `max_facts` | Relations for the model. | `60` |
+| `retrieval.top_chunks` | Chunks for the model. | `20` |
+| `retrieval.chunks_per_document` | Chunks that every document gets first if the question names none. `0` turns it off. | `1` |
+| `retrieval.context_hits` | How many of the best hits are shown with the text around them. | `3` |
+| `retrieval.context_before`, `retrieval.context_after` | Chunks before and after such a hit. | `1`, `1` |
+| `retrieval.context_page`, `retrieval.context_section` | Show the whole page or section of such a hit. | `false` |
+| `retrieval.max_facts` | Relations for the model. | `60` |
 
 ### Search only in some documents
 
-`only` keeps the chunks whose fields have exactly these values. You can use `source`
-and every metadata field of the [ontology file](./ontology-file.md#metadata) that
-applies to chunks:
+`only` keeps the chunks whose fields have exactly these values. You can use `source`, the
+[values that every document can have](./versions.md#values-without-an-ontology-file), e.g.
+`product`, and every metadata field of the [ontology file](./ontology-file.md#metadata)
+that applies to chunks:
 
 ```python
 rag.query("How often is the guard checked?", only={"source": "manual.pdf"})
@@ -74,6 +75,12 @@ rag.query("How often is the guard checked?", only={"source": "manual.pdf"})
 
 An entity can belong to several documents. So with a filter, runic does not search for
 entities, and every relation comes from one of the found chunks.
+
+### Old versions are left out
+
+A question uses only the documents that are valid today. `as_of` asks about another day, and
+`include_outdated=True` uses all documents. See
+[Ask about old versions](./versions.md#ask-about-old-versions).
 
 ---
 
@@ -89,7 +96,7 @@ the cheapest mode and fits simple questions.
 
 **`local`** runs a single neighbourhood walk. It embeds the query, seeds a KNN
 vector search over the `Entity` index, then expands the entity neighbourhood up
-to `max_hops` — pulling in neighbour entities, the relations traversed between
+to `retrieval.max_hops` — pulling in neighbour entities, the relations traversed between
 them, and the chunks for the whole set. It is precise and cheap (one embedding,
 no extra LLM call), but recall is limited to whatever the nearest entities
 happen to mention.
@@ -125,7 +132,7 @@ So `"Who founded Helios Energy?"` (four tokens, no cue) routes to `local`, while
 `"Compare the SOLARK-9000 with the overall storage market."` routes to `hybrid`
 on the cue word `compare`.
 
-If you turn the extraction off with `RUNIC_RAG_EXTRACTION=false`, `auto` only searches the
+If you turn the extraction off with `RUNIC_RAG_EXTRACTOR__ENABLED=false`, `auto` only searches the
 chunks and does not ask a model to plan the question.
 
 | Mode | Retrievers | Best for | Cost |
@@ -147,7 +154,7 @@ these words too. A list or a count is answered from the graph, see
 [Questions](./ontology-file.md#questions). `mode="list"` always does the latter.
 
 If the model finds no valid plan or nothing in the graph fits, the chunks answer the
-question. Set `RUNIC_RAG_PLAN_QUESTIONS=false` to use the heuristic again.
+question. Set `RUNIC_RAG_RETRIEVAL__PLAN_QUESTIONS=false` to use the heuristic again.
 
 ---
 
@@ -159,7 +166,7 @@ fused score is the sum of `1 / (k0 + rank + 1)` over each context it appears in,
 where *rank* is its position in that context and `k0` is a constant (60 by
 default). Entities are fused by `canonical_key`, chunks by `id`, and relations
 are unioned by identity. The merged context is then sorted by descending fused
-score and trimmed to `top_k`.
+score and trimmed to `retrieval.top_k`.
 
 The practical effect: an item that any single retriever ranks highly rises in the
 fused list, and an item that several retrievers agree on rises further. That is
@@ -235,7 +242,8 @@ context = answer.context        # RetrievalContext | None
 
 - `text: str` — the synthesized answer.
 - `citations: list[Citation]` — the source chunks that support the answer. Each
-  `Citation` carries `chunk_id`, `source`, and `text`.
+  `Citation` carries `chunk_id`, `source`, `text`, and `document`, which is the title with
+  the version.
 - `context: RetrievalContext | None` — the evidence retrieval assembled. May be
   `None`, so guard it.
 - `items: list[ListItem] | None` — the entries of a complete list, each with `name`,
@@ -251,6 +259,8 @@ The `RetrievalContext` holds the fused evidence behind the answer:
   `seq`, `title`, `section`, and `page`.
 - `relations: list[RelationHit]` — each with `source_key`, `target_key`,
   `rel_type`, `description`, the names and types of both ends, and `documents`.
+- `documents: list[StoredDocument]` — the documents behind the chunks and relations, each
+  with `name`, `valid`, and `replaced_by`.
 
 ### Grounding with citations
 
@@ -311,10 +321,10 @@ Two more settings shape the entities and relations:
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `top_k` | How many entities each retriever returns and how many survive the fuse. Without an ontology file it is also the number of chunks. Higher widens recall but admits weaker hits, lowering precision. | `10` |
-| `max_hops` | How far `local` and the thematic walk expand the entity neighbourhood. Higher reaches more related entities and relations (more recall) but pulls in more loosely-connected noise. | `2` |
+| `retrieval.top_k` | How many entities each retriever returns and how many survive the fuse. Without an ontology file it is also the number of chunks. Higher widens recall but admits weaker hits, lowering precision. | `10` |
+| `retrieval.max_hops` | How far `local` and the thematic walk expand the entity neighbourhood. Higher reaches more related entities and relations (more recall) but pulls in more loosely-connected noise. | `2` |
 
-Raising `top_k` broadens what reaches synthesis; raising `max_hops` deepens the
+Raising `retrieval.top_k` broadens what reaches synthesis; raising `retrieval.max_hops` deepens the
 neighbourhood each seed explores. Both trade recall for precision, so tune them
 against your own questions rather than guessing. Defer the actual defaults and how
 to override them to [configuration](./configuration.md), and measure the trade-off
@@ -327,8 +337,9 @@ empirically with [evaluation](./evaluation.md).
 ::: info See also
 
 - [Ingesting documents](./ingestion.md) — how the graph retrieval reads from is built.
+- [Versions of documents](./versions.md) — ask about old versions and earlier days.
 - [Designing & optimizing ontologies](./ontologies.md) — shape the entity vocabulary so retrieval has the right targets.
-- [Evaluating quality](./evaluation.md) — measure faithfulness, recall, and precision to tune `top_k` / `max_hops`.
+- [Evaluating quality](./evaluation.md) — measure faithfulness, recall, and precision to tune `retrieval.top_k` / `retrieval.max_hops`.
 - [Configuration & deployment](./configuration.md) — set retrieval knobs, swap the reranker, and choose a backend.
 - [API Reference](./api.md) — full field tables for `Answer`, `Citation`, and `RetrievalContext`.
 - [`examples/rag/05_hybrid_retrieval.py`](https://github.com/jenreh/runic/blob/main/examples/rag/05_hybrid_retrieval.py) — the runnable local vs hybrid vs auto comparison.

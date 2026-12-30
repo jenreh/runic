@@ -101,8 +101,10 @@ def _store(driver: Any, *, brute_force: bool = True) -> GraphStore:
     backend this fix exists for.
     """
     backend = "memgraph" if brute_force else driver.__runic_backend__
-    settings = RagSettings.model_validate(
-        {"backend": backend, "embedding_dim": 3, "openai_api_key": "sk-test"}
+    settings = RagSettings(
+        database={"backend": backend},
+        embedding={"dim": 3, "api_key": "sk-test"},
+        llm={"api_key": "sk-test"},
     )
     return GraphStore(driver, settings)
 

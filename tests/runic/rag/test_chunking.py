@@ -14,9 +14,9 @@ from runic.rag.domain import Chunk
 
 def _settings(*, chunk_size: int, chunk_overlap: int) -> RagSettings:
     return RagSettings(
-        chunk_size=chunk_size,
-        chunk_overlap=chunk_overlap,
-        openai_api_key="sk-test",
+        chunking={"size": chunk_size, "overlap": chunk_overlap},
+        llm={"api_key": "sk-test"},
+        embedding={"api_key": "sk-test"},
     )
 
 

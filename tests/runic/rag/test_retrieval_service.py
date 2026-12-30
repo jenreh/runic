@@ -17,7 +17,7 @@ They assert that:
 from __future__ import annotations
 
 from contextlib import AbstractContextManager
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from pydantic_ai import Agent
@@ -34,6 +34,7 @@ from runic.rag.domain import (
     RetrievalContext,
     ScoredKey,
 )
+from runic.rag.exceptions import ConfigError
 from runic.rag.services.retrieval import RetrievalService
 from tests.runic.rag.fakes import FakeEmbedder, FakeReranker
 
@@ -151,7 +152,7 @@ def _service(
         retrievers=retrievers,
         reranker=reranker if reranker is not None else FakeReranker(),
         synthesizer=synthesizer if synthesizer is not None else _StubSynthesizer(),
-        embedder=FakeEmbedder(dim=settings.embedding_dim),
+        embedder=FakeEmbedder(dim=settings.embedding.dim),
         settings=settings,
     )
 
@@ -301,3 +302,14 @@ def test_end_to_end_with_test_model_synthesizer(
     assert answer.text == "Grounded answer [chunk:local-c]"
     assert [c.chunk_id for c in answer.citations] == ["local-c"]
     assert answer.context is not None
+
+
+@pytest.mark.parametrize(
+    "option", [{"as_of": "2026-01-01"}, {"include_outdated": True}]
+)
+def test_a_store_without_documents_cannot_leave_one_out(
+    rag_settings: RagSettings, option: dict[str, Any]
+) -> None:
+    service = _service(_retrievers(), rag_settings)
+    with pytest.raises(ConfigError, match="which documents are valid"):
+        service.retrieve("q", mode="local", **option)

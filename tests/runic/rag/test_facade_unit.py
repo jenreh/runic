@@ -21,13 +21,12 @@ from runic.rag.config import RagSettings
 from runic.rag.exceptions import ConfigError, ReadingError
 from runic.rag.facade import GraphRAG
 from tests.runic.rag.fakes import CloudReader
+from tests.runic.rag.settings_helpers import changed
 
 
 def test_build_embedder_selects_ollama() -> None:
     """``embedding_provider='ollama'`` builds an OllamaEmbedder (no OpenAI key)."""
-    settings = RagSettings().model_copy(
-        update={"embedding_provider": "ollama", "openai_api_key": None}
-    )
+    settings = changed(RagSettings(), embedding_provider="ollama", openai_api_key=None)
 
     embedder = GraphRAG._build_embedder(settings)
 
@@ -36,8 +35,8 @@ def test_build_embedder_selects_ollama() -> None:
 
 def test_build_embedder_defaults_to_openai() -> None:
     """The default embedding provider stays OpenAI."""
-    settings = RagSettings().model_copy(
-        update={"embedding_provider": "openai", "openai_api_key": SecretStr("sk-test")}
+    settings = changed(
+        RagSettings(), embedding_provider="openai", openai_api_key=SecretStr("sk-test")
     )
 
     embedder = GraphRAG._build_embedder(settings)
@@ -47,9 +46,7 @@ def test_build_embedder_defaults_to_openai() -> None:
 
 def test_build_embedder_openai_still_requires_key() -> None:
     """Selecting the OpenAI embedder without a key fails fast (unchanged contract)."""
-    settings = RagSettings().model_copy(
-        update={"embedding_provider": "openai", "openai_api_key": None}
-    )
+    settings = changed(RagSettings(), embedding_provider="openai", openai_api_key=None)
 
     with pytest.raises(ConfigError):
         GraphRAG._build_embedder(settings)
@@ -60,7 +57,7 @@ def test_the_settings_can_name_the_ontology_file(
 ) -> None:
     """So the command line works with typed graphs too."""
     path = Path(__file__).parent / "data" / "pump-station.ontology.yaml"
-    settings = rag_settings.model_copy(update={"ontology_file": str(path)})
+    settings = changed(rag_settings, ontology_file=str(path))
     rag = GraphRAG.with_defaults(object(), settings=settings)
     assert rag.ontology.spec is not None
     assert rag.ontology.spec.id == "pump-station"

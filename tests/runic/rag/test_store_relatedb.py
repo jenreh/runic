@@ -12,6 +12,7 @@ from runic.ogm.driver.relatedb import RelateDBDialect
 from runic.rag.config import RagSettings
 from runic.rag.facade import GraphRAG
 from runic.rag.store import GraphStore, _is_index_missing
+from tests.runic.rag.settings_helpers import grouped
 
 
 class _Result:
@@ -35,9 +36,11 @@ class _Driver:
 
 
 def _settings(**overrides: Any) -> RagSettings:
-    return RagSettings.model_validate(
-        {"backend": "relatedb", "embedding_dim": 3, "openai_api_key": "sk-test"}
-        | overrides
+    return RagSettings(
+        **grouped(
+            **{"backend": "relatedb", "embedding_dim": 3, "openai_api_key": "sk-test"}
+            | overrides
+        )
     )
 
 

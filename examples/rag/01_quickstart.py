@@ -11,8 +11,8 @@ Prerequisites
 * A running FalkorDB on ``localhost:6379`` (the default backend).
   ``docker run -p 6379:6379 -it --rm falkordb/falkordb:latest``
 * ``OPENAI_API_KEY`` exported (or placed in a local ``.env``) for the LLM and
-  embeddings. To run fully local instead, set ``RUNIC_RAG_LLM_PROVIDER=ollama``
-  and ``RUNIC_RAG_EMBEDDING_PROVIDER=ollama`` in your ``.env``.
+  embeddings. To run fully local instead, set ``RUNIC_RAG_LLM__PROVIDER=ollama``
+  and ``RUNIC_RAG_EMBEDDING__PROVIDER=ollama`` in your ``.env``.
 
 Run it::
 
@@ -42,13 +42,8 @@ def main() -> None:
 
     # 2. Pick a dedicated graph for this example so it stays isolated. Switching
     #    backends is a one-line change: create_driver("neo4j", ...) instead.
-    settings = RagSettings(falkordb_graph="rag_quickstart")
-    driver = create_driver(
-        "falkordb",
-        host=settings.falkordb_host,
-        port=settings.falkordb_port,
-        graph=settings.falkordb_graph,
-    )
+    settings = RagSettings(database={"graph": "rag_quickstart"})
+    driver = create_driver("falkordb", **settings.database.connection())
 
     # 3. Build the fully-wired facade with the default generic ontology
     #    (Person, Organization, Location, Concept, Product, Event).
@@ -80,7 +75,7 @@ def main() -> None:
     # calls SchemaManager.sync_schema() to create indexes on the fly. For a
     # versioned, reviewable schema, run `runic baseline -m "graph-rag baseline"`
     # to generate the root migration, then bump the placeholder vector
-    # `dimension` from 0 to settings.embedding_dim in the generated revision.
+    # `dimension` from 0 to settings.embedding.dim in the generated revision.
 
 
 if __name__ == "__main__":

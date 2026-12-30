@@ -261,9 +261,7 @@ from runic.ogm import create_driver
 from runic.rag import GraphRAG, Ontology, RagSettings
 
 settings = RagSettings()
-driver = create_driver(
-    "falkordb", host="localhost", port=6379, graph=settings.falkordb_graph
-)
+driver = create_driver("falkordb", **settings.database.connection())
 
 rag = GraphRAG.with_defaults(driver, settings=settings, ontology=Ontology.default())
 rag.bootstrap_schema()

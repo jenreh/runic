@@ -42,15 +42,17 @@ def rag_settings(tmp_path: Path) -> RagSettings:
     """A small, deterministic settings object for unit tests (no network)."""
     graph = f"rag_test_{secrets.token_hex(8)}"
     return RagSettings(
-        _env_file=None,  # a developer's .env must not change what the tests see
-        cache_dir=str(tmp_path / "rag-cache"),  # never the cache of the project
-        gleaning_passes=0,  # a scripted model has one answer per chunk
-        embedding_dim=16,
-        backend="falkordb",
-        falkordb_host="localhost",
-        falkordb_port=6379,
-        falkordb_graph=graph,
-        openai_api_key="sk-test",
+        _env_file=None,
+        cache_dir=str(tmp_path / "rag-cache"),
+        extractor={"gleaning_passes": 0},
+        embedding={"dim": 16, "api_key": "sk-test"},
+        database={
+            "backend": "falkordb",
+            "host": "localhost",
+            "port": 6379,
+            "graph": graph,
+        },
+        llm={"api_key": "sk-test"},
     )
 
 
@@ -85,13 +87,15 @@ def falkordb_driver() -> Iterator[object]:
             close()
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 def clean_rag_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Remove the RUNIC_RAG_* / OPENAI / OLLAMA variables and ignore ``.env``."""
+    """Remove the variables of the settings and ignore ``.env``."""
+    others = {"OPENAI_API_KEY", "ANTHROPIC_API_KEY", "OLLAMA_BASE_URL"}
     for key in list(os.environ):
-        if key.startswith("RUNIC_RAG_") or key in {"OPENAI_API_KEY", "OLLAMA_BASE_URL"}:
+        if key.startswith("RUNIC_RAG_") or key in others:
             monkeypatch.delenv(key, raising=False)
     monkeypatch.setattr(
         "runic.rag.config.RagSettings.model_config",
         {**RagSettings.model_config, "env_file": None},
     )
+    monkeypatch.setattr("runic.rag.config.models.dotenv_values", lambda _path: {})

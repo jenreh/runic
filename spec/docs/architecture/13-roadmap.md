@@ -8,7 +8,7 @@ sources:
 # Roadmap: automatic document structure
 
 > [!IMPORTANT]
-> Phases 1 to 3 are committed but not released. Phases 4 to 12 are planned and **do not exist in the code**. The plan file holds the current state.
+> Phases 1 to 5 are on the branch but not released. Phases 6 to 12 are planned and **do not exist in the code**. The plan file holds the current state.
 
 The concept was approved on 2026-12-29 (`spec/runic-rag-structure-concept.md`). The goal is that the graph holds what the author wrote: sections, paragraphs, tables, figures and the relations between documents.
 
@@ -20,7 +20,7 @@ The concept was approved on 2026-12-29 (`spec/runic-rag-structure-concept.md`). 
 | 2 | `DocumentReader` port and Docling adapter | Committed, not released |
 | 3 | Blocks, elements, next links and table headers | Committed, not released |
 | 4 | Extraction that survives failed chunks | Committed, not released |
-| 5 | Embedding text, metadata and versions | Open |
+| 5 | Embedding text, metadata and versions | On the branch, not released |
 | 6 | Annexes and document relations | Open |
 | 7 | References inside and between documents, widening a hit | Open |
 | 8 | Figures | Open |
@@ -31,7 +31,7 @@ The concept was approved on 2026-12-29 (`spec/runic-rag-structure-concept.md`). 
 
 ## Target graph model
 
-The committed content layer has documents, sections, elements, pages and chunks, with their reading order. Cross references, document relations and communities are still planned and marked so:
+The committed content layer has documents, sections, elements, pages and chunks, with their reading order. An edge leads from a new version of a document to the old one. Cross references, the other relations between documents and communities are still planned and marked so:
 
 ```text
 ContentDocument -HAS_SECTION-> ContentSection -HAS_SECTION-> ContentSection
@@ -43,7 +43,7 @@ ContentSection -NEXT_SECTION->  ContentSection
 ContentElement -NEXT_ELEMENT->  ContentElement
 Chunk          -NEXT_CHUNK->    Chunk
 Chunk          -CROSS_REFERENCES {quote}-> ContentSection or ContentElement   (planned)
-ContentDocument -RELATED_DOCUMENT {kind}-> ContentDocument   (planned)
+ContentDocument -RELATED_DOCUMENT {kind}-> ContentDocument   (kind: replaces, others planned)
 EntityCommunity -HAS_SUBCOMMUNITY->    EntityCommunity   (planned)
 EntityCommunity -HAS_COMMUNITY_MEMBER-> Entity   (planned)
 ```

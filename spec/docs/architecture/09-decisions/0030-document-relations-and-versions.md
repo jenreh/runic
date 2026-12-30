@@ -10,7 +10,7 @@ sources:
 ## Status
 <!-- section: status -->
 
-Proposed, 2026-12-29. Not implemented (planned for phases 5 and 6).
+Proposed, 2026-12-29. On branch `feature/automatic-document-structure`, `replaces` and the rules for outdated documents are implemented (phase 5 of the structure plan). The other kinds and the annexes follow in phase 6. Nothing is merged or released.
 
 ## Context
 <!-- section: context -->
@@ -29,5 +29,7 @@ A single `supersedes` field would not cover annexes and references. Guessing the
 
 - Old versions stay findable and a normal question does not mix versions.
 - Someone has to say which document replaces which, and every search has to know which sources apply on a date.
+- Whether a document is valid is computed for each question from the dates and the `replaces` edges, and never stored. Removing the new version therefore makes the old one valid again.
+- A thing has one value for each attribute. `value_sources` names the document behind each value and description, so a question gets the value of a document that it may use. With `include_outdated`, only the value that was stored last is shown.
 
 Origin: ADR-030 in `spec/runic-graph-rag-concept.md` (German).

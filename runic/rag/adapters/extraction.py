@@ -156,7 +156,7 @@ class PydanticAIExtractor:
     Parameters
     ----------
     settings:
-        Runtime configuration; ``llm_model``/provider drive the agent and
+        Runtime configuration; ``llm.model``/provider drive the agent and
         ``gleaning_passes`` controls extra recall-boosting rounds.
     agent:
         Optional pre-built agent (constructor injection for tests). When
@@ -171,12 +171,12 @@ class PydanticAIExtractor:
     ) -> None:
         self._settings = settings
         self._agent = agent
-        self.readings = 1 + max(0, settings.gleaning_passes or 0)
+        self.readings = 1 + max(0, settings.extractor.gleaning_passes or 0)
         # Part of the cache key, so another model never gets an old answer.
         self.fingerprint = "|".join(
             [
-                settings.llm_provider,
-                settings.llm_model,
+                settings.llm.provider,
+                settings.llm.model,
                 str(self.readings - 1),
                 _SYSTEM_PROMPT,
                 _GLEAN_PROMPT,
@@ -201,7 +201,7 @@ class PydanticAIExtractor:
         """Extract entities and relations from *chunk* (ports.Extractor).
 
         Entity types are constrained to *entity_types*; ``rel_type`` stays free.
-        Honours ``settings.gleaning_passes`` by merging extra extraction rounds.
+        Honours ``settings.extractor.gleaning_passes`` by merging extra extraction rounds.
         """
         vocab = tuple(dict.fromkeys(entity_types))  # dedupe, keep order
         output_type = _cached_output_type(vocab)

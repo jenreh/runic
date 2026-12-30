@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -12,6 +13,7 @@ import pytest
 from runic.rag.adapters.local_embedding import SentenceTransformerEmbedder
 from runic.rag.config import RagSettings
 from runic.rag.exceptions import ConfigError, RagError
+from tests.runic.rag.settings_helpers import grouped
 
 pytestmark = pytest.mark.usefixtures("clean_rag_env")
 
@@ -30,39 +32,41 @@ class _FakeModel:
 
 
 def _settings(**kwargs: Any) -> RagSettings:
-    return RagSettings(embedding_provider="sentence-transformers", **kwargs)
+    return RagSettings(**grouped(embedding_provider="sentence-transformers", **kwargs))
 
 
 def test_local_provider_defaults_to_bge_m3() -> None:
     settings = _settings()
 
-    assert settings.embedding_model == "BAAI/bge-m3"
-    assert settings.embedding_dim == 1024
+    assert settings.embedding.model == "BAAI/bge-m3"
+    assert settings.embedding.dim == 1024
 
 
 def test_explicit_model_and_dimension_are_kept() -> None:
     settings = _settings(embedding_model="some/model", embedding_dim=768)
 
-    assert (settings.embedding_model, settings.embedding_dim) == ("some/model", 768)
+    assert (settings.embedding.model, settings.embedding.dim) == ("some/model", 768)
 
 
 def test_anthropic_embeds_locally_by_default() -> None:
-    settings = RagSettings(llm_provider="anthropic")
+    settings = RagSettings(llm={"provider": "anthropic"})
 
-    assert settings.embedding_provider == "sentence-transformers"
-    assert settings.embedding_model == "BAAI/bge-m3"
+    assert settings.embedding.provider == "sentence-transformers"
+    assert settings.embedding.model == "BAAI/bge-m3"
 
 
 def test_anthropic_keeps_an_explicit_embedding_provider() -> None:
-    settings = RagSettings(llm_provider="anthropic", embedding_provider="openai")
+    settings = RagSettings(
+        llm={"provider": "anthropic"}, embedding={"provider": "openai"}
+    )
 
-    assert settings.embedding_model == "text-embedding-3-small"
+    assert settings.embedding.model == "text-embedding-3-small"
 
 
 def test_openai_can_use_the_local_embedder() -> None:
     settings = _settings(llm_provider="openai")
 
-    assert settings.embedding_model == "BAAI/bge-m3"
+    assert settings.embedding.model == "BAAI/bge-m3"
 
 
 def test_queries_and_documents_get_their_prefix() -> None:
@@ -92,7 +96,7 @@ def test_empty_batch_does_not_call_the_model() -> None:
 def test_wrong_dimension_names_the_setting() -> None:
     embedder = SentenceTransformerEmbedder(_settings(), model=_FakeModel(dim=768))
 
-    with pytest.raises(RagError, match="RUNIC_RAG_EMBEDDING_DIM=768"):
+    with pytest.raises(RagError, match="RUNIC_RAG_EMBEDDING__DIM=768"):
         embedder.embed("Frage")
 
 
@@ -117,8 +121,8 @@ def test_missing_package_names_the_extra(monkeypatch: pytest.MonkeyPatch) -> Non
     [{"embedding_model": "text-embedding-3-large"}, {"embedding_dim": 1536}],
 )
 def test_leftover_openai_settings_are_named(leftover: dict[str, Any]) -> None:
-    with pytest.raises(ConfigError, match="RUNIC_RAG_EMBEDDING_PROVIDER=openai"):
-        RagSettings(llm_provider="anthropic", **leftover)
+    with pytest.raises(ConfigError, match="RUNIC_RAG_EMBEDDING__PROVIDER=openai"):
+        RagSettings(**grouped(llm_provider="anthropic", **leftover))
 
 
 def test_an_empty_prefix_keeps_the_default_prompt_of_the_model() -> None:
@@ -142,13 +146,13 @@ def test_the_fingerprint_follows_the_dimension_and_the_prefix() -> None:
     assert len(prints) == 3
 
 
-def test_anthropic_stack_imports_without_openai() -> None:
+def test_anthropic_stack_imports_without_openai(tmp_path: Path) -> None:
     code = """
 import sys
 sys.modules["openai"] = None
 from runic.rag.adapters import build_chat_model
 from runic.rag.config import RagSettings
-build_chat_model(RagSettings(llm_provider="anthropic", anthropic_api_key="x"))
+build_chat_model(RagSettings(llm={"provider": "anthropic", "api_key": "x"}))
 """
     env = {**os.environ, "ANTHROPIC_API_KEY": "x"}
 
@@ -156,6 +160,7 @@ build_chat_model(RagSettings(llm_provider="anthropic", anthropic_api_key="x"))
         [sys.executable, "-c", code],
         capture_output=True,
         check=False,
+        cwd=tmp_path,  # without the .env of the developer
         env=env,
         text=True,
     )

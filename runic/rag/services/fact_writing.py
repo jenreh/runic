@@ -81,6 +81,7 @@ class EntityFacts:
                     entity.type,
                     entity.description,
                     self._vectors[entity.name],
+                    source=chunk.source,
                 )
                 written.add(key)
                 if (chunk.id, key) not in mentions:
@@ -136,6 +137,7 @@ class EntityFacts:
                     relation.description,
                     relation.confidence,
                     source_chunk=chunk.id,
+                    source=chunk.source,
                 )
                 written.add(edge)
         return len(written), left_out

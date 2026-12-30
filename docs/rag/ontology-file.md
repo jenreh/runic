@@ -148,7 +148,7 @@ without an ontology file.
 
 | Node | Content | Edges from this node |
 | --- | --- | --- |
-| `ContentDocument` | Source, title, language, a hash of the text and the metadata. | `HAS_SECTION`, `HAS_ELEMENT`, `HAS_PAGE`, `HAS_CHUNK` |
+| `ContentDocument` | Source, title, language, a hash of the text and the metadata. | `HAS_SECTION`, `HAS_ELEMENT`, `HAS_PAGE`, `HAS_CHUNK`, `RELATED_DOCUMENT` |
 | `ContentSection` | A heading with its level. | `HAS_SECTION`, `HAS_ELEMENT`, `HAS_CHUNK`, `NEXT_SECTION` |
 | `ContentElement` | What the author wrote. `kind` is `text` for a paragraph or a list, `table` or `figure`. It has the text, the caption, the page and the place on the page. | `HAS_CHUNK`, `NEXT_ELEMENT` |
 | `ContentPage` | A page, if the document has pages. | `HAS_CHUNK` |
@@ -160,7 +160,8 @@ has no text that a search could find.
 
 `NEXT_SECTION` connects the sections under the same heading. `NEXT_ELEMENT` and
 `NEXT_CHUNK` go through the whole document in reading order. An element that stands before
-the first heading belongs to the document itself.
+the first heading belongs to the document itself. `RELATED_DOCUMENT` leads from a new
+version of a document to the [version that it replaces](./versions.md).
 
 Every thing leads to its chunks through `MENTIONS`, and this edge has the quote.
 Every relation lists the ids of its chunks in `sources`, with one quote for each.
@@ -179,7 +180,7 @@ runic also sets these fields on things and relations:
 | `method` | Who found it: `model`, `table`, `pattern` or `person`. |
 | `model` | The model, if a model found it. |
 | `ontology_version` | The version of the ontology file. |
-| `value_sources` | Which document or correction states which value. |
+| `value_sources` | Which document or correction states which value or description. |
 | `review` | `open`, or `confirmed` after a correction by hand. |
 | `created_at`, `updated_at` | When it was written first and last. |
 
@@ -199,7 +200,12 @@ more, runic removes it.
 
 ### Metadata
 
-Metadata are fields of your project, e.g. the customer. Name them in the ontology
+Every document can have a `product`, a `version`, a `language` and the dates `valid_from`
+and `valid_to`, see [Versions of documents](./versions.md#values-without-an-ontology-file).
+You do not have to declare them. If you do, your declaration decides which of them runic
+stores on the document and on its chunks. `valid_from` and `valid_to` need the type `date`.
+
+Other metadata are fields of your project, e.g. the customer. Name them in the ontology
 file and pass their values with the document:
 
 ```python
@@ -228,7 +234,7 @@ for a document about many things.
 
 The model reads each chunk twice. The second time it is asked for what it missed, and
 the things that have no relation yet are named. This doubles the calls of the model. Set
-`RUNIC_RAG_GLEANING_PASSES=0` to read each chunk once.
+`RUNIC_RAG_EXTRACTOR__GLEANING_PASSES=0` to read each chunk once.
 
 A fact is only written if its quote is in the chunk. Small models often join two parts
 of a sentence with "..." or correct a misspelled word. Then runic stores the words that
@@ -331,12 +337,12 @@ for item in answer.items or []:
 
 `values` holds the attributes of the thing, `quote` the words from which it was read, and
 `answer.items` is `None` for a fact. Use `mode="list"` if you know that you need a
-complete list. Set `RUNIC_RAG_PLAN_QUESTIONS=false` to save the additional model call.
+complete list. Set `RUNIC_RAG_RETRIEVAL__PLAN_QUESTIONS=false` to save the additional model call.
 See [Retrieval & answers](./retrieval.md) for the other modes.
 
 A list needs several model calls, because the model reads all things of a type in
 parts of 40 lines, and every part twice. For documents, it reads four documents in
-one call. `RUNIC_RAG_MAX_LISTED` limits the number of things or documents. If there are
+one call. `RUNIC_RAG_RETRIEVAL__MAX_LISTED` limits the number of things or documents. If there are
 more, runic keeps the ones that fit the question best and logs a warning, so the list can
 then be incomplete.
 

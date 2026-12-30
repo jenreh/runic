@@ -47,7 +47,7 @@ ontology:
 from runic.rag import GraphRAG, Ontology, RagSettings
 
 rag = GraphRAG.with_defaults(
-    settings=RagSettings(falkordb_graph="rag_quickstart"),
+    settings=RagSettings(database={"graph": "rag_quickstart"}),
     ontology=Ontology.default(),
 )
 ```
@@ -55,7 +55,7 @@ rag = GraphRAG.with_defaults(
 `with_defaults()` wires the full production adapter stack — block chunker,
 pydantic-ai extractor, OpenAI embedder, two-stage resolver, the retrievers, RRF
 reranker, and synthesizer — from your settings. Because you did not pass a
-driver, it builds the FalkorDB driver itself from `settings.backend`.
+driver, it builds the FalkorDB driver itself from `settings.database.backend`.
 `Ontology.default()` provides the generic entity types `Person`,
 `Organization`, `Location`, `Concept`, `Product`, and `Event` — see
 [concepts](./concepts.md) for what an ontology is and [ontologies](./ontologies.md)
@@ -70,13 +70,13 @@ rag.bootstrap_schema()
 ```
 
 This creates the entity types and indexes — including the vector index, sized to
-the real `embedding_dim` (1536 for the default `text-embedding-3-small`). It is
+the real `embedding.dim` (1536 for the default `text-embedding-3-small`). It is
 idempotent, so it is safe to call on every startup.
 
 ::: warning
 `bootstrap_schema()` raises `ValueError` if `embedding_dim <= 0`, and the vector
 index dimension must match your embedding model. A mismatch breaks similarity
-search — keep `RUNIC_RAG_EMBEDDING_DIM` in sync with the model.
+search — keep `RUNIC_RAG_EMBEDDING__DIM` in sync with the model.
 :::
 
 ---

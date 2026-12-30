@@ -27,6 +27,7 @@ from runic.rag.ontology import Ontology
 from runic.rag.services.lists import same_value
 from tests._backends import rag_connection
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
+from tests.runic.rag.settings_helpers import changed
 
 FILE = Path(__file__).parent / "data" / "pump-station.ontology.yaml"
 
@@ -159,8 +160,8 @@ class _Echo:
 @pytest.fixture
 def ask(graph_driver: Any, tmp_path: Path) -> Callable[..., Answer]:
     settings = RagSettings(
-        embedding_dim=16,
-        openai_api_key="sk-test",
+        embedding={"dim": 16, "api_key": "sk-test"},
+        llm={"api_key": "sk-test"},
         cache_dir=str(tmp_path),
         **rag_connection(graph_driver),
     )
@@ -169,7 +170,7 @@ def ask(graph_driver: Any, tmp_path: Path) -> Callable[..., Answer]:
     def run(reader: _Reader, question: str = "Which ones?", **options: Any) -> Answer:
         rag = GraphRAG.with_defaults(
             graph_driver,
-            settings=settings.model_copy(update=options.pop("settings", {})),
+            settings=changed(settings, **options.pop("settings", {})),
             ontology=Ontology.from_file(options.pop("ontology", FILE)),
             extractor=FakeExtractor(_read),
             embedder=FakeEmbedder(16),
@@ -498,8 +499,8 @@ def test_the_list_mode_needs_an_ontology_file(
     graph_driver: Any, tmp_path: Path
 ) -> None:
     settings = RagSettings(
-        embedding_dim=16,
-        openai_api_key="sk-test",
+        embedding={"dim": 16, "api_key": "sk-test"},
+        llm={"api_key": "sk-test"},
         cache_dir=str(tmp_path),
         **rag_connection(graph_driver),
     )

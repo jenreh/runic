@@ -67,7 +67,7 @@ def main() -> None:
     """Build the graph and ask a fact and a list."""
     load_dotenv()
     rag = GraphRAG.with_defaults(
-        settings=RagSettings(falkordb_graph="rag_ontology_file"),
+        settings=RagSettings(database={"graph": "rag_ontology_file"}),
         ontology=Ontology.from_file(DATA / "ontology.yaml"),
     )
     load(rag)

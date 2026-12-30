@@ -18,6 +18,7 @@ from runic.rag.domain import Answer, ExtractedEntity, Extraction, RetrievalConte
 from runic.rag.exceptions import ConfigError
 from tests._backends import rag_connection
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
+from tests.runic.rag.settings_helpers import grouped
 
 FILE = Path(__file__).parent / "data" / "pump-station.ontology.yaml"
 EXAMPLE = Path(__file__).parents[3] / "examples" / "rag" / "pump_station" / "manual.md"
@@ -62,11 +63,11 @@ def make(graph_driver: Any, tmp_path: Path) -> Build:
         parts = {k: changes.pop(k) for k in ("extractor",) if k in changes}
         settings = RagSettings(
             _env_file=None,
-            embedding_dim=16,
-            openai_api_key="sk-test",
+            embedding={"dim": 16, "api_key": "sk-test"},
+            llm={"api_key": "sk-test"},
             cache_dir=str(tmp_path / "cache"),
             **rag_connection(graph_driver),
-            **changes,
+            **grouped(**changes),
         )
         rag = GraphRAG.with_defaults(
             graph_driver,
@@ -211,8 +212,13 @@ def test_a_question_only_searches_the_chunks(build: Build, no_model: None) -> No
 
 
 def test_the_default_chunker_and_number_of_chunks(typed: bool) -> None:
-    settings = RagSettings(_env_file=None, openai_api_key="sk-test", chunk_size=700)
-    assert settings.top_chunks == 20
+    settings = RagSettings(
+        _env_file=None,
+        llm={"api_key": "sk-test"},
+        embedding={"api_key": "sk-test"},
+        chunking={"size": 700},
+    )
+    assert settings.retrieval.top_chunks == 20
     ontology = Ontology.from_file(FILE) if typed else None
     rag = GraphRAG.with_defaults(object(), settings=settings, ontology=ontology)
     chunker = rag._ingestion._chunker  # noqa: SLF001

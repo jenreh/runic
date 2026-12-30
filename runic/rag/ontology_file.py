@@ -82,6 +82,7 @@ _RUNIC_FIELDS = frozenset(
         "quotes",
         "rel_type",
         "related",
+        "related_documents",
         "review",
         "section_path",
         "sections",
@@ -142,6 +143,8 @@ _WORD_LANGUAGES = {
     "sv": "swedish",
     "tr": "turkish",
 }
+# runic compares these with a day, to leave out documents that are not valid.
+_VALIDITY = frozenset(["valid_from", "valid_to"])
 _REJECTED = "rejected"
 _VALUE = "value"
 
@@ -334,6 +337,11 @@ class OntologyFile(_Strict):
                     field.name not in _RUNIC_FIELDS,
                     f"{owner}: runic sets the field {field.name} itself",
                 )
+        for field in self.metadata:
+            _require(
+                field.name not in _VALIDITY or field.type == "date",
+                f"metadata: {field.name} needs the type date",
+            )
 
     def _check_questions(self) -> None:
         """Every step of a path must exist, in either direction."""

@@ -24,6 +24,9 @@ class IngestionReport(BaseModel):
     ``failed`` lists the chunks that the model could not read.  The document is stored
     without their facts, except if a complete version of it is in the graph.  Then that
     one stays, ``old_version_kept`` is true and all numbers are 0.
+
+    ``missing_documents`` lists the documents that this one names in a relation and that
+    are not in the graph.  The relation is created as soon as they are ingested.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -36,6 +39,7 @@ class IngestionReport(BaseModel):
     facts: list[ReadFact] = Field(default_factory=list, repr=False)
     failed: list[FailedChunk] = Field(default_factory=list)
     old_version_kept: bool = False
+    missing_documents: list[str] = Field(default_factory=list)
 
     @property
     def complete(self) -> bool:
@@ -54,6 +58,9 @@ class IngestionReport(BaseModel):
             left_out=[item for report in reports for item in report.left_out],
             facts=[fact for report in reports for fact in report.facts],
             failed=[chunk for report in reports for chunk in report.failed],
+            missing_documents=list(
+                dict.fromkeys(s for report in reports for s in report.missing_documents)
+            ),
         )
 
     def sample(self, count: int, *, seed: int | None = None) -> list[ReadFact]:

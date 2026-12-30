@@ -22,6 +22,9 @@ them, from the things that the question names.  If the question asks for a compl
 list or a count, :class:`~runic.rag.services.lists.ListService` answers it, because a
 search only returns the best hits.  The mode ``list`` always does this.
 
+Each question has a :class:`~runic.rag.services.scope.Scope`, which leaves out the
+documents that are not valid.  All steps use the same one.
+
 Mode selection is **dict dispatch** (``_MODES``) rather than an ``if/elif``
 ladder, so new modes are added open/closed (ADR-017) by registering a planner
 function — no edits to :meth:`RetrievalService.query`.
@@ -40,11 +43,13 @@ from typing import TYPE_CHECKING, Any
 
 from runic.rag.domain import QuestionPlan, RetrievalContext
 from runic.rag.exceptions import ConfigError
-from runic.rag.ports import ChunkStore
+from runic.rag.ports import ChunkStore, DocumentStore
 from runic.rag.services.compat import StoredModelCheck
+from runic.rag.services.scope import Scope, as_day
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+    from datetime import date
 
     from runic.rag.config import RagSettings
     from runic.rag.domain import Answer, ChunkHit, RelationHit
@@ -122,24 +127,38 @@ class RetrievalService:
         self._synthesizer = synthesizer
         self._embedder = embedder
         self._settings = settings
-        self._model_check = StoredModelCheck(store, settings.embedding_model)
+        self._model_check = StoredModelCheck(store, settings.embedding.model)
 
     def query(
-        self, q: str, *, mode: str = "auto", only: Mapping[str, Any] | None = None
+        self,
+        q: str,
+        *,
+        mode: str = "auto",
+        only: Mapping[str, Any] | None = None,
+        as_of: date | str | None = None,
+        include_outdated: bool = False,
     ) -> Answer:
         """Answer *q*, selecting the retriever set by *mode* (dict dispatch).
 
-        See :meth:`retrieve` for *mode* and *only*.
+        See :meth:`retrieve` for the arguments.
         """
-        plan = self._plan(q, mode)
+        scope = self._scope(only, as_of, include_outdated)
+        plan = self._plan(q, mode, scope)
         if self._lists is not None and plan is not None and plan.kind != "fact":
-            answer = self._lists.answer(q, plan, only)
+            answer = self._lists.answer(q, plan, scope)
             if answer is not None:
-                return answer
-        return self._synthesizer.synthesize(q, self._retrieve(q, mode, only, plan))
+                return scope.labelled(answer)
+        context = self._retrieve(q, mode, scope, plan)
+        return scope.labelled(self._synthesizer.synthesize(q, context))
 
     def retrieve(
-        self, q: str, *, mode: str = "auto", only: Mapping[str, Any] | None = None
+        self,
+        q: str,
+        *,
+        mode: str = "auto",
+        only: Mapping[str, Any] | None = None,
+        as_of: date | str | None = None,
+        include_outdated: bool = False,
     ) -> RetrievalContext:
         """Return the context for *q* without asking the model for an answer.
 
@@ -150,27 +169,52 @@ class RetrievalService:
         ``{"source": "manual.pdf"}``. An entity can belong to several documents,
         so the entity retrievers do not run then, and every relation comes from
         one of the chunks.
-        """
-        return self._retrieve(q, mode, only, self._plan(q, mode))
 
-    def _plan(self, q: str, mode: str) -> QuestionPlan | None:
+        Documents that are not valid on the day *as_of*, today by default, are left
+        out, except the one that *only* names by its source.  *include_outdated* keeps
+        them all.
+        """
+        scope = self._scope(only, as_of, include_outdated)
+        return self._retrieve(q, mode, scope, self._plan(q, mode, scope))
+
+    def _scope(
+        self,
+        only: Mapping[str, Any] | None,
+        as_of: date | str | None,
+        include_outdated: bool,
+    ) -> Scope:
+        """Return what the question may use."""
+        if isinstance(self._store, DocumentStore):
+            return Scope.on(
+                as_day(as_of),
+                self._store.documents(),
+                only=only,
+                include_outdated=include_outdated,
+            )
+        if as_of is not None or include_outdated:
+            raise ConfigError("This store does not know which documents are valid.")
+        return Scope(only=only)
+
+    def _plan(self, q: str, mode: str, scope: Scope) -> QuestionPlan | None:
         """Let a model plan *q* in the modes that need it."""
-        if self._lists is None or (mode == _AUTO and not self._settings.extraction):
+        if self._lists is None or (
+            mode == _AUTO and not self._settings.extractor.enabled
+        ):
             if mode == _LIST:
                 raise ConfigError("The mode 'list' needs an ontology file.")
             return None
         if mode == _LIST:
-            plan = self._lists.plan(q)
+            plan = self._lists.plan(q, scope)
             return plan.model_copy(update={"kind": "list"})
-        if mode == _AUTO and self._settings.plan_questions:
-            return self._lists.plan(q)
+        if mode == _AUTO and self._settings.retrieval.plan_questions:
+            return self._lists.plan(q, scope)
         return None
 
     def _retrieve(
         self,
         q: str,
         mode: str,
-        only: Mapping[str, Any] | None,
+        scope: Scope,
         plan: QuestionPlan | None,
     ) -> RetrievalContext:
         planner = self._MODES.get(mode)
@@ -179,22 +223,22 @@ class RetrievalService:
             raise ValueError(
                 f"Unknown retrieval mode {mode!r}; expected one of {valid}"
             )
-        if only and self._chunk_search is None:
+        if scope.only and self._chunk_search is None:
             raise ValueError("A filter needs the chunk search, which is not wired")
 
         self._model_check.run()
-        if only:
+        if scope.only:
             contexts = []
         elif self._lists is not None and plan is not None:
-            contexts = [self._lists.facts_around(q, plan)]
+            contexts = [self._lists.facts_around(q, plan, scope)]
         else:
-            contexts = self._run_retrievers(q, planner(self, q))
+            contexts = self._run_retrievers(q, planner(self, q), scope)
         if self._chunk_search is not None:
             contexts = [c.model_copy(update={"chunks": []}) for c in contexts]
-        fused = self._fuse(q, contexts, top_k=self._settings.top_k)
+        fused = self._fuse(q, contexts, top_k=self._settings.retrieval.top_k)
         if self._chunk_search is not None:
             fused = self._add_chunks(
-                self._chunk_search, fused, only, plan or QuestionPlan()
+                self._chunk_search, fused, scope, plan or QuestionPlan()
             )
         log.debug(
             "query mode=%s ran %d retriever(s) -> %d entities, %d chunks, %d relations",
@@ -204,7 +248,7 @@ class RetrievalService:
             len(fused.chunks),
             len(fused.relations),
         )
-        return fused
+        return scope.with_documents(fused)
 
     # ── Chunks and what the graph knows about them ───────────────────────────
 
@@ -212,7 +256,7 @@ class RetrievalService:
         self,
         search: ChunkSearch,
         found: RetrievalContext,
-        only: Mapping[str, Any] | None,
+        scope: Scope,
         plan: QuestionPlan,
     ) -> RetrievalContext:
         """Return *found* with the chunks for its question and their context.
@@ -221,17 +265,24 @@ class RetrievalService:
         words than the question, or another language.
         """
         q = found.query
-        limit = self._settings.top_chunks
+        limit = self._settings.retrieval.top_chunks
         searches = [q, " ".join(plan.words)] if plan.words else [q]
-        results = [search.retrieve(text, top_k=limit, only=only) for text in searches]
+        results = [
+            search.retrieve(text, top_k=limit, only=scope.only, without=scope.without)
+            for text in searches
+        ]
         hits = self._fuse(q, results, top_k=limit).chunks
         if not isinstance(self._store, ChunkStore):
             return found.model_copy(update={"chunks": hits})
+        if scope.only:
+            # Another document can state another value of the same thing.
+            scope = scope.limited_to({hit.source for hit in hits})
         facts = self._store.facts_of_chunks(
             [hit.id for hit in hits],
-            limit=self._settings.max_facts,
-            only_here=bool(only),
+            limit=self._settings.retrieval.max_facts,
+            only_here=bool(scope.only),
             relations=plan.relations,
+            without=scope.without,
         )
         return found.model_copy(
             update={
@@ -246,11 +297,11 @@ class RetrievalService:
         """Put the neighbours of the best hits beside them, in reading order."""
         settings = self._settings
         near = store.chunks_around(
-            [hit.id for hit in hits[: max(0, settings.context_hits)]],
-            before=settings.context_before,
-            after=settings.context_after,
-            page=settings.context_page,
-            section=settings.context_section,
+            [hit.id for hit in hits[: max(0, settings.retrieval.context_hits)]],
+            before=settings.retrieval.context_before,
+            after=settings.retrieval.context_after,
+            page=settings.retrieval.context_page,
+            section=settings.retrieval.context_section,
         )
         shown: dict[str, float] = {}
         for hit in hits:
@@ -266,7 +317,7 @@ class RetrievalService:
         unique: dict[tuple[str, str, str], RelationHit] = {}
         for hit in relations:
             unique.setdefault((hit.source_key, hit.rel_type, hit.target_key), hit)
-        return list(unique.values())[: self._settings.max_facts]
+        return list(unique.values())[: self._settings.retrieval.max_facts]
 
     # ── Planners (registered in _MODES) ──────────────────────────────────────
 
@@ -289,7 +340,7 @@ class RetrievalService:
         walk; broader/thematic questions fan out across the hybrid strategies.
         Without the extraction there are no entities, so only the chunks are searched.
         """
-        if not self._settings.extraction:
+        if not self._settings.extractor.enabled:
             return self._plan_chunks(q)
         if self._is_local_query(q):
             return self._plan_local(q)
@@ -324,16 +375,25 @@ class RetrievalService:
             return False
         return len(tokens) <= 8
 
-    def _run_retrievers(self, q: str, names: list[str]) -> list[RetrievalContext]:
-        """Run each named retriever that is wired, preserving order."""
-        top_k = self._settings.top_k
+    def _run_retrievers(
+        self, q: str, names: list[str], scope: Scope
+    ) -> list[RetrievalContext]:
+        """Run each named retriever that is wired, preserving order.
+
+        A retriever does not know which documents are valid.  So it returns more hits
+        than needed, and the store takes the ones of the other documents out.
+        """
+        top_k = self._settings.retrieval.top_k * (2 if scope.without else 1)
         contexts: list[RetrievalContext] = []
         for name in names:
             retriever = self._retrievers.get(name)
             if retriever is None:
                 log.debug("retriever %r not wired; skipping", name)
                 continue
-            contexts.append(retriever.retrieve(q, top_k=top_k))
+            found = retriever.retrieve(q, top_k=top_k)
+            if scope.without and isinstance(self._store, DocumentStore):
+                found = self._store.leave_out(found, scope.without)
+            contexts.append(found)
         return contexts
 
     def _fuse(

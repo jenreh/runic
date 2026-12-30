@@ -11,7 +11,7 @@ from runic.rag.adapters.chunking import BlockChunker, ParagraphChunker
 from runic.rag.adapters.resolution import TwoStageResolver
 from runic.rag.concurrency import ContentCache
 from runic.rag.config import RagSettings
-from runic.rag.domain import ExtractedEntity, Extraction
+from runic.rag.domain import Block, ExtractedEntity, Extraction, ParsedDocument
 from runic.rag.services.ingestion import IngestionService
 from runic.rag.store import GraphStore
 from tests._backends import rag_connection
@@ -23,11 +23,10 @@ pytestmark = pytest.mark.integration
 @pytest.fixture
 def built(graph_driver: Any, tmp_path: Path) -> tuple[IngestionService, GraphStore]:
     settings = RagSettings(
-        embedding_dim=16,
-        openai_api_key="sk-test",
+        embedding={"dim": 16, "api_key": "sk-test"},
+        llm={"api_key": "sk-test"},
         cache_dir=str(tmp_path / "cache"),
-        chunk_size=40,
-        chunk_overlap=0,
+        chunking={"size": 40, "overlap": 0},
         **rag_connection(graph_driver),
     )
     store = GraphStore(graph_driver, settings)
@@ -240,3 +239,76 @@ def test_a_new_version_does_not_use_the_key_of_a_removed_thing(built: Any) -> No
     service.ingest("Bob lives here.", source="doc1")
     ((new,),) = _rows(store, key)
     assert "bob" in new
+
+
+class _Recorder(FakeEmbedder):
+    """Keeps every text that it embeds."""
+
+    def __init__(self) -> None:
+        super().__init__(16)
+        self.texts: list[str] = []
+
+    def embed_batch(self, texts: list[str]) -> list[list[float]]:
+        self.texts += texts
+        return super().embed_batch(texts)
+
+
+@pytest.mark.parametrize(
+    ("context", "expected"),
+    [
+        ("title_and_section", "guide\nCity\nBerlin is big."),
+        ("section", "City\nBerlin is big."),
+        ("none", "Berlin is big."),
+    ],
+)
+def test_the_setting_decides_what_is_embedded(
+    built: Any, context: Any, expected: str
+) -> None:
+    service, store = built
+    service._settings.embedding.context = context  # noqa: SLF001
+    service._embedder = embedder = _Recorder()  # noqa: SLF001
+    service._chunker = BlockChunker()  # noqa: SLF001
+    block = Block(text="Berlin is big.", headings=("City",))
+    document = ParsedDocument(source="g.md", title="guide", blocks=[block])
+    service.ingest_parsed(document)
+    assert expected in embedder.texts
+    assert _rows(store, "MATCH (c:Chunk) RETURN c.text") == [["Berlin is big."]]
+
+
+def test_another_context_for_the_embedding_replaces_the_document(built: Any) -> None:
+    service, store = built
+    hashes = []
+    for context in ("title_and_section", "title_and_section", "section"):
+        service._settings.embedding.context = context  # noqa: SLF001
+        service.ingest("Alice likes tea.", source="doc1")
+        hashes += _rows(store, "MATCH (d:ContentDocument) RETURN d.text_hash")
+    assert hashes[0] == hashes[1] != hashes[2]
+
+
+def test_a_version_and_dates_need_no_ontology(built: Any, tmp_path: Path) -> None:
+    service, store = built
+    path = tmp_path / "manual.txt"
+    path.write_text("Alice likes tea.", encoding="utf-8")
+    metadata = {
+        "product": "PS-7",
+        "version": "2",
+        "language": "en",
+        "valid_from": "2026-05-01",
+        "valid_to": "2027-04-30",
+        "colour": "red",
+    }
+    report = service.ingest_document(path, metadata=metadata)
+    fields = "x.product, x.version, x.language, x.valid_from, x.valid_to"
+    for label in ("ContentDocument", "Chunk"):
+        assert _rows(store, f"MATCH (x:{label}) RETURN {fields}") == [
+            ["PS-7", "2", "en", "2026-05-01", "2027-04-30"]
+        ]
+    assert [item.item for item in report.left_out] == ["colour = red"]
+
+
+def test_a_text_can_have_metadata_too(built: Any) -> None:
+    service, store = built
+    service.ingest("Alice likes tea.", source="note", metadata={"version": "2"})
+    assert _rows(store, "MATCH (c:Chunk) RETURN c.version") == [["2"]]
+    service.ingest("Alice likes tea.", source="note")
+    assert _rows(store, "MATCH (c:Chunk) RETURN c.version") == [[None]]

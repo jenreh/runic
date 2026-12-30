@@ -13,9 +13,11 @@ from runic.rag.content import (
     ContentLayer,
     build_content,
     document_id,
+    embedding_text,
     locate_chunks,
 )
 from runic.rag.domain import Block, Chunk, ParsedDocument
+from tests.runic.rag.settings_helpers import grouped
 
 _MARKDOWN = """# Pump station
 
@@ -36,7 +38,7 @@ Use oil B.
 
 
 def _settings(**changes: object) -> RagSettings:
-    return RagSettings(openai_api_key="sk-test", **changes)  # ty: ignore[invalid-argument-type]
+    return RagSettings(**grouped(openai_api_key="sk-test", **changes))
 
 
 def _document(*blocks: Block, source: str = "pump.pdf") -> ParsedDocument:
@@ -486,3 +488,47 @@ def test_the_hash_changes_with_the_blocks_too() -> None:
     assert digest(one) != digest(Block(text="One."), Block(text="Two."))
     assert digest(one) != digest(one, Block(text="", kind="figure"))
     assert digest(one) != digest(one, _heading("Empty"))
+
+
+# ── The text for the embedding ──────────────────────────────────────────────
+
+
+def _chunk(*headings: str, title: str = "Pump PS-7") -> Chunk:
+    return Chunk(
+        id="c", text="16 bar", seq=0, source="p", title=title, headings=headings
+    )
+
+
+def test_the_embedding_knows_the_document_and_the_chapter() -> None:
+    chunk = _chunk("2 Data", "2.1 Pressures")
+    assert embedding_text(chunk) == "Pump PS-7\n2 Data > 2.1 Pressures\n16 bar"
+    assert chunk.text == "16 bar"
+
+
+@pytest.mark.parametrize("first", ["Pump PS-7", "pump  ps-7"])
+def test_a_first_heading_that_is_the_title_is_not_embedded_twice(first: str) -> None:
+    assert embedding_text(_chunk(first, "2 Data")) == "Pump PS-7\n2 Data\n16 bar"
+    assert embedding_text(_chunk(first)) == "Pump PS-7\n16 bar"
+
+
+def test_only_the_first_heading_can_be_the_title() -> None:
+    text = embedding_text(_chunk("Overview", "Pump PS-7"))
+    assert text == "Pump PS-7\nOverview > Pump PS-7\n16 bar"
+
+
+def test_the_embedding_can_have_less_context() -> None:
+    chunk = _chunk("Pump PS-7", "2 Data")
+    assert embedding_text(chunk, "section") == "Pump PS-7 > 2 Data\n16 bar"
+    assert embedding_text(chunk, "none") == "16 bar"
+
+
+def test_a_chunk_without_a_place_is_embedded_as_it_is() -> None:
+    assert embedding_text(_chunk(title="")) == "16 bar"
+
+
+def test_the_hash_knows_the_version_of_the_structure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    before = _layer(Block(text="a")).document["text_hash"]
+    monkeypatch.setattr("runic.rag.content.STRUCTURE_VERSION", "next")
+    assert _layer(Block(text="a")).document["text_hash"] != before

@@ -19,11 +19,11 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from runic.rag._dialects import uses_tls
 from runic.rag.concurrency import BudgetGuard
-from runic.rag.config import RagSettings, load_settings, reveal_secret
+from runic.rag.config import RagSettings, load_settings
 from runic.rag.corrections import load_corrections
 from runic.rag.exceptions import ConfigError
+from runic.rag.metadata import metadata_fields
 from runic.rag.ontology import Ontology
 from runic.rag.services import (
     CorrectionReport,
@@ -33,13 +33,22 @@ from runic.rag.services import (
     ListService,
     RetrievalService,
 )
+from runic.rag.services.scope import as_day
 from runic.rag.store import GraphStore
 from runic.rag.tables import load_tables
+from runic.rag.validity import on_day
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
+    from datetime import date
 
-    from runic.rag.domain import Answer, ParsedDocument, RetrievalContext, Subject
+    from runic.rag.domain import (
+        Answer,
+        ParsedDocument,
+        RetrievalContext,
+        StoredDocument,
+        Subject,
+    )
     from runic.rag.ports import (
         Chunker,
         ChunkSearch,
@@ -201,7 +210,7 @@ class GraphRAG:
         """Build a fully-wired :class:`GraphRAG` with the production adapters.
 
         Loads settings from the environment when *settings* is ``None`` and
-        builds a driver from ``settings.backend`` when *driver* is ``None``
+        builds a driver from ``settings.database.backend`` when *driver* is ``None``
         (FalkorDB on localhost by default, otherwise Neo4j). The default adapter
         stack is the block chunker, the pydantic-ai extractor, the OpenAI
         embedder, the two-stage resolver, the four retrievers (vector, fulltext,
@@ -232,14 +241,15 @@ class GraphRAG:
         )
 
         spec = ontology.spec
-        chunk_size = spec.content.chunk_size if spec else settings.chunk_size
+        chunk_size = spec.content.chunk_size if spec else settings.chunking.size
         store = cls.build_store(driver, ontology, settings)
         embedder = embedder or cls._build_embedder(settings)
         # One shared budget spans ingestion AND the query path (extraction,
         # high-level keyword extraction, synthesis) so max_llm_calls/max_tokens
         # cap the whole run rather than each component in isolation.
         budget = BudgetGuard(
-            max_llm_calls=settings.max_llm_calls, max_tokens=settings.max_tokens
+            max_llm_calls=settings.limits.max_llm_calls,
+            max_tokens=settings.limits.max_tokens,
         )
         retrievers: dict[str, Retriever] = {
             _VECTOR: VectorRetriever(store, embedder, settings),
@@ -272,7 +282,7 @@ class GraphRAG:
                 store,
                 embedder,
                 settings,
-                filters=[f.name for f in spec.metadata_for("chunk")] if spec else (),
+                filters=[field.name for field in metadata_fields(spec, "chunk")],
             ),
         )
 
@@ -288,82 +298,15 @@ class GraphRAG:
         """Create an OGM driver for the configured backend."""
         from runic.ogm.driver.factory import create_driver
 
-        backend = settings.backend
-        if backend == "neo4j":
-            return create_driver(
-                "neo4j",
-                host=_neo4j_host(settings.neo4j_uri),
-                port=_neo4j_port(settings.neo4j_uri),
-                database=settings.neo4j_database,
-                username=settings.neo4j_username or "",
-                password=reveal_secret(settings.neo4j_password),
-                encrypted=uses_tls(settings.neo4j_uri, unstated=True),
-            )
-        if backend == "memgraph":
-            return create_driver(
-                "memgraph",
-                host=_neo4j_host(settings.memgraph_uri),
-                port=_neo4j_port(settings.memgraph_uri),
-                database=settings.memgraph_database,
-                username=settings.memgraph_username or "",
-                password=reveal_secret(settings.memgraph_password),
-                encrypted=uses_tls(settings.memgraph_uri),
-            )
-        if backend == "relatedb":
-            return create_driver(
-                "relatedb",
-                host=_neo4j_host(settings.relatedb_uri),
-                port=_neo4j_port(settings.relatedb_uri),
-                database=settings.relatedb_database,
-                username=settings.relatedb_username,
-                password=reveal_secret(settings.relatedb_password),
-                encrypted=uses_tls(settings.relatedb_uri),
-            )
-        if backend == "arcadedb":
-            return create_driver(
-                "arcadedb",
-                host=settings.arcadedb_host,
-                port=settings.arcadedb_port,
-                database=settings.arcadedb_database,
-                username=settings.arcadedb_username,
-                password=reveal_secret(settings.arcadedb_password),
-            )
-        if backend == "age":
-            return create_driver(
-                "age",
-                host=settings.age_host,
-                port=settings.age_port,
-                database=settings.age_database,
-                graph=settings.age_graph,
-                username=settings.age_username,
-                password=reveal_secret(settings.age_password),
-            )
-        if backend == "neptune":
-            return create_driver(
-                "neptune",
-                endpoint=settings.neptune_endpoint or "",
-                port=settings.neptune_port,
-                use_iam_auth=settings.neptune_use_iam_auth,
-                region=settings.neptune_region,
-            )
-        if backend == "neptune_analytics":
-            return create_driver(
-                "neptune_analytics",
-                graph_id=settings.neptune_analytics_graph_id or "",
-                region=settings.neptune_analytics_region,
-            )
         return create_driver(
-            "falkordb",
-            host=settings.falkordb_host,
-            port=settings.falkordb_port,
-            graph=settings.falkordb_graph,
+            settings.database.backend, **settings.database.connection()
         )
 
     @staticmethod
     def _build_embedder(settings: RagSettings) -> Any:
         """Create the embedder for the configured embedding provider.
 
-        Mirrors :meth:`_build_driver`: ``embedding_provider`` selects
+        Mirrors :meth:`_build_driver`: ``embedding.provider`` selects
         :class:`~runic.rag.adapters.OllamaEmbedder`,
         :class:`~runic.rag.adapters.SentenceTransformerEmbedder` or the default
         :class:`~runic.rag.adapters.OpenAIEmbedder`, independently of the model
@@ -375,9 +318,9 @@ class GraphRAG:
             SentenceTransformerEmbedder,
         )
 
-        if settings.embedding_provider == "sentence-transformers":
+        if settings.embedding.provider == "sentence-transformers":
             return SentenceTransformerEmbedder(settings)
-        if settings.embedding_provider == "ollama":
+        if settings.embedding.provider == "ollama":
             return OllamaEmbedder(settings)
         return OpenAIEmbedder(settings)
 
@@ -392,9 +335,21 @@ class GraphRAG:
         """Create the entity types and indexes for the ontology (idempotent)."""
         self._store.bootstrap_schema()
 
-    def ingest_text(self, text: str, *, source: str) -> IngestionReport:
-        """Ingest *text* tagged with *source*; return the ingestion report."""
-        return self._ingestion.ingest(text, source=source)
+    def ingest_text(
+        self,
+        text: str,
+        *,
+        source: str,
+        metadata: dict[str, Any] | None = None,
+        replaces: str | Path | None = None,
+    ) -> IngestionReport:
+        """Ingest *text* tagged with *source*; return the ingestion report.
+
+        See :meth:`ingest_document` for *metadata* and *replaces*.
+        """
+        return self._ingestion.ingest(
+            text, source=source, metadata=metadata, replaces=replaces
+        )
 
     def ingest_document(
         self,
@@ -403,29 +358,53 @@ class GraphRAG:
         source: str | None = None,
         subject: Subject | None = None,
         metadata: dict[str, Any] | None = None,
+        replaces: str | Path | None = None,
     ) -> IngestionReport:
         """Load and ingest the document at *path*; return the ingestion report.
 
         *source* identifies the document in the graph, by default with its path. Set
         it for a file with a temporary name, e.g. an upload. *subject* says what the
-        document is about, e.g. one product. *metadata* holds values for the metadata
-        fields of the ontology file.
+        document is about, e.g. one product. *metadata* holds the ``product``, the
+        ``version``, the ``language`` and the dates ``valid_from`` and ``valid_to`` of the
+        document, and values for the metadata fields of the ontology file.
+
+        *replaces* is the source of the old version of this document. The old version
+        stays in the graph, and questions leave it out from then on. A changed file with
+        the same source deletes the old text instead.
         """
         return self._ingestion.ingest_document(
-            path, source=source, subject=subject, metadata=metadata
+            path, source=source, subject=subject, metadata=metadata, replaces=replaces
         )
 
     def ingest_parsed(
-        self, document: ParsedDocument, *, subject: Subject | None = None
+        self,
+        document: ParsedDocument,
+        *,
+        subject: Subject | None = None,
+        replaces: str | Path | None = None,
     ) -> IngestionReport:
-        """Ingest a document that the application has already read."""
-        return self._ingestion.ingest_parsed(document, subject=subject)
+        """Ingest a document that the application has already read.
 
-    def ingest_rows(self, path: str | Path, *, mapping: str | Path) -> IngestionReport:
+        Its metadata belongs into ``document.metadata``. See :meth:`ingest_document` for
+        *replaces*.
+        """
+        return self._ingestion.ingest_parsed(
+            document, subject=subject, replaces=replaces
+        )
+
+    def ingest_rows(
+        self,
+        path: str | Path,
+        *,
+        mapping: str | Path,
+        metadata: dict[str, Any] | None = None,
+        replaces: str | Path | None = None,
+    ) -> IngestionReport:
         """Ingest the tables of a CSV file or a spreadsheet without a model.
 
         *mapping* is a YAML file that says what the columns mean, see
-        :mod:`runic.rag.tables`. Its entries for the file name of *path* are used.
+        :mod:`runic.rag.tables`. Its entries for the file name of *path* are used. See
+        :meth:`ingest_document` for *metadata* and *replaces*.
         """
         spec = self._ontology.spec
         if spec is None:
@@ -434,7 +413,9 @@ class GraphRAG:
         tables = [table for table in load_tables(mapping, spec) if table.file == name]
         if not tables:
             raise ConfigError(f"{mapping} has no table for the file {name}")
-        return self._ingestion.ingest_table(path, tables)
+        return self._ingestion.ingest_table(
+            path, tables, metadata=metadata, replaces=replaces
+        )
 
     def extract_missing(self) -> IngestionReport:
         """Read the stored chunks that have no entities yet; return the report.
@@ -467,37 +448,51 @@ class GraphRAG:
         return self._store.find_gaps()
 
     def query(
-        self, q: str, *, mode: str = "auto", only: Mapping[str, Any] | None = None
+        self,
+        q: str,
+        *,
+        mode: str = "auto",
+        only: Mapping[str, Any] | None = None,
+        as_of: date | str | None = None,
+        include_outdated: bool = False,
     ) -> Answer:
         """Answer *q* using the configured retrievers; return a cited Answer.
 
         *only* keeps chunks whose fields have these exact values, e.g.
         ``{"source": "manual.pdf"}``.
+
+        A document that is not valid on the day *as_of*, today by default, is left out,
+        except if *only* names its source.  *include_outdated* keeps all documents.
         """
-        return self._retrieval.query(q, mode=mode, only=only)
+        return self._retrieval.query(
+            q, mode=mode, only=only, as_of=as_of, include_outdated=include_outdated
+        )
 
     def retrieve(
-        self, q: str, *, mode: str = "auto", only: Mapping[str, Any] | None = None
+        self,
+        q: str,
+        *,
+        mode: str = "auto",
+        only: Mapping[str, Any] | None = None,
+        as_of: date | str | None = None,
+        include_outdated: bool = False,
     ) -> RetrievalContext:
-        """Return the evidence for *q* without asking the model for an answer."""
-        return self._retrieval.retrieve(q, mode=mode, only=only)
+        """Return the evidence for *q* without asking the model for an answer.
 
+        See :meth:`query` for the arguments.
+        """
+        return self._retrieval.retrieve(
+            q, mode=mode, only=only, as_of=as_of, include_outdated=include_outdated
+        )
 
-def _neo4j_host(uri: str | None) -> str:
-    """Extract the host from a ``bolt://host:port`` URI (default localhost)."""
-    if not uri:
-        return "localhost"
-    rest = uri.split("://", 1)[-1]
-    return rest.split(":", 1)[0] or "localhost"
+    def list_documents(
+        self, *, as_of: date | str | None = None
+    ) -> list[StoredDocument]:
+        """Return all documents with their metadata and relations, sorted by source.
 
-
-def _neo4j_port(uri: str | None) -> int:
-    """Extract the port from a ``bolt://host:port`` URI (default 7687)."""
-    if not uri or ":" not in uri.split("://", 1)[-1]:
-        return 7687
-    rest = uri.split("://", 1)[-1]
-    tail = rest.split(":", 1)[1].split("/", 1)[0]
-    try:
-        return int(tail)
-    except ValueError:
-        return 7687
+        Each one says whether it is valid on the day *as_of*, today by default, and
+        which document has replaced it.
+        """
+        fields = metadata_fields(self._ontology.spec, "document")
+        documents = self._store.documents([field.name for field in fields])
+        return on_day(documents, as_day(as_of))

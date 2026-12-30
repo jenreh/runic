@@ -35,6 +35,7 @@ from runic.rag.services.ingestion import IngestionReport, IngestionService
 from runic.rag.store import GraphStore
 from tests._backends import rag_connection
 from tests.runic.rag.fakes import CUT_OFF, FakeEmbedder, ScriptedModel
+from tests.runic.rag.settings_helpers import grouped
 
 pytestmark = pytest.mark.integration
 
@@ -110,7 +111,7 @@ def build(request: pytest.FixtureRequest, graph_driver: Any, tmp_path: Path) -> 
             "concurrency": 1,
             **rag_connection(graph_driver),
         }
-        settings = RagSettings(_env_file=None, **{**fields, **changes})
+        settings = RagSettings(_env_file=None, **grouped(**{**fields, **changes}))
         typed = request.param == "typed"
         spec = load_ontology(FILE)
         agent = pump.model.agent()

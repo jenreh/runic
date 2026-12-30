@@ -37,6 +37,7 @@ if TYPE_CHECKING:
     from runic.rag.list_store import ListedThing
     from runic.rag.ontology_file import OntologyFile
     from runic.rag.ports import ChunkSearch, QuestionReader, ThingStore
+    from runic.rag.services.scope import Scope
 
 log = logging.getLogger(__name__)
 
@@ -113,26 +114,28 @@ class ListService:
         }
         self._fields = list(dict.fromkeys(name for _, name in self._units))
 
-    def plan(self, question: str) -> QuestionPlan:
+    def plan(self, question: str, scope: Scope) -> QuestionPlan:
         """Let the model say what kind of question this is."""
-        titles = sorted(set(self._store.document_names().values()))
         each = self._store.describes_one_thing_each()
         return self._reader.plan(
             question,
-            documents=titles,
+            documents=sorted(scope.names.values()),
             main_type=self._spec.main_type() or "" if each else "",
         )
 
-    def facts_around(self, question: str, plan: QuestionPlan) -> RetrievalContext:
+    def facts_around(
+        self, question: str, plan: QuestionPlan, scope: Scope
+    ) -> RetrievalContext:
         """Follow the relations of *plan* from the things that *question* names.
 
         The relations that fit the question best come first.
         """
-        named = self._named_things(question)
+        named = self._named_things(question, scope)
         relations = self._store.relations_along(
             [hit.canonical_key for hit in named],
             plan.relations,
-            max_hops=self._settings.max_hops,
+            max_hops=self._settings.retrieval.max_hops,
+            without=scope.without,
         )
         texts = {
             str(n): f"{r.source_name} {r.rel_type} {r.target_name} {r.target_value} "
@@ -147,8 +150,11 @@ class ListService:
             relations=[relations[int(n)] for n in order],
         )
 
-    def _named_things(self, question: str) -> list[EntityHit]:
+    def _named_things(self, question: str, scope: Scope) -> list[EntityHit]:
         """Return the things that *question* names, with their values."""
+        things = self._store.things_named_in(
+            question, fields=self._fields, without=scope.without
+        )
         return [
             EntityHit(
                 canonical_key=thing.key,
@@ -158,7 +164,7 @@ class ListService:
                 score=1.0,
                 attributes=self._shown_values(thing),
             )
-            for thing in self._store.things_named_in(question, fields=self._fields)
+            for thing in things
         ]
 
     def _shown_values(self, thing: ListedThing) -> dict[str, str]:
@@ -168,19 +174,19 @@ class ListService:
             for name, value in thing.values.items()
         }
 
-    def answer(
-        self, question: str, plan: QuestionPlan, only: Mapping[str, Any] | None = None
-    ) -> Answer | None:
+    def answer(self, question: str, plan: QuestionPlan, scope: Scope) -> Answer | None:
         """Return the list for *question*, or None if nothing in the graph fits."""
+        if scope.only:
+            # Another document can state another value of the same thing.
+            scope = scope.limited_to(self._store.documents_with(scope.only))
         if plan.wants_documents:
-            return self._fitting_documents(question, plan, only)
-        titles = self._store.document_names()
-        lines = self._collect(question, plan, only, titles)
+            return self._fitting_documents(question, plan, scope)
+        lines = self._collect(question, plan, scope)
         chosen = self._choose(question, lines)
-        found = self._join(question, plan, chosen, titles) if chosen else []
+        found = self._join(question, plan, chosen, scope.names) if chosen else []
         shown = [line.chunk for line in chosen if line.chunk is not None]
         if plan.at_least == 1:
-            more, chunks = self._add_missing(question, plan, only, found)
+            more, chunks = self._add_missing(question, plan, scope, found)
             found, shown = [*found, *more], [*shown, *chunks]
         log.debug(
             "List: %d things, %d chosen, %d items", len(lines), len(chosen), len(found)
@@ -201,28 +207,28 @@ class ListService:
         self,
         question: str,
         plan: QuestionPlan,
-        only: Mapping[str, Any] | None,
+        scope: Scope,
     ) -> Answer | None:
         """Let the model read the best chunks of every document."""
-        titles = {
-            source: title
-            for source, title in self._store.document_names(only).items()
-            if not plan.about or title in plan.about
+        names = {
+            source: name
+            for source, name in scope.names.items()
+            if not plan.about or name in plan.about
         }
         words = " ".join(plan.words)
-        chunks = self._best_chunks([question, words], only, list(titles))
-        things = self._best_things(" ".join([question, words]), plan, only)
-        sources = [s for s in titles if s in chunks or s in things]
-        if len(sources) < len(titles):
+        chunks = self._best_chunks([question, words], scope, list(names))
+        things = self._best_things(" ".join([question, words]), plan, scope)
+        sources = [s for s in names if s in chunks or s in things]
+        if len(sources) < len(names):
             log.warning(
                 "The model reads %d of %d documents for a list",
                 len(sources),
-                len(titles),
+                len(names),
             )
         blocks = [
             "\n".join(
                 [
-                    titles[source],
+                    names[source],
                     *things.get(source, []),
                     *(f"\n{c.section}\n{c.text}" for c in chunks.get(source, [])),
                 ]
@@ -235,21 +241,21 @@ class ListService:
                 question, blocks[n : n + _DOCUMENTS_PER_CALL]
             ),
             starts,
-            max_workers=self._settings.concurrency,
+            max_workers=self._settings.limits.concurrency,
         )
         fitting = [
             sources[start + n]
             for start, numbers in zip(starts, answers, strict=True)
             for n in sorted(numbers)
         ]
-        items = [ListItem(name=titles[s], documents=[titles[s]]) for s in fitting]
+        items = [ListItem(name=names[s], documents=[names[s]]) for s in fitting]
         shown = [chunk for s in fitting for chunk in chunks.get(s, [])[:1]]
         return _to_answer(question, items, shown) if items else None
 
     def _best_chunks(
         self,
         searches: Sequence[str],
-        only: Mapping[str, Any] | None,
+        scope: Scope,
         sources: Sequence[str],
     ) -> dict[str, list[ChunkHit]]:
         """Return the best chunks of each document for all *searches*.
@@ -259,11 +265,13 @@ class ListService:
         """
         if self._chunk_search is None:
             return {}
-        limit = self._settings.max_listed
+        limit = self._settings.retrieval.max_listed
         best: dict[str, dict[str, ChunkHit]] = {}
         searches = list(filter(None, searches))
         for text in searches:
-            found = self._chunk_search.retrieve(text, top_k=limit, only=only)
+            found = self._chunk_search.retrieve(
+                text, top_k=limit, only=scope.only, without=scope.without
+            )
             taken: Counter[str] = Counter()
             for hit in found.chunks:
                 taken[hit.source] += 1
@@ -274,20 +282,23 @@ class ListService:
             found = self._chunk_search.retrieve(
                 " ".join(searches),
                 top_k=_CHUNKS_PER_SEARCH,
-                only={**(only or {}), "source": source},
+                only={**(scope.only or {}), "source": source},
             )
             if found.chunks:
                 best[source] = {hit.id: hit for hit in found.chunks}
         return {source: list(hits.values()) for source, hits in best.items()}
 
     def _best_things(
-        self, text: str, plan: QuestionPlan, only: Mapping[str, Any] | None
+        self, text: str, plan: QuestionPlan, scope: Scope
     ) -> dict[str, list[str]]:
         """Return a line for the things of each document that fit *text* best."""
         types = self._with_subtypes(plan.types)
+        things = self._store.things_of_types(
+            types, only=scope.only, without=scope.without
+        )
         places = [
             (place.source, f"- {thing.name} ({thing.type}): {place.quote[:140]}")
-            for thing in self._store.things_of_types(types, only=only)
+            for thing in things
             for place in thing.places
         ]
         lines: dict[str, list[str]] = {}
@@ -299,33 +310,29 @@ class ListService:
 
     # ── Collecting, done by code ────────────────────────────────────────────
 
-    def _collect(
-        self,
-        question: str,
-        plan: QuestionPlan,
-        only: Mapping[str, Any] | None,
-        titles: dict[str, str],
-    ) -> list[_Line]:
+    def _collect(self, question: str, plan: QuestionPlan, scope: Scope) -> list[_Line]:
         """Return a line for every thing of the chosen types, in reading order."""
         types = self._with_subtypes(plan.types)
-        about = {source for source, title in titles.items() if title in plan.about}
-        things = self._store.things_of_types(types, fields=self._fields, only=only)
+        about = {source for source, name in scope.names.items() if name in plan.about}
+        things = self._store.things_of_types(
+            types, fields=self._fields, only=scope.only, without=scope.without
+        )
         lines = {
             thing.key: _Line(thing, {place.source for place in thing.places})
             for thing in things
             if not about or about & {place.source for place in thing.places}
         }
-        tied = self._add_links(question, lines, titles)
-        self._add_values(question, plan, types, lines)
+        tied = self._add_links(question, lines, scope)
+        self._add_values(question, plan, types, lines, scope)
         lines = self._with_value(plan.value, lines)
         lines = {key: line for key, line in lines.items() if key in tied} or lines
         lines = self._limited(question, plan, lines)
         if plan.at_least > 1:
-            self._search_names(lines, only)
+            self._search_names(lines, scope)
         if about:
             for line in lines.values():
                 line.documents &= about
-        self._write_lines(list(lines.values()), about, titles)
+        self._write_lines(list(lines.values()), about, scope.names)
         return sorted(lines.values(), key=_Line.place)
 
     def _with_subtypes(self, types: Sequence[str]) -> list[str]:
@@ -336,7 +343,7 @@ class ListService:
         ]
 
     def _add_links(
-        self, question: str, lines: dict[str, _Line], titles: dict[str, str]
+        self, question: str, lines: dict[str, _Line], scope: Scope
     ) -> set[str]:
         """Note the relations to things that the question names.
 
@@ -345,15 +352,16 @@ class ListService:
         thing.  A document about many things does not say which parts belong to one
         of them, but the relations do.
         """
-        described = set(map(plain_name, titles.values()))
+        described = {plain_name(d.title or d.source) for d in scope.documents.values()}
         named = {
             thing.canonical_key: thing
-            for thing in self._named_things(question)
+            for thing in self._named_things(question, scope)
             if plain_name(thing.name) not in described
         }
         main = {k for k, t in named.items() if t.type == self._spec.main_type()}
         tied: set[str] = set()
-        for key, relation, other in self._store.links_to(list(named)):
+        links = self._store.links_to(list(named), without=scope.without)
+        for key, relation, other in links:
             if key in lines and key not in named:
                 lines[key].links.append(f"{relation} {named[other].name}")
                 tied |= {key} if other in main else set()
@@ -365,6 +373,7 @@ class ListService:
         plan: QuestionPlan,
         types: list[str],
         lines: dict[str, _Line],
+        scope: Scope,
     ) -> None:
         """Note the linked values that fit the question best, e.g. a capacity.
 
@@ -372,7 +381,8 @@ class ListService:
         """
         if "value" not in self._fields:
             return
-        rows = [r for r in self._store.values_of_types(types) if r[0] in lines]
+        values = self._store.values_of_types(types, without=scope.without)
+        rows = [row for row in values if row[0] in lines]
         names = {str(n): name for n, (_, name, _) in enumerate(rows)}
         ranked = [
             *rank_bm25(names, question),
@@ -408,7 +418,7 @@ class ListService:
         self, question: str, plan: QuestionPlan, lines: dict[str, _Line]
     ) -> dict[str, _Line]:
         """Keep the best things if there are more than the model can read."""
-        limit = self._settings.max_listed
+        limit = self._settings.retrieval.max_listed
         if len(lines) <= limit:
             return lines
         texts = {
@@ -429,11 +439,9 @@ class ListService:
             k: lines[k] for k in [*dict.fromkeys([*linked, *ranked, *lines])][:limit]
         }
 
-    def _search_names(
-        self, lines: dict[str, _Line], only: Mapping[str, Any] | None
-    ) -> None:
+    def _search_names(self, lines: dict[str, _Line], scope: Scope) -> None:
         """Add the documents whose text has the name although no thing was read."""
-        texts = self._store.document_texts(only)
+        texts = self._store.document_texts(scope.only, without=scope.without)
         for line in lines.values():
             if len(line.thing.name.strip()) < _MIN_SEARCHED_NAME:
                 continue
@@ -441,7 +449,7 @@ class ListService:
             line.documents |= {s for s, text in texts.items() if name.search(text)}
 
     def _write_lines(
-        self, lines: list[_Line], about: set[str], titles: dict[str, str]
+        self, lines: list[_Line], about: set[str], names: Mapping[str, str]
     ) -> None:
         """Write what the model reads about each thing."""
         first = [
@@ -455,7 +463,7 @@ class ListService:
         chunks = {hit.id: hit for hit in self._store.get_chunks(ids)}
         for line, place in zip(lines, first, strict=True):
             line.chunk = chunks.get(place.chunk) if place else None
-            named = sorted({titles.get(source, source) for source in line.documents})
+            named = sorted(names.get(source, source) for source in line.documents)
             values = self._shown_values(line.thing).items()
             parts = [
                 f"{line.thing.name} ({line.thing.type})",
@@ -484,7 +492,7 @@ class ListService:
         answers = parallel_map(
             lambda part: self._reader.choose(question, [line.text for line in part]),
             parts,
-            max_workers=self._settings.concurrency,
+            max_workers=self._settings.limits.concurrency,
         )
         chosen = {
             id(part[n])
@@ -498,7 +506,7 @@ class ListService:
         question: str,
         plan: QuestionPlan,
         lines: list[_Line],
-        titles: dict[str, str],
+        names: Mapping[str, str],
     ) -> list[ListItem]:
         """Return the items of the list, in the order of the first line of each."""
         groups = self._reader.group(question, [line.text for line in lines])
@@ -513,7 +521,7 @@ class ListService:
                 items.append(
                     ListItem(
                         name=_checked_name(name, members),
-                        documents=sorted({titles.get(s, s) for s in sources}),
+                        documents=sorted(names.get(s, s) for s in sources),
                         values={
                             field: value
                             for line in reversed(members)
@@ -530,18 +538,23 @@ class ListService:
         self,
         question: str,
         plan: QuestionPlan,
-        only: Mapping[str, Any] | None,
+        scope: Scope,
         found: list[ListItem],
     ) -> tuple[list[ListItem], list[ChunkHit]]:
         """Return what only the chunks have. A name that none of them has is wrong."""
         if self._chunk_search is None:
             return [], []
-        hits = self._chunk_search.retrieve(question, top_k=_CHUNKS_TO_CHECK, only=only)
-        chunks = [c for c in hits.chunks if not plan.about or c.title in plan.about]
+        hits = self._chunk_search.retrieve(
+            question, top_k=_CHUNKS_TO_CHECK, only=scope.only, without=scope.without
+        )
+        documents = {c.id: scope.names.get(c.source, c.source) for c in hits.chunks}
+        chunks = [
+            c for c in hits.chunks if not plan.about or documents[c.id] in plan.about
+        ]
         names = self._reader.missing(
             question,
             [item.name for item in found],
-            [f"{c.title}, {c.section}: {c.text}" for c in chunks],
+            [f"{documents[c.id]}, {c.section}: {c.text}" for c in chunks],
         )
         known = {flat(item.name) for item in found}
         items: list[ListItem] = []
@@ -550,7 +563,6 @@ class ListService:
             holders = [c for c in chunks if flat(name) and flat(name) in flat(c.text)]
             if holders and flat(name) not in known:
                 known.add(flat(name))
-                documents = sorted({c.title or c.source for c in holders})
                 quote = next(
                     (t for t in holders[0].text.splitlines() if flat(name) in flat(t)),
                     "",
@@ -558,7 +570,7 @@ class ListService:
                 items.append(
                     ListItem(
                         name=name.strip(),
-                        documents=documents,
+                        documents=sorted({documents[c.id] for c in holders}),
                         quote=quote.strip()[:_QUOTE_LENGTH],
                     )
                 )
@@ -575,7 +587,7 @@ class ListService:
         first, second = parallel_map(
             lambda lines: self._reader.misfits(question, lines),
             [rows, rows[::-1]],
-            max_workers=self._settings.concurrency,
+            max_workers=self._settings.limits.concurrency,
         )
         both = set(first) & {len(rows) - 1 - n for n in second}
         return both if len(both) < len(rows) else set()

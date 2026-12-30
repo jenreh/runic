@@ -98,14 +98,14 @@ class ParagraphChunker:
     """
 
     def __init__(self, settings: RagSettings) -> None:
-        if settings.chunk_size <= 0:
+        if settings.chunking.size <= 0:
             raise ValueError("chunk_size must be positive")
-        if settings.chunk_overlap < 0:
+        if settings.chunking.overlap < 0:
             raise ValueError("chunk_overlap must be non-negative")
-        if settings.chunk_overlap >= settings.chunk_size:
+        if settings.chunking.overlap >= settings.chunking.size:
             raise ValueError("chunk_overlap must be smaller than chunk_size")
-        self._chunk_size = settings.chunk_size
-        self._chunk_overlap = settings.chunk_overlap
+        self._chunk_size = settings.chunking.size
+        self._chunk_overlap = settings.chunking.overlap
         self._counter = _build_counter()
 
     def split(self, text: str, *, source: str) -> list[Chunk]:

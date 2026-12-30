@@ -11,6 +11,7 @@ import yaml
 
 from runic.rag.adapters.ontology_extraction import attribute_names
 from runic.rag.exceptions import OntologyError
+from runic.rag.metadata import BUILT_IN
 from runic.rag.models import Chunk, ContentDocument, Entity, FactEdge
 from runic.rag.ontology import Ontology
 from runic.rag.ontology_file import (
@@ -140,7 +141,9 @@ def test_a_wrong_file_is_refused_with_a_clear_message(
 
 @pytest.mark.parametrize("model", [Chunk, ContentDocument, Entity, FactEdge])
 def test_no_attribute_can_replace_a_field_of_runic(model: type) -> None:
-    assert set(model.__annotations__) <= _RUNIC_FIELDS
+    # A file may declare the metadata that every document can have.
+    metadata = {field.name for field in BUILT_IN}
+    assert set(model.__annotations__) <= _RUNIC_FIELDS | metadata
 
 
 def test_a_file_that_is_not_an_ontology_is_refused(tmp_path: Path) -> None:

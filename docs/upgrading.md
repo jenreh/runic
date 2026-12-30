@@ -14,8 +14,10 @@ changes only affect `runic.rag`, except the last one.
 | One `source` for several texts | [Changed text](#a-changed-text-replaces-the-old-one) |
 | An existing graph | [New indexes](#new-indexes-and-the-content-layer) and [names with digits](#names-with-digits-stay-apart) |
 | Tests or costs that depend on the prompt | [More text in the prompt](#chunks-are-searched-directly) and [the cache](#the-cache-is-filled-again) |
+| Settings of `runic.rag`, in `.env` or in code | [Grouped settings](#after-0110-the-settings-are-grouped) |
 | Code or settings with the word `passage` | [One name for passage and chunk](#after-0110-one-name-for-passage-and-chunk) |
 | Ingestion with `runic.rag`, above all without an ontology file | [Failed chunks and new defaults](#after-0110-failed-chunks-and-new-defaults) |
+| Documents with `valid_from`, `valid_to` or several versions, or a store or chunk search of your own | [Versions of documents](#after-0110-versions-of-documents) |
 | Graphs with documents, or a chunker of your own | [Paragraphs, tables and figures](#after-0110-paragraphs-tables-and-figures-are-nodes) |
 | Neo4j or Memgraph with `runic.rag` | [The address decides about TLS](#after-0110-the-address-decides-about-tls) |
 | `runic-rag-docling`, PDF files, or a reader of your own | [Docling is a part of runic](#after-0110-docling-is-a-part-of-runic) |
@@ -42,12 +44,12 @@ What you have to do:
 What is different without an ontology file:
 
 - runic cuts the text with the `BlockChunker`, as it already did with an ontology file.
-  `RUNIC_RAG_CHUNK_SIZE` now counts characters, and before it counted tokens. The chunks are
+  `RUNIC_RAG_CHUNKING__SIZE` now counts characters, and before it counted tokens. The chunks are
   smaller, so an ingestion can need about four times as many calls of the model. To keep the
   old chunks, pass `chunker=ParagraphChunker(settings)` to `with_defaults()`.
-- `RUNIC_RAG_CHUNK_OVERLAP` has no effect with the new chunker.
-- A question gets 20 chunks. Before, it got as many as `RUNIC_RAG_TOP_K` says, which is 10 by
-  default. Set `RUNIC_RAG_TOP_CHUNKS=10` to keep this. In Python, `top_chunks` can no longer be `None`.
+- `RUNIC_RAG_CHUNKING__OVERLAP` has no effect with the new chunker.
+- A question gets 20 chunks. Before, it got as many as `RUNIC_RAG_RETRIEVAL__TOP_K` says, which is 10 by
+  default. Set `RUNIC_RAG_RETRIEVAL__TOP_CHUNKS=10` to keep this. In Python, `top_chunks` can no longer be `None`.
 - The model sees the headings above a chunk, and it no longer sees the name of the source.
 - A relation that names an unknown entity is listed in `report.left_out`. Before, it was only
   in the debug log.
@@ -55,11 +57,44 @@ What is different without an ontology file:
 What is different everywhere:
 
 - runic tries temporary errors again, up to five times, and lets the model correct a wrong
-  format three times. Set `RUNIC_RAG_EXTRACTION_RETRIES` for the first number.
+  format three times. Set `RUNIC_RAG_EXTRACTOR__RETRIES` for the first number.
 - The budget counts every answer of the model, also a wrong one.
 - `find_gaps()` can return the new key `chunks whose extraction failed`.
-- Turn the extraction off with `RUNIC_RAG_EXTRACTION=false` if you only need the structure and
+- Turn the extraction off with `RUNIC_RAG_EXTRACTOR__ENABLED=false` if you only need the structure and
   the embeddings.
+
+## After 0.11.0: versions of documents
+
+A document can replace another one, and a question uses only the documents that are valid
+today. See [Versions of documents](./rag/versions.md).
+
+What you have to do:
+
+- Ingest your documents again. The embeddings now contain the title of the document, so runic
+  replaces the stored version of each document, even if the file has not changed. Set
+  `RUNIC_RAG_EMBEDDING__CONTEXT=section` to embed only the headings, as before.
+- Run `bootstrap_schema()`, because there are new indexes. For a generated package, run
+  `python -m runic.rag generate` again and then the new migration.
+- Check your ontology file. `valid_from` and `valid_to` need the type `date`, and an attribute
+  cannot have the name `related_documents`.
+
+What is different:
+
+- A document is left out of answers before its `valid_from` and after its `valid_to`. Before,
+  these fields had no effect. Pass `include_outdated=True` to use all documents.
+- `product`, `version`, `language`, `valid_from` and `valid_to` are stored without an ontology
+  file. Before, runic ignored them there.
+- `ListItem.documents` holds the title with the version, e.g. `PS-7, version 2`. If two
+  documents have the same title and version, the source is added.
+
+If you have your own ports:
+
+- `ChunkSearch.retrieve` gets the argument `without`.
+- `Writer.upsert_entity` and `Writer.relate` get the argument `source`.
+- `ThingStore` has `documents_with` in place of `document_names`, and its methods get
+  `without`. The methods of `ChunkStore` get it too.
+- A store needs the methods of `DocumentStore` and a writer those of `DocumentWriter`, or old
+  versions are not left out.
 
 ## After 0.11.0: paragraphs, tables and figures are nodes
 
@@ -99,8 +134,8 @@ What is different:
 
 ## After 0.11.0: the address decides about TLS
 
-`runic.rag` now follows the address in `RUNIC_RAG_NEO4J_URI` and `RUNIC_RAG_MEMGRAPH_URI`, or
-in `neo4j_uri` and `memgraph_uri`. Before, it always connected to Neo4j with TLS and to
+`runic.rag` now follows the address in `RUNIC_RAG_DATABASE__URI`, or
+in `database.uri`. Before, it always connected to Neo4j with TLS and to
 Memgraph without TLS.
 
 | Address | Neo4j before | Memgraph before | Now |
@@ -137,7 +172,7 @@ add-on `runic-rag-docling`. See [Reading documents](./rag/docling.md) for the se
 | `load_pdf()`, `load_pdf_pages()` | `ingest_document()`, with [`page_range`](./rag/ingestion.md#reading-a-part-of-a-pdf) for some pages |
 | `load_markdown()` | `read_document()` or `parse_markdown()` |
 | `RUNIC_RAG_PDF_BACKEND`, extra `graphrag-pymupdf` | Remove them. runic stops if the setting is still there. |
-| `RUNIC_DOCLING_MAX_TOKENS`, `RUNIC_DOCLING_TOKENIZER`, `RUNIC_DOCLING_MERGE_PEERS` | Remove them, they have no effect. runic cuts the chunks itself, see `RUNIC_RAG_CHUNK_SIZE`. |
+| `RUNIC_DOCLING_MAX_TOKENS`, `RUNIC_DOCLING_TOKENIZER`, `RUNIC_DOCLING_MERGE_PEERS` | Remove them, they have no effect. runic cuts the chunks itself, see `RUNIC_RAG_CHUNKING__SIZE`. |
 
 - The installation is larger, because Docling needs `torch`. On Linux this can be several
   gigabytes, see [Models for PDF files](./rag/docling.md#models-for-pdf-files). `runic-py`
@@ -151,6 +186,37 @@ add-on `runic-rag-docling`. See [Reading documents](./rag/docling.md) for the se
 - The mode `server` uses the address `/v1/convert/file` of `docling-serve`. Before, it was
   `/v1alpha/convert/file`.
 
+## After 0.11.0: the settings are grouped
+
+`RagSettings` is now built on [appkit-commons](https://pypi.org/project/appkit-commons/)
+and holds one object for each concern, see
+[Groups of settings](./rag/configuration.md#groups-of-settings). **The names of the
+variables and of the attributes change.** A variable is `RUNIC_RAG_<GROUP>__<FIELD>`,
+with two underscores. `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and `OLLAMA_BASE_URL` stay.
+
+| Before | Now | Variable now |
+| --- | --- | --- |
+| `llm_provider`, `llm_model` | `llm.provider`, `llm.model` | `RUNIC_RAG_LLM__MODEL` |
+| `embedding_dim`, `embed_batch_size` | `embedding.dim`, `embedding.batch_size` | `RUNIC_RAG_EMBEDDING__DIM` |
+| `openai_api_key`, `openai_base_url`, `anthropic_api_key`, `ollama_base_url` | `llm.api_key`, `llm.base_url`, and the same in `embedding` | `RUNIC_RAG_LLM__API_KEY` |
+| `backend` | `database.backend` | `RUNIC_RAG_DATABASE__BACKEND` |
+| `falkordb_graph`, `neo4j_uri`, … | `database.graph`, `database.uri`, … | `RUNIC_RAG_DATABASE__GRAPH` |
+| `neptune_endpoint`, `neptune_analytics_graph_id` | `database.host`, `database.graph` | `RUNIC_RAG_DATABASE__HOST` |
+| `chunk_size`, `chunk_overlap` | `chunking.size`, `chunking.overlap` | `RUNIC_RAG_CHUNKING__SIZE` |
+| `extraction`, `extraction_retries`, `gleaning_passes` | `extractor.enabled`, `extractor.retries`, `extractor.gleaning_passes` | `RUNIC_RAG_EXTRACTOR__ENABLED` |
+| `resolve_threshold`, `llm_tiebreak`, … | `resolution.threshold`, `resolution.llm_tiebreak`, … | `RUNIC_RAG_RESOLUTION__THRESHOLD` |
+| `concurrency`, `max_llm_calls`, … | `limits.concurrency`, `limits.max_llm_calls`, … | `RUNIC_RAG_LIMITS__CONCURRENCY` |
+| `top_k`, `max_hops`, … | `retrieval.top_k`, `retrieval.max_hops`, … | `RUNIC_RAG_RETRIEVAL__TOP_K` |
+
+What you have to do:
+
+- Rename the variables in `.env`, in `.env` files of your deployment and in the shell.
+  An old name raises a `ConfigError` that names the new one.
+- In Python, give a mapping for a group, e.g. `RagSettings(llm={"provider": "ollama"})`.
+- If you changed the address of OpenAI or Ollama, set it for `llm` and for `embedding`.
+- `.env` now wins over the variables of the shell, see
+  [Configuration](./rag/configuration.md). `PYTHON_DOTENV_DISABLED=1` turns that off.
+
 ## After 0.11.0: one name for passage and chunk
 
 A passage and a chunk were the same thing with two names. Now it is always a chunk. The
@@ -159,8 +225,8 @@ labels and relations in the graph do not change, because they already used this 
 | Before | Now |
 | --- | --- |
 | mode `passages` | `chunks` |
-| `RUNIC_RAG_TOP_PASSAGES`, `top_passages` | `RUNIC_RAG_TOP_CHUNKS`, `top_chunks` |
-| `RUNIC_RAG_PASSAGES_PER_DOCUMENT`, `passages_per_document` | `RUNIC_RAG_CHUNKS_PER_DOCUMENT`, `chunks_per_document` |
+| `RUNIC_RAG_TOP_PASSAGES`, `top_passages` | `RUNIC_RAG_RETRIEVAL__TOP_CHUNKS`, `retrieval.top_chunks` |
+| `RUNIC_RAG_PASSAGES_PER_DOCUMENT`, `passages_per_document` | `RUNIC_RAG_RETRIEVAL__CHUNKS_PER_DOCUMENT`, `retrieval.chunks_per_document` |
 | `PassageSearch`, `PassageRetriever` | `ChunkSearch`, `ChunkRetriever` |
 | `PassageStore`, `PASSAGE_FILTERS` | `ChunkStore`, `CHUNK_FILTERS` |
 | argument `passages=` of `GraphRAG`, `RetrievalService` and `ListService` | `chunk_search=` |
@@ -203,18 +269,18 @@ no longer installs the OpenAI package.
 
 ## After 0.9.1: Claude uses local embeddings
 
-With `RUNIC_RAG_LLM_PROVIDER=anthropic`, runic now creates the embeddings on your own
+With `RUNIC_RAG_LLM__PROVIDER=anthropic`, runic now creates the embeddings on your own
 machine with `BAAI/bge-m3` (1024 dimensions). The first run downloads the model.
 
 Vectors from different models cannot be compared, so ingest your documents again into a
 new graph. To keep OpenAI embeddings, install
 `runic-py[graphrag-anthropic,graphrag-openai]` and set
-`RUNIC_RAG_EMBEDDING_PROVIDER=openai`.
+`RUNIC_RAG_EMBEDDING__PROVIDER=openai`.
 
-If you set an OpenAI `RUNIC_RAG_EMBEDDING_MODEL` or `RUNIC_RAG_EMBEDDING_DIM` without
+If you set an OpenAI `RUNIC_RAG_EMBEDDING__MODEL` or `RUNIC_RAG_EMBEDDING__DIM` without
 the provider, runic now stops with a message that says what to change.
 
-`RUNIC_RAG_EMBEDDING_QUERY_PREFIX` and `RUNIC_RAG_EMBEDDING_DOCUMENT_PREFIX` now also
+`RUNIC_RAG_EMBEDDING__QUERY_PREFIX` and `RUNIC_RAG_EMBEDDING__DOCUMENT_PREFIX` now also
 apply to the OpenAI and Ollama embedders. Remove them if your model does not expect them.
 
 ## After 0.9.1: Apache License 2.0
@@ -245,7 +311,7 @@ for number, text in pages:
 Every mode now searches the chunks by meaning and by words. The model reads the best
 `top_k` chunks and the neighbours of the best three. Before, it read only chunks of the
 found entities. So answers can change, and a question needs more input tokens. Set
-`RUNIC_RAG_CONTEXT_HITS=0` to leave the neighbours out. See
+`RUNIC_RAG_RETRIEVAL__CONTEXT_HITS=0` to leave the neighbours out. See
 [Retrieval & answers](./rag/retrieval.md#chunks-in-every-mode).
 
 ## New indexes and the content layer

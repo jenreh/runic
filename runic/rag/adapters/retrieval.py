@@ -13,7 +13,7 @@ The four strategies, in increasing breadth:
 * :class:`FulltextRetriever` — lexical seed: fulltext-match the query against the
   ``Entity`` name/description index, then attach mentioning chunks.
 * :class:`LocalRetriever` (concept Phase 1) — a vector seed expanded over the
-  entity neighbourhood up to ``settings.max_hops``, pulling in neighbour
+  entity neighbourhood up to ``settings.retrieval.max_hops``, pulling in neighbour
   entities, the relations traversed, and the chunks for the whole set.
 * :class:`HighLevelRetriever` (concept Phase 2, LightRAG-style) — an LLM agent
   extracts thematic keywords from the query; each keyword fulltext-matches
@@ -170,7 +170,7 @@ class LocalRetriever:
     """Neighbourhood retrieval seeded by a vector search (concept Phase 1).
 
     Seeds with a KNN vector search, expands the entity neighbourhood up to
-    ``settings.max_hops`` to include neighbour entities and the relations
+    ``settings.retrieval.max_hops`` to include neighbour entities and the relations
     traversed, then attaches the chunks for the full entity set. Seed entities
     keep their vector scores; expanded neighbours inherit the store's default.
     """
@@ -200,7 +200,7 @@ class LocalRetriever:
             return RetrievalContext(query=query)
 
         entities, relations = self._store.expand(
-            seed_keys, max_hops=self._settings.max_hops
+            seed_keys, max_hops=self._settings.retrieval.max_hops
         )
         entities = _apply_scores(entities, seed_scores)
 
@@ -226,7 +226,7 @@ class HighLevelRetriever:
 
     An LLM agent extracts theme keywords from the query; each keyword
     fulltext-matches entities, whose neighbourhoods are expanded (up to
-    ``settings.max_hops``) into a thematic subgraph. Falls back to the raw
+    ``settings.retrieval.max_hops``) into a thematic subgraph. Falls back to the raw
     query as a single keyword when the agent yields nothing. It is lexical +
     LLM only — no embedder needed (ISP).
 
@@ -276,7 +276,7 @@ class HighLevelRetriever:
             return RetrievalContext(query=query)
 
         entities, relations = self._store.expand(
-            seed_keys, max_hops=self._settings.max_hops
+            seed_keys, max_hops=self._settings.retrieval.max_hops
         )
         entities = _apply_scores(entities, seed_scores)
 

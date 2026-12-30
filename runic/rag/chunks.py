@@ -20,13 +20,20 @@ from runic.cypher import property_ref
 from runic.rag._dialects import _cosine, _Dialect, _is_index_missing
 from runic.rag.domain import ChunkHit, RelationHit
 from runic.rag.text import content_words, rarity
+from runic.rag.value_sources import value_without
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Collection, Mapping, Sequence
 
 log = logging.getLogger(__name__)
 
-__all__ = ["RELATION_COLUMNS", "ChunkReads", "chunk_filter", "relation_hit"]
+__all__ = [
+    "RELATION_COLUMNS",
+    "STILL_READ",
+    "ChunkReads",
+    "chunk_filter",
+    "relation_hit",
+]
 
 # What a relation ``(a)-[r]->(b)`` is shown with.  Every column has an alias,
 # because Apache AGE names the columns of the result after it.
@@ -34,7 +41,15 @@ RELATION_COLUMNS = (
     "a.canonical_key AS sk, a.name AS sn, a.type AS st, "
     "coalesce(r.rel_type, type(r)) AS rel, coalesce(r.description, '') AS description, "
     "b.canonical_key AS tk, b.name AS tn, b.type AS tt, b.value AS tv, "
-    "r.documents AS documents"
+    "r.documents AS documents, r.value_sources AS stated, "
+    "b.value_sources AS target_stated"
+)
+
+# Whether a document that is not in ``$without`` has the relation ``r``.  One without
+# documents comes from a person.
+STILL_READ = (
+    "(size($without) = 0 OR size(coalesce(r.documents, [])) = 0 OR "
+    "size([d IN coalesce(r.documents, []) WHERE NOT d IN $without]) > 0)"
 )
 
 # A filter is applied after the index search, so the search must go wider.  If too
@@ -51,34 +66,44 @@ _NEIGHBOURS = {
 }
 
 
-def relation_hit(row: Sequence[Any]) -> RelationHit:
-    """Build a hit from a row with :data:`RELATION_COLUMNS`."""
+def relation_hit(row: Sequence[Any], without: Collection[str] = ()) -> RelationHit:
+    """Build a hit from a row with :data:`RELATION_COLUMNS`.
+
+    It has nothing that only the documents in *without* state.
+    """
+    documents = dict.fromkeys(str(d) for d in row[9] or [])
+    description = value_without(row[4], "description", row[10], without)
+    value = value_without(row[8], "value", row[11], without)
     return RelationHit(
         source_key=str(row[0]),
         source_name=str(row[1] or ""),
         source_type=str(row[2] or ""),
         rel_type=str(row[3] or ""),
-        description=str(row[4] or ""),
+        description=str(description or ""),
         target_key=str(row[5]),
         target_name=str(row[6] or ""),
         target_type=str(row[7] or ""),
-        target_value=str(row[8] or ""),
-        documents=list(dict.fromkeys(str(d) for d in row[9] or [])),
+        target_value=str(value or ""),
+        documents=[document for document in documents if document not in without],
     )
 
 
 def chunk_filter(
-    variable: str, only: Mapping[str, Any] | None
+    variable: str, only: Mapping[str, Any] | None, without: Collection[str] = ()
 ) -> tuple[str, dict[str, Any]]:
-    """Build the WHERE clause and the parameters for a filter on chunk fields."""
-    if not only:
-        return "", {}
-    tests = [
-        f"{property_ref(variable, name)} = $only_{number}"
-        for number, name in enumerate(only)
-    ]
-    params = {f"only_{number}": value for number, value in enumerate(only.values())}
-    return " WHERE " + " AND ".join(tests), params
+    """Build the WHERE clause and the parameters for a filter on chunks.
+
+    A chunk must have the values in *only*, and its document must not be in *without*.
+    """
+    tests: list[str] = []
+    params: dict[str, Any] = {}
+    for number, (name, value) in enumerate((only or {}).items()):
+        tests.append(f"{property_ref(variable, name)} = $only_{number}")
+        params[f"only_{number}"] = value
+    if without:
+        tests.append(f"NOT {variable}.source IN $without")
+        params["without"] = list(without)
+    return (" WHERE " + " AND ".join(tests) if tests else ""), params
 
 
 class ChunkReads:
@@ -90,7 +115,12 @@ class ChunkReads:
     # ── Search ──────────────────────────────────────────────────────────────
 
     def chunks_by_words(
-        self, words: Sequence[str], *, k: int, only: Mapping[str, Any] | None = None
+        self,
+        words: Sequence[str],
+        *,
+        k: int,
+        only: Mapping[str, Any] | None = None,
+        without: Collection[str] = (),
     ) -> dict[str, str]:
         """Return the *k* chunks that hold the rarest *words*, as id → text.
 
@@ -100,9 +130,9 @@ class ChunkReads:
         if not words:
             return {}
         if self._dialect is None or self._dialect.fulltext_proc is None:
-            return self._scan_words(words, k, only)
+            return self._scan_words(words, k, only, without)
         try:
-            return self._index_words(words, k, only)
+            return self._index_words(words, k, only, without)
         except Exception as exc:  # noqa: BLE001 - classify before degrading
             if not _is_index_missing(exc):
                 raise
@@ -111,17 +141,21 @@ class ChunkReads:
                 "(did you call bootstrap_schema?): %s",
                 exc,
             )
-            return self._scan_words(words, k, only)
+            return self._scan_words(words, k, only, without)
 
     def _index_words(
-        self, words: Sequence[str], k: int, only: Mapping[str, Any] | None
+        self,
+        words: Sequence[str],
+        k: int,
+        only: Mapping[str, Any] | None,
+        without: Collection[str],
     ) -> dict[str, str]:
         dialect = self._dialect
         assert dialect is not None  # narrowed by the caller  # noqa: S101
         total = self._driver.execute("MATCH (c:Chunk) RETURN count(c) AS n", {})
         count = int(total.rows[0][0]) if total.rows else 0
         proc = dialect.fulltext_proc("Chunk")
-        where, params = chunk_filter("node", only)
+        where, params = chunk_filter("node", only, without)
         if "$k" in proc:
             params["k"] = max(1, count)
         weights: dict[str, float] = defaultdict(float)
@@ -141,10 +175,14 @@ class ChunkReads:
         return {str(row[0]): f"{row[1] or ''}\n{row[2] or ''}" for row in result.rows}
 
     def _scan_words(
-        self, words: Sequence[str], k: int, only: Mapping[str, Any] | None
+        self,
+        words: Sequence[str],
+        k: int,
+        only: Mapping[str, Any] | None,
+        without: Collection[str],
     ) -> dict[str, str]:
         """Read all chunks and compare the words in Python (every backend)."""
-        where, params = chunk_filter("c", only)
+        where, params = chunk_filter("c", only, without)
         result = self._driver.execute(
             f"MATCH (c:Chunk){where} "
             "RETURN c.id AS id, c.section_path AS section, c.text AS text",
@@ -170,12 +208,13 @@ class ChunkReads:
         *,
         k: int,
         only: Mapping[str, Any] | None = None,
+        without: Collection[str] = (),
     ) -> list[str]:
         """Return the ids of the *k* chunks closest in meaning, best first."""
         if self._dialect is None or not self._dialect.native_vector:
-            return self._scan_vectors(query_vec, k, only)
-        where, params = chunk_filter("node", only)
-        wide = k * _FILTER_FACTOR if only else k
+            return self._scan_vectors(query_vec, k, only, without)
+        where, params = chunk_filter("node", only, without)
+        wide = k * _FILTER_FACTOR if where else k
         proc = self._dialect.vector_proc("Chunk", "embedding", wide)
         params["q"] = list(query_vec)
         if "$k" in proc:
@@ -192,18 +231,22 @@ class ChunkReads:
                 "(did you call bootstrap_schema?): %s",
                 exc,
             )
-            return self._scan_vectors(query_vec, k, only)
+            return self._scan_vectors(query_vec, k, only, without)
         normalize = self._dialect.normalize
         scored = [(-normalize(row[1]), str(row[0])) for row in result.rows if row[0]]
-        if only and len(scored) < k:
+        if where and len(scored) < k:
             # Closer chunks of other documents took the places in the index search.
-            return self._scan_vectors(query_vec, k, only)
+            return self._scan_vectors(query_vec, k, only, without)
         return [key for _, key in sorted(scored)][:k]
 
     def _scan_vectors(
-        self, query_vec: Sequence[float], k: int, only: Mapping[str, Any] | None
+        self,
+        query_vec: Sequence[float],
+        k: int,
+        only: Mapping[str, Any] | None,
+        without: Collection[str],
     ) -> list[str]:
-        where, params = chunk_filter("c", only)
+        where, params = chunk_filter("c", only, without)
         result = self._driver.execute(
             f"MATCH (c:Chunk){where} RETURN c.id AS id, c.embedding AS embedding",
             params,
@@ -287,13 +330,15 @@ class ChunkReads:
         limit: int,
         only_here: bool = False,
         relations: Sequence[str] = (),
+        without: Collection[str] = (),
     ) -> list[RelationHit]:
         """Return relations of the things that *ids* mention.
 
         Relations that were read in one of the chunks come first.  With
         *only_here* no other relation is returned, e.g. because a filter must
         not be left through a thing that several documents share.  *relations*
-        names the only relations to return; an empty list allows all.
+        names the only relations to return; an empty list allows all.  What only the
+        documents in *without* state is left out.
         """
         if not ids or limit < 1:
             return []
@@ -302,13 +347,13 @@ class ChunkReads:
         result = self._driver.execute(
             "MATCH (c:Chunk)-[:MENTIONS]->(a:Entity)-[r]->(b:Entity) "
             "WHERE c.id IN $ids AND (size($types) = 0 OR type(r) IN $types) "
-            "WITH DISTINCT a, r, b "
+            f"AND {STILL_READ} WITH DISTINCT a, r, b "
             "WITH a, r, b, coalesce(r.sources, [coalesce(r.source_chunk, '')]) "
             f"AS sources {where}"
             f"WITH a, r, b, {read_here} AS here, size(sources) AS weight "
             f"RETURN {RELATION_COLUMNS}, here AS here, weight AS weight "
             "ORDER BY here DESC, weight DESC, sk, rel, tk "
             f"LIMIT {int(limit)}",
-            {"ids": list(ids), "types": list(relations)},
+            {"ids": list(ids), "types": list(relations), "without": list(without)},
         )
-        return [relation_hit(row) for row in result.rows]
+        return [relation_hit(row, without) for row in result.rows]

@@ -38,6 +38,7 @@ from runic.rag.domain import (
     ChunkHit,
     Citation,
     DocumentLayout,
+    DocumentRelation,
     EntityHit,
     ExtractedEntity,
     ExtractedRelation,
@@ -52,6 +53,7 @@ from runic.rag.domain import (
     RelationHit,
     RetrievalContext,
     ScoredKey,
+    StoredDocument,
     Subject,
 )
 from runic.rag.exceptions import (
@@ -112,6 +114,7 @@ __all__ = [  # noqa: RUF022
     "load_ontology",
     # Domain value objects
     "DocumentLayout",
+    "DocumentRelation",
     "LayoutItem",
     "Answer",
     "Block",
@@ -133,6 +136,7 @@ __all__ = [  # noqa: RUF022
     "RelationHit",
     "RetrievalContext",
     "ScoredKey",
+    "StoredDocument",
     "Subject",
     # Exceptions
     "BudgetExceededError",

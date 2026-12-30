@@ -40,7 +40,7 @@ def _load(name: str) -> _Model:
         )
     except ImportError as exc:
         raise ConfigError(
-            "embedding_provider='sentence-transformers' needs the "
+            "embedding.provider='sentence-transformers' needs the "
             "sentence-transformers package: "
             "pip install 'runic-py[graphrag-local-embeddings]'"
         ) from exc
@@ -58,10 +58,10 @@ class SentenceTransformerEmbedder:
     """
 
     def __init__(self, settings: RagSettings, *, model: _Model | None = None) -> None:
-        self._name = settings.embedding_model
-        self._dim = settings.embedding_dim
-        self._query_prefix = settings.embedding_query_prefix
-        self._document_prefix = settings.embedding_document_prefix
+        self._name = settings.embedding.model
+        self._dim = settings.embedding.dim
+        self._query_prefix = settings.embedding.query_prefix
+        self._document_prefix = settings.embedding.document_prefix
         self._model = model
 
     @property
@@ -103,7 +103,7 @@ class SentenceTransformerEmbedder:
             raise RagError(
                 f"Model {self._name!r} returns {len(vectors[0])} dimensions, but "
                 f"{self._dim} are configured. Set "
-                f"RUNIC_RAG_EMBEDDING_DIM={len(vectors[0])}."
+                f"RUNIC_RAG_EMBEDDING__DIM={len(vectors[0])}."
             )
         log.debug("Embedded %d text(s) with model=%s", len(vectors), self._name)
         return vectors

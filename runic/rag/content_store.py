@@ -145,7 +145,12 @@ class ContentWrites(ValueWrites):
                     "aliases": thing.aliases,
                     "vec": vectors.get(thing.key),
                     "fields": thing.fields,
-                    "value_sources": value_sources(stamp["source"], thing.fields),
+                    "value_sources": value_sources(
+                        stamp["source"],
+                        thing.fields
+                        if _is_bare(thing)
+                        else {"description": thing.description, **thing.fields},
+                    ),
                 }
                 for thing in things
             ],

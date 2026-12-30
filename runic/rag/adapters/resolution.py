@@ -12,7 +12,7 @@ port and decides the canonical identity of an extracted entity in two stages:
    candidate when its normalized cosine similarity is ``>= resolve_threshold``.
    Hits matching the entity's own canonical key are ignored (a self-match must
    never count as a duplicate).
-3. **Optional LLM tiebreak.** When ``settings.llm_tiebreak`` is enabled, a grey
+3. **Optional LLM tiebreak.** When ``settings.resolution.llm_tiebreak`` is enabled, a grey
    band ``[tiebreak_low, tiebreak_high)`` is resolved by an injected
    :class:`LlmTiebreaker` (DIP). The tiebreak is off by default; with no
    tiebreaker wired it conservatively declines to merge.
@@ -154,7 +154,7 @@ class TwoStageResolver:
         if best is None:
             return None
 
-        threshold = self._settings.resolve_threshold
+        threshold = self._settings.resolution.threshold
         if best.score >= threshold:
             log.debug(
                 "Resolved duplicate %s -> %s (score=%.4f >= %.4f)",
@@ -174,13 +174,17 @@ class TwoStageResolver:
 
     def _in_tiebreak_band(self, score: float) -> bool:
         """Whether *score* falls in the grey band ``[low, high)``."""
-        return self._settings.tiebreak_low <= score < self._settings.tiebreak_high
+        return (
+            self._settings.resolution.tiebreak_low
+            <= score
+            < self._settings.resolution.tiebreak_high
+        )
 
     def _tiebreak(
         self, entity: ExtractedEntity, candidate_key: str, score: float
     ) -> str | None:
         """Resolve a grey-band candidate via the LLM tiebreaker, if enabled."""
-        if not self._settings.llm_tiebreak:
+        if not self._settings.resolution.llm_tiebreak:
             log.debug(
                 "Grey-band score %.4f for %s; llm_tiebreak off, not merging",
                 score,

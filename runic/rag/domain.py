@@ -18,6 +18,7 @@ __all__ = [
     "ChunkHit",
     "Citation",
     "DocumentLayout",
+    "DocumentRelation",
     "EntityHit",
     "ExtractedEntity",
     "ExtractedRelation",
@@ -35,6 +36,7 @@ __all__ = [
     "RelationHit",
     "RetrievalContext",
     "ScoredKey",
+    "StoredDocument",
     "Subject",
     "UnreadDocument",
 ]
@@ -142,11 +144,23 @@ class Block(_Frozen):
         return "\n".join(filter(None, [self.caption, self.text]))
 
 
+class DocumentRelation(_Frozen):
+    """What a document is for another one.
+
+    ``target`` is the source of the other document.  With the kind ``replaces`` this
+    document is the new version of the other one.
+    """
+
+    kind: str
+    target: str
+
+
 class ParsedDocument(_Frozen):
     """A document that was read, before it is cut into chunks.
 
     ``title`` says what the document is about.  ``metadata`` holds values that
-    are not in the text, e.g. the customer.
+    are not in the text, e.g. the customer, and ``relations`` what the application
+    knows about other documents.
     """
 
     source: str
@@ -155,6 +169,7 @@ class ParsedDocument(_Frozen):
     language: str | None = None
     media_type: str | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
+    relations: list[DocumentRelation] = Field(default_factory=list)
 
 
 class Subject(_Frozen):
@@ -261,6 +276,43 @@ class UnreadDocument(_Frozen):
     started: bool = False
 
 
+class StoredDocument(_Frozen):
+    """A document in the graph.
+
+    ``valid`` says whether it is valid on the day in question, and ``replaced_by`` is
+    the source of the newest document that has replaced it by then.
+    """
+
+    source: str
+    title: str = ""
+    metadata: dict[str, Any] = Field(default_factory=dict)
+    relations: list[DocumentRelation] = Field(default_factory=list)
+    valid: bool = True
+    replaced_by: str | None = None
+
+    @property
+    def name(self) -> str:
+        """The title with the version, because two versions often have one title."""
+        version = self.metadata.get("version")
+        if isinstance(version, float) and version.is_integer():
+            version = int(version)
+        title = self.title or self.source
+        return title if version is None else f"{title}, version {version}"
+
+    @property
+    def note(self) -> str:
+        """Why the document is not valid, or an empty text."""
+        if self.valid:
+            return ""
+        if self.replaced_by:
+            return f"replaced by {self.replaced_by}"
+        dates = {"from": "valid_from", "until": "valid_to"}
+        limits = [
+            f"{w} {self.metadata[n]}" for w, n in dates.items() if n in self.metadata
+        ]
+        return " ".join(["only valid", *limits])
+
+
 class ReadFact(_Frozen):
     """A value or a relation that was written, with its place in the document."""
 
@@ -343,19 +395,24 @@ class RelationHit(_Frozen):
 
 
 class RetrievalContext(_Frozen):
-    """The assembled evidence for a query: entities, chunks, and relations."""
+    """The assembled evidence for a query: entities, chunks, and relations.
+
+    ``documents`` holds the documents of the chunks and relations with their versions,
+    and the documents that have replaced them.
+    """
 
     query: str
     entities: list[EntityHit] = Field(default_factory=list)
     chunks: list[ChunkHit] = Field(default_factory=list)
     relations: list[RelationHit] = Field(default_factory=list)
+    documents: list[StoredDocument] = Field(default_factory=list)
 
 
 class QuestionPlan(_Frozen):
     """How a question is answered; a model chooses it from closed lists.
 
     ``relations`` are the only relations to follow, and an empty list allows all.
-    The other fields are for lists and counts.  ``about`` holds the titles of the
+    The other fields are for lists and counts.  ``about`` holds the names of the
     documents that the question is limited to, ``value`` an exact value that the
     things must have, and ``at_least`` the number of documents that must name a
     thing.
@@ -382,17 +439,22 @@ class ItemGroup(_Frozen):
 
 
 class Citation(_Frozen):
-    """A reference to a source chunk supporting an answer."""
+    """A reference to a source chunk supporting an answer.
+
+    ``document`` is the title of its document with the version.
+    """
 
     chunk_id: str
     source: str
     text: str
+    document: str = ""
 
 
 class ListItem(_Frozen):
     """An entry of a complete list.
 
-    ``documents`` holds the titles of the documents that name it, ``values`` its
+    ``documents`` holds the names of the documents that name it: the title with the
+    version, or with the source if two of them have the same name.  ``values`` are its
     attributes in the graph with their units, and ``quote`` the words from which it
     was read.
     """

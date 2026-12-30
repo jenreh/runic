@@ -33,6 +33,7 @@ from runic.rag.adapters.extraction import (
 )
 from runic.rag.config import RagSettings
 from runic.rag.domain import Chunk, Extraction
+from tests.runic.rag.settings_helpers import changed
 
 # ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -61,7 +62,9 @@ def _extractor(
 ) -> tuple[PydanticAIExtractor, Agent[None, Any]]:
     """Return an extractor with an injected agent over a stub chat model."""
     agent: Agent[None, Any] = Agent(_stub_model(), output_type=str, system_prompt="x")
-    cfg = settings or RagSettings(openai_api_key="sk-test")
+    cfg = settings or RagSettings(
+        llm={"api_key": "sk-test"}, embedding={"api_key": "sk-test"}
+    )
     return PydanticAIExtractor(cfg, agent=agent), agent
 
 
@@ -246,7 +249,11 @@ def test_empty_entity_types_allows_free_type() -> None:
 
 
 def test_gleaning_runs_extra_passes_and_merges() -> None:
-    settings = RagSettings(openai_api_key="sk-test", gleaning_passes=1)
+    settings = RagSettings(
+        llm={"api_key": "sk-test"},
+        embedding={"api_key": "sk-test"},
+        extractor={"gleaning_passes": 1},
+    )
     extractor, agent = _extractor(settings)
     calls = {"n": 0}
 
@@ -298,7 +305,7 @@ def test_no_gleaning_by_default_runs_single_pass() -> None:
 
 def test_document_is_fenced_as_data_on_every_pass(rag_settings: RagSettings) -> None:
     """A document must not steer the model, not even with a closing tag."""
-    settings = rag_settings.model_copy(update={"gleaning_passes": 1})
+    settings = changed(rag_settings, gleaning_passes=1)
     extractor = PydanticAIExtractor(settings)  # its own agent, with its own rules
     calls: list[list[Any]] = []
 
@@ -334,7 +341,7 @@ def test_document_is_fenced_as_data_on_every_pass(rag_settings: RagSettings) -> 
 
 
 def test_agent_is_built_lazily_from_settings() -> None:
-    settings = RagSettings(openai_api_key="sk-test")
+    settings = RagSettings(llm={"api_key": "sk-test"}, embedding={"api_key": "sk-test"})
     extractor = PydanticAIExtractor(settings)  # no agent injected
     assert extractor._agent is None
     built = extractor.agent
@@ -349,7 +356,7 @@ def test_the_fingerprint_changes_with_the_model_and_the_passes(
     """It is part of the cache key, so a new model never gets an old answer."""
 
     def fingerprint(**changes: Any) -> str:
-        settings = rag_settings.model_copy(update=changes)
+        settings = changed(rag_settings, **changes)
         return PydanticAIExtractor(settings).fingerprint
 
     assert fingerprint() == fingerprint(top_k=99)

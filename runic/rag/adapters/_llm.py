@@ -48,51 +48,51 @@ def _build_provider(settings: RagSettings) -> OpenAIProvider:
         from pydantic_ai.providers.openai import OpenAIProvider
     except ImportError as exc:
         raise ConfigError(
-            f"llm_provider={settings.llm_provider!r} needs the openai package: "
+            f"llm.provider={settings.llm.provider!r} needs the openai package: "
             "pip install 'runic-py[graphrag-openai]'"
         ) from exc
 
-    if settings.llm_provider == "ollama":
-        base_url = settings.ollama_base_url or _DEFAULT_OLLAMA_BASE_URL
+    if settings.llm.provider == "ollama":
+        base_url = settings.llm.base_url or _DEFAULT_OLLAMA_BASE_URL
         return OpenAIProvider(base_url=base_url, api_key="ollama")
 
-    if not settings.openai_api_key:
-        raise ConfigError("OPENAI_API_KEY is required when llm_provider='openai'.")
+    if not settings.llm.api_key:
+        raise ConfigError("OPENAI_API_KEY is required when llm.provider='openai'.")
     return OpenAIProvider(
-        api_key=settings.openai_api_key.get_secret_value(),
-        base_url=settings.openai_base_url,
+        api_key=settings.llm.api_key.get_secret_value(),
+        base_url=settings.llm.base_url,
     )
 
 
 def _build_anthropic_model(settings: RagSettings) -> Model:
     """Return a Claude model; the import is lazy because the package is optional."""
-    if not settings.anthropic_api_key:
+    if not settings.llm.api_key:
         raise ConfigError(
-            "ANTHROPIC_API_KEY is required when llm_provider='anthropic'."
+            "ANTHROPIC_API_KEY is required when llm.provider='anthropic'."
         )
     try:
         from pydantic_ai.models.anthropic import AnthropicModel
         from pydantic_ai.providers.anthropic import AnthropicProvider
     except ImportError as exc:
         raise ConfigError(
-            "llm_provider='anthropic' needs the anthropic package: "
+            "llm.provider='anthropic' needs the anthropic package: "
             "pip install 'runic-py[graphrag-anthropic]'"
         ) from exc
-    provider = AnthropicProvider(api_key=settings.anthropic_api_key.get_secret_value())
-    return AnthropicModel(settings.llm_model, provider=provider)
+    provider = AnthropicProvider(api_key=settings.llm.api_key.get_secret_value())
+    return AnthropicModel(settings.llm.model, provider=provider)
 
 
 def build_chat_model(settings: RagSettings) -> Model:
     """Construct the chat model that *settings* names."""
-    if settings.llm_provider == "anthropic":
+    if settings.llm.provider == "anthropic":
         model: Model = _build_anthropic_model(settings)
     else:
         provider = _build_provider(settings)
         from pydantic_ai.models.openai import OpenAIChatModel
 
-        model = OpenAIChatModel(settings.llm_model, provider=provider)
+        model = OpenAIChatModel(settings.llm.model, provider=provider)
     log.debug(
-        "Built chat model %s via provider=%s", settings.llm_model, settings.llm_provider
+        "Built chat model %s via provider=%s", settings.llm.model, settings.llm.provider
     )
     return model
 
@@ -102,7 +102,7 @@ def output_form(settings: RagSettings, output_type: Any) -> Any:
 
     Ollama keeps an answer to a format, but not the arguments of a tool call.
     """
-    if settings.llm_provider != "ollama" or output_type is str:
+    if settings.llm.provider != "ollama" or output_type is str:
         return output_type
     return NativeOutput(output_type, template=_FORMAT)
 

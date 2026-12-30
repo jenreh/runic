@@ -33,6 +33,7 @@ __all__ = [
     "Organization",
     "Person",
     "Product",
+    "RelatedDocument",
     "RelationEdge",
 ]
 
@@ -41,7 +42,8 @@ class RelationEdge(Edge, type="RELATES_TO"):
     """Property model for a typed relation between two entities.
 
     ``sources`` holds the ids of all chunks in which the relation was read;
-    ``source_chunk`` is the last of them.
+    ``source_chunk`` is the last of them. ``documents`` holds the sources of these
+    chunks, and ``value_sources`` which document states which description.
     """
 
     rel_type: str = Field(index=True)
@@ -49,6 +51,8 @@ class RelationEdge(Edge, type="RELATES_TO"):
     confidence: float = Field(default=1.0)
     source_chunk: str = Field(default="")
     sources: list[str] | None = None
+    documents: list[str] | None = None
+    value_sources: list[str] | None = None
 
 
 class FactEdge(Edge, type="FACT"):
@@ -73,6 +77,12 @@ class FactEdge(Edge, type="FACT"):
     ontology_version: str | None = None
     created_at: str | None = None
     updated_at: str | None = None
+
+
+class RelatedDocument(Edge, type="RELATED_DOCUMENT"):
+    """What a document is for another one, e.g. ``replaces`` for its new version."""
+
+    kind: str = Field(default="")
 
 
 class Mention(Edge, type="MENTIONS"):
@@ -129,7 +139,8 @@ class Chunk(Node, labels=["Chunk"], primary_label="Chunk"):
     ``title`` is what the document is about, because a chunk alone often says
     only "the device".  ``section_path`` holds the headings above the chunk and
     ``page`` is empty for a document without pages.  ``extraction_status`` says whether
-    its entities are in the graph: ``done``, ``failed`` or ``off``.
+    its entities are in the graph: ``done``, ``failed`` or ``off``.  The metadata from
+    ``product`` on is that of the document.
     """
 
     id: str = Field(primary_key=True, index=True)
@@ -144,6 +155,10 @@ class Chunk(Node, labels=["Chunk"], primary_label="Chunk"):
     language: str | None = None
     embedding_model: str | None = None
     extraction_status: str | None = None
+    product: str | None = Field(default=None, index=True)
+    version: str | None = Field(default=None, index=True)
+    valid_from: str | None = Field(default=None, index=True)
+    valid_to: str | None = Field(default=None, index=True)
 
     mentions: list[Entity] = Relation(
         relationship="MENTIONS",
@@ -168,6 +183,10 @@ class ContentDocument(
     document can be told from an unchanged one.  ``many_things`` is true if the
     document does not describe one certain thing, e.g. a table of all products.
     ``extraction_subject`` is what the model was told about it, as JSON.
+
+    ``valid_from`` and ``valid_to`` are the first and the last day on which the document
+    is valid, as ``YYYY-MM-DD``.  ``document_relations`` holds what the document is for
+    others as JSON, also for those that are not in the graph yet.
     """
 
     id: str = Field(primary_key=True, index=True)
@@ -180,6 +199,11 @@ class ContentDocument(
     ontology_version: str | None = None
     extraction_subject: str | None = None
     created_at: str | None = None
+    product: str | None = Field(default=None, index=True)
+    version: str | None = Field(default=None, index=True)
+    valid_from: str | None = Field(default=None, index=True)
+    valid_to: str | None = Field(default=None, index=True)
+    document_relations: list[str] | None = None
 
     sections: list[ContentSection] = Relation(
         relationship="HAS_SECTION", direction="OUTGOING", target="ContentSection"
@@ -192,6 +216,12 @@ class ContentDocument(
     )
     chunks: list[Chunk] = Relation(
         relationship="HAS_CHUNK", direction="OUTGOING", target="Chunk"
+    )
+    related_documents: list[ContentDocument] = Relation(
+        relationship="RELATED_DOCUMENT",
+        direction="OUTGOING",
+        target="ContentDocument",
+        edge_model=RelatedDocument,
     )
 
 
