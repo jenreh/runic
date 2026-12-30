@@ -22,10 +22,10 @@ object for a group:
 
 ```python
 from runic.rag import RagSettings
-from runic.rag.config import LLMSettings
 
 settings = RagSettings(
-    llm=LLMSettings(provider="ollama", model="qwen2.5"),
+    llm={"provider": "ollama", "model": "qwen2.5"},
+    embedding={"provider": "openai", "batch_size": 64},
     database={"graph": "my_app"},
 )
 ```
@@ -33,10 +33,10 @@ settings = RagSettings(
 A mapping is completed from the environment, so `database={"graph": "my_app"}` keeps
 `RUNIC_RAG_DATABASE__HOST`. An object reads the environment when you create it.
 
-| Attribute | Class in `runic.rag.config` | Holds |
+| Attribute | Class | Holds |
 | --- | --- | --- |
-| `llm` | `LLMSettings` | `provider`, `model`, `api_key`, `base_url` |
-| `embedding` | `EmbeddingSettings` | the same four, and `dim`, `query_prefix`, `document_prefix`, `context`, `batch_size` |
+| `llm` | `LLMSettings` | `provider`, `model` |
+| `embedding` | `EmbeddingSettings` | `provider`, `model`, `dim`, `query_prefix`, `document_prefix`, `context`, `batch_size` |
 | `database` | `DatabaseSettings` | `backend`, `uri`, `host`, `port`, `database`, `graph`, `username`, `password`, `region`, `use_iam_auth` |
 | `chunking` | `ChunkingSettings` | `size`, `overlap` |
 | `extractor` | `ExtractionSettings` | `enabled`, `retries`, `gleaning_passes` |
@@ -45,26 +45,73 @@ A mapping is completed from the environment, so `database={"graph": "my_app"}` k
 | `limits` | `LimitSettings` | `concurrency`, `requests_per_minute`, `max_llm_calls`, `max_tokens` |
 | `retrieval` | `RetrievalSettings` | `top_k`, `max_hops`, `top_chunks` and the other settings of a question |
 
-`LLMSettings` and `EmbeddingSettings` share the base class `ModelSettings`.
-`ontology_file`, `reader` and `cache_dir` are attributes of `RagSettings` itself.
+The classes are in `runic.rag.config`. `ontology_file`, `reader` and `cache_dir` are attributes of `RagSettings` itself.
+
+### Settings of the providers
+
+`RagSettings` only chooses the provider and the model. The key and the address are in the
+configuration of the package that adds the provider. Each package has a section of its own,
+with its own variables:
+
+| Package | `llm.provider` | `embedding.provider` | Section | Variables |
+| --- | --- | --- | --- | --- |
+| `runic-openai` | `openai` | `openai` | `OpenAISettings` in `runic_openai` | `RUNIC_OPENAI_*` |
+| `runic-openai` | `ollama` | `ollama` | `OllamaSettings` in `runic_openai` | `RUNIC_OLLAMA_*` |
+| `runic-anthropic` | `anthropic` | | `AnthropicSettings` in `runic_anthropic` | `RUNIC_ANTHROPIC_*` |
+| `runic-local` | | `sentence-transformers` | none, it needs no account | |
+| `runic-docling` | | | `DoclingSettings` in `runic_docling` | `RUNIC_DOCLING_*`, see [Reading documents](./docling.md) |
+
+This is not a fixed list. Every installed package can
+[add a provider](./custom-ports.md#ship-an-adapter-as-a-plugin), also one of your own. To see
+what is installed:
+
+```python
+from runic.rag.core.plugins import CHAT_MODELS, EMBEDDERS
+
+print(sorted(CHAT_MODELS.installed), sorted(EMBEDDERS.installed))
+```
+
+You always choose the provider. Without one, `GraphRAG.with_defaults()` raises a
+`ConfigError` that lists the installed providers, unless you pass the parts that need it.
 
 ### In an appkit application
 
-Make the settings a section of your configuration. `load_settings()` then returns that
-section, and `config.yaml` holds it under `app.rag`:
+Your application puts the sections of the packages that it uses side by side, and
+`config.yaml` holds them under `app`:
 
 ```python
 from appkit_commons.configuration.configuration import ApplicationConfig
 from appkit_commons.registry import service_registry
 from runic.rag import RagSettings
+from runic_docling import DoclingSettings
+from runic_openai import OpenAISettings
 
 
 class AppConfig(ApplicationConfig):
     rag: RagSettings
+    openai: OpenAISettings
+    docling: DoclingSettings
 
 
 service_registry().configure(AppConfig)
 ```
+
+`configure()` registers each section under its own class. `load_settings()` returns your
+`RagSettings`, and each package gets its own section from the registry. A package whose
+section is not registered reads its variables.
+
+runic also takes its parts from the registry. Register an object for a
+[port](./custom-ports.md), and `GraphRAG.with_defaults()` uses it:
+
+```python
+from runic.rag import Embedder
+
+service_registry().register_as(Embedder, MyEmbedder())
+```
+
+An argument of `with_defaults()` wins over the registry, and the registry wins over the
+provider in the settings. This works for `Chunker`, `Extractor`, `Embedder`, `Synthesizer`,
+`QuestionReader`, `DocumentReader` and `FigureDescriber`.
 
 ---
 
@@ -76,27 +123,44 @@ The tables list the variables. Their names do not depend on the groups above (th
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `RUNIC_RAG_LLM__PROVIDER` | Chat provider for extraction + answer synthesis (`openai`, `anthropic` or `ollama`) | `openai` |
-| `RUNIC_RAG_LLM__MODEL` | Chat model id | `gpt-5.4-nano`, or `claude-haiku-5-5` with `anthropic` |
+| `RUNIC_RAG_LLM__PROVIDER` | Chat provider for extraction + answer synthesis by the name of an [installed plugin](#settings-of-the-providers), e.g. `openai`, `ollama` or `anthropic` | none, you have to set it |
+| `RUNIC_RAG_LLM__MODEL` | Chat model id | the default of the provider: `gpt-5.4-nano` for `openai`, `claude-haiku-5-5` for `anthropic`, none for `ollama` |
 
 ### Embeddings
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `RUNIC_RAG_EMBEDDING__PROVIDER` | Embedding provider (`openai`, `ollama` or `sentence-transformers`) | `openai`, with Claude `sentence-transformers` |
-| `RUNIC_RAG_EMBEDDING__MODEL` | Embedding model id | `text-embedding-3-small` |
-| `RUNIC_RAG_EMBEDDING__DIM` | Embedding dimension — must match the model | `1536` |
+| `RUNIC_RAG_EMBEDDING__PROVIDER` | Embedding provider by the name of an installed plugin, e.g. `openai`, `ollama` or `sentence-transformers` | none, you have to set it |
+| `RUNIC_RAG_EMBEDDING__MODEL` | Embedding model id | the default of the provider: `text-embedding-3-small` for `openai`, `BAAI/bge-m3` for `sentence-transformers`, none for `ollama` |
+| `RUNIC_RAG_EMBEDDING__DIM` | Embedding dimension — must match the model | the default of the provider: `1536` for `openai`, `1024` for `sentence-transformers`, none for `ollama` |
 | `RUNIC_RAG_EMBEDDING__CONTEXT` | What is embedded together with the text of a chunk: `title_and_section` (the title of the document and the headings), `section` (only the headings) or `none`. Ingest your documents again after a change. | `title_and_section` |
 | `RUNIC_RAG_EMBEDDING__BATCH_SIZE` | Max texts per embedding request at ingest (`<=0` → one request) | `128` |
 
 ### Model accounts
 
-`llm` and `embedding` each have their own key and address.
+These settings belong to the packages of the providers. The chat model and the embedder of one
+provider share its account.
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `RUNIC_RAG_LLM__API_KEY`, `RUNIC_RAG_EMBEDDING__API_KEY` | Key of the provider | `OPENAI_API_KEY` for `openai`, `ANTHROPIC_API_KEY` for `anthropic` |
-| `RUNIC_RAG_LLM__BASE_URL`, `RUNIC_RAG_EMBEDDING__BASE_URL` | Address of an OpenAI-compatible server, of Ollama or of a gateway for Claude. The chat model and the embedder each need their own one | `OLLAMA_BASE_URL` for `ollama`, else the address of the provider |
+| `RUNIC_OPENAI_API_KEY` | Key of OpenAI | `OPENAI_API_KEY` |
+| `RUNIC_OPENAI_BASE_URL` | Address of an OpenAI-compatible server or gateway | the address of OpenAI |
+| `RUNIC_OLLAMA_BASE_URL` | Address of Ollama | `OLLAMA_BASE_URL`, else `http://localhost:11434/v1` |
+| `RUNIC_ANTHROPIC_API_KEY` | Key of Anthropic | `ANTHROPIC_API_KEY` |
+| `RUNIC_ANTHROPIC_BASE_URL` | Address of a gateway for Claude | the address of Anthropic |
+
+If the embedder needs another OpenAI account than the chat model, create it yourself:
+
+```python
+from runic.rag import GraphRAG, load_settings
+from runic_openai import OpenAIEmbedder, OpenAISettings
+
+settings = load_settings()
+account = OpenAISettings(base_url="https://embeddings.example.com/v1")
+rag = GraphRAG.with_defaults(
+    settings=settings, embedder=OpenAIEmbedder(settings.embedding, config=account)
+)
+```
 
 ### Database
 
@@ -143,7 +207,7 @@ To use the `ParagraphChunker`, pass `chunker=ParagraphChunker(settings)` to `wit
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `RUNIC_RAG_READER` | The adapter that reads the files. Docling is the only one that comes with runic, and it has [settings of its own](./docling.md#settings). | `docling` |
+| `RUNIC_RAG_READER` | The reader for files. You only need this if several are installed. `docling` comes from the package `runic-docling` and has [settings of its own](./docling.md#settings). Another package can [add a reader](./custom-ports.md#ship-an-adapter-as-a-plugin). | the installed reader |
 
 ### Extraction
 
@@ -208,7 +272,7 @@ Set `RUNIC_RAG_CACHE_DIR` to make re-ingestion cheap: re-running an unchanged do
 
 ## Switching providers
 
-By default both the LLM and the embedder talk to OpenAI. To run fully offline against [Ollama](https://ollama.com), switch **both** providers — embeddings default to OpenAI independently of the chat model, so flipping only `LLM_PROVIDER` still sends every embedding to OpenAI.
+The chat model and the embedder each have a provider, and neither follows the other. To run fully offline against [Ollama](https://ollama.com), choose it for **both**. If you only change `RUNIC_RAG_LLM__PROVIDER`, the embeddings still go to the other provider.
 
 ```bash
 # Pull the models once:
@@ -229,18 +293,19 @@ OLLAMA_BASE_URL=http://localhost:11434/v1
 
 ---
 
-To use a Claude model, install the extra `graphrag-anthropic`. Anthropic has no
-embedding model, so the embeddings run on your own machine:
+To use a Claude model, install `runic-anthropic` and `runic-local`. Anthropic has no
+embedding model, so choose another provider for the embeddings, e.g. your own machine:
 
 ```bash
 RUNIC_RAG_LLM__PROVIDER=anthropic
 ANTHROPIC_API_KEY=sk-ant-replace-me
+RUNIC_RAG_EMBEDDING__PROVIDER=sentence-transformers
 ```
 
 ## Local embeddings
 
 The embedding provider is independent of the model provider. To run an open model
-locally with OpenAI or Ollama, install the extra `graphrag-local-embeddings` and set:
+locally with OpenAI or Ollama, install `runic-local` and set:
 
 ```bash
 RUNIC_RAG_EMBEDDING__PROVIDER=sentence-transformers
@@ -388,10 +453,10 @@ python -m runic.rag relate contract-b.pdf drops annex-c.pdf --remove
 Copy `.env.example` to `.env` and fill in your secrets. A minimal OpenAI + FalkorDB setup, with the Ollama local-mode block commented out:
 
 ```bash
-# ── LLM + embeddings (OpenAI defaults) ──────────────────────────────
+# ── LLM + embeddings: choose both providers ─────────────────────────
 RUNIC_RAG_LLM__PROVIDER=openai
 RUNIC_RAG_LLM__MODEL=gpt-5.4-nano
-# RUNIC_RAG_EMBEDDING__PROVIDER=openai
+RUNIC_RAG_EMBEDDING__PROVIDER=openai
 # RUNIC_RAG_EMBEDDING__MODEL=text-embedding-3-small
 # RUNIC_RAG_EMBEDDING__DIM=1536
 
@@ -422,8 +487,9 @@ RUNIC_RAG_CACHE_DIR=.cache/runic-rag
 ## A config.yaml example for appkit applications
 
 An application that [holds the settings as a section](#in-an-appkit-application) writes
-them under `app.rag` in `configuration/config.yaml`. This file shows every setting. Apart
-from the API keys and the names of the application, the values are the defaults, so
+them under `app.rag` in `configuration/config.yaml`, next to the sections of the packages.
+This file shows every setting of `runic-rag` and the account of OpenAI. Apart
+from the API keys, the providers and the names of the application, the values are the defaults, so
 you only keep what you change.
 
 ```yaml
@@ -436,21 +502,17 @@ app:
 
   rag:
     ontology_file: null          # path of your ontology file
-    reader: docling
+    reader: null                 # null takes the installed one, e.g. docling
     cache_dir: .cache/runic-rag
 
     llm:
-      provider: openai           # openai | anthropic | ollama
+      provider: openai           # the name of an installed plugin
       model: gpt-5.4-nano
-      api_key: secret:openai-api-key
-      base_url: null             # your own server, Ollama or a gateway
 
     embedding:
-      provider: openai           # openai | ollama | sentence-transformers
+      provider: openai           # the name of an installed plugin
       model: text-embedding-3-small
       dim: 1536                  # must match the model
-      api_key: secret:openai-api-key
-      base_url: null
       query_prefix: ""
       document_prefix: ""
       context: title_and_section # title_and_section | section | none
@@ -505,6 +567,10 @@ app:
       max_facts: 60
       max_listed: 400
       plan_questions: true
+
+  openai:                        # the section of runic-openai
+    api_key: secret:openai-api-key
+    base_url: null               # your own server or a gateway
 ```
 
 `secret:<name>` reads the value from the secret store of appkit-commons. A file
@@ -515,7 +581,7 @@ app:
 
 ## Security notes
 
-- **Secrets are `SecretStr`.** `llm.api_key`, `embedding.api_key` and `database.password` are masked in `repr()` and `model_dump()`. Read one with `settings.llm.api_key.get_secret_value()`, or `reveal_secret(settings.database.password)` from `runic.rag.config`, which returns `""` when it is unset. Keep real values in `.env` or your secret store, never in code.
+- **Secrets are `SecretStr`.** The `api_key` of each provider and `database.password` are masked in `repr()` and `model_dump()`. Read one with `reveal_secret(settings.database.password)` from `runic.rag.config`, which returns `""` when it is unset. Keep real values in `.env` or your secret store, never in code.
 - **Use TLS outside local development.** For Neo4j, Memgraph and RelateDB, the address decides, so use `bolt+s://`. FalkorDB and ArcadeDB always connect without TLS with these settings, and an address that asks for it is an error. runic logs a warning for any cleartext `bolt://` connection to a non-loopback host. With these settings, `bolt+ssc://` is the same as `bolt+s://`, so runic checks the certificate. To skip the check, create the `BoltDriver` yourself.
 - **Ingested documents are untrusted input.** The prompts for extraction, list answers and answers put document text into tags, e.g. `<chunk>` or `<context>`, and tell the model to treat it as data. This lowers the risk, but a poisoned document can still skew what is extracted or answered. Ingest only sources you trust, and review answers that drive actions.
 - **The content cache trusts its directory.** `cache_dir` holds cached LLM results as JSON. Keep it writable only by the account that runs ingestion.

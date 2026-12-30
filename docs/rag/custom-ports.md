@@ -13,7 +13,8 @@ keep in mind so your adapter behaves like the one it replaces.
 The constructor of [`GraphRAG`](./api.md#graphrag-facade) is the **extension
 seam**: every collaborator is an injected argument. `with_defaults()` is just
 the batteries-included path that builds the production adapters for you. To swap
-a stage you call the constructor directly with your own port in its place.
+a stage, pass your own port to `with_defaults()` or to the constructor, or register it in the
+[service registry](./configuration.md#in-an-appkit-application) of appkit-commons.
 
 ---
 
@@ -45,8 +46,8 @@ The full method signatures and the value objects they exchange are in the
 `FigureDescriber` for [descriptions of pictures](./docling.md#descriptions-of-pictures).
 
 The `DocumentReader` works only for files, so `ingest_text(text, *, source)` never uses it.
-If your reader does not support a file type, Docling reads the file. If Docling does not know
-the type either, runic reads the file as plain text.
+If your reader does not support a file type, the installed reader reads the file, or the
+one that `settings.reader` names. If it does not know the type either, runic reads the file as plain text.
 
 ---
 
@@ -336,7 +337,6 @@ from runic.rag import (
     HighLevelRetriever,
     LocalRetriever,
     Ontology,
-    OpenAIEmbedder,
     PydanticAIExtractor,
     RagSettings,
     RRFReranker,
@@ -344,6 +344,7 @@ from runic.rag import (
     VectorRetriever,
 )
 from runic.rag.concurrency import BudgetGuard
+from runic_openai import OpenAIEmbedder
 
 settings = RagSettings(database={"graph": "custom_demo"})
 ontology = Ontology.default()
@@ -351,7 +352,7 @@ ontology = Ontology.default()
 # Build the store once and share it with every retriever.
 driver = create_driver("falkordb", **settings.database.connection())
 store = GraphStoreAdapter(driver, settings, schema_models=ontology.schema_models())
-embedder = OpenAIEmbedder(settings)
+embedder = OpenAIEmbedder(settings.embedding)
 
 # One budget spans ingestion AND the query path (see below).
 budget = BudgetGuard(max_llm_calls=settings.limits.max_llm_calls, max_tokens=settings.limits.max_tokens)
@@ -388,6 +389,85 @@ A few things this scaffold makes explicit:
   isolation — exactly what `with_defaults()` does internally.
 - Everything you don't customize is the stock adapter, constructed the same way
   `with_defaults()` constructs it.
+
+---
+
+## Ship an adapter as a plugin
+
+A chat model, an embedder or a reader can also live in a package of its own. runic finds it
+through an entry point, and users choose it by its name in the settings. `runic-openai`,
+`runic-anthropic`, `runic-local` and `runic-docling` work this way.
+
+| Group of the entry point | Setting | Object |
+| --- | --- | --- |
+| `runic.rag.chat_models` | `llm.provider` | `ChatPlugin` |
+| `runic.rag.embedders` | `embedding.provider` | `EmbedderPlugin` |
+| `runic.rag.readers` | `reader` | a function `(*, pictures: bool) -> DocumentReader` |
+
+The package also owns the configuration of its adapter. Make it an appkit-commons section with
+variables of its own. `injected` returns the section if an application has registered one:
+
+```python
+# acme_rag/configuration.py
+from appkit_commons.configuration.base import BaseConfig
+from pydantic import SecretStr
+from pydantic_settings import SettingsConfigDict
+from runic.rag.config import environment_field
+from runic.rag.core.injection import injected
+
+
+class AcmeSettings(BaseConfig):
+    model_config = SettingsConfigDict(env_prefix="ACME_RAG_", env_file=".env", extra="ignore")
+
+    api_key: SecretStr | None = environment_field("ACME_API_KEY", SecretStr)
+    region: str = "eu"
+
+
+def acme_settings() -> AcmeSettings:
+    return injected(AcmeSettings) or AcmeSettings()
+```
+
+Describe the plugin in another module:
+
+```python
+# acme_rag/plugin.py
+from runic.rag import Embedder
+from runic.rag.config import EmbeddingSettings
+from runic.rag.core.plugins import EmbedderPlugin
+
+
+def _build(embedding: EmbeddingSettings) -> Embedder:
+    from acme_rag.configuration import acme_settings
+    from acme_rag.embedder import AcmeEmbedder
+
+    return AcmeEmbedder(embedding.model, embedding.dim, acme_settings())
+
+
+EMBEDDER = EmbedderPlugin(model="acme-embed-1", dim=768, build=_build)
+```
+
+Then name it in `pyproject.toml`:
+
+```toml
+[project.entry-points."runic.rag.embedders"]
+acme = "acme_rag.plugin:EMBEDDER"
+```
+
+After the installation, `RUNIC_RAG_EMBEDDING__PROVIDER=acme` uses it. runic has no list of
+providers, so nothing else has to change.
+
+- `model` and `dim` are the defaults. Users change them with `RUNIC_RAG_EMBEDDING__MODEL` and
+  `RUNIC_RAG_EMBEDDING__DIM`, as for every provider.
+- runic does not know your section. Users set `ACME_RAG_REGION=us`, or put `AcmeSettings` next to
+  `RagSettings` in the [configuration of their application](./configuration.md#in-an-appkit-application).
+- `environment_field` reads another variable if the field has no value. Use it for the variable
+  that the client of your provider knows.
+- A `ChatPlugin` works in the same way: `build` gets the `LLMSettings`. Its `output_form` can
+  change how the model is asked for a structured answer.
+- Read your section inside `build` and not when the module is imported, because the
+  application registers it later.
+- Import large libraries inside `build`, as above. runic already loads the module when it
+  reads the settings.
 
 ---
 

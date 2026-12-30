@@ -7,10 +7,14 @@ from typing import Any
 
 import pytest
 
-from runic.rag.core.config import RagSettings
+from runic.rag.core.config import EmbeddingSettings
 from runic.rag.core.exceptions import ConfigError, RagError
-from runic.rag.ingestion.embedding import OllamaEmbedder, OpenAIEmbedder
-from tests.runic.rag.settings_helpers import grouped
+from runic_openai import (
+    OllamaEmbedder,
+    OllamaSettings,
+    OpenAIEmbedder,
+    OpenAISettings,
+)
 
 pytestmark = pytest.mark.usefixtures("clean_rag_env")
 
@@ -54,22 +58,14 @@ class _FakeClient:
     embeddings: _FakeEmbeddings
 
 
-def _settings(**overrides: Any) -> RagSettings:
-    base: dict[str, Any] = {
-        "embedding_dim": 4,
-        "embedding_model": "text-embedding-3-small",
-        "openai_api_key": "sk-test",
-    }
-    base.update(overrides)
-    return RagSettings(**grouped(**base))
+def _embedding(**values: Any) -> EmbeddingSettings:
+    given: dict[str, Any] = {"model": "text-embedding-3-small", "dim": 4, **values}
+    return EmbeddingSettings(**given)
 
 
-def _make(cls: type, dim: int = 4, **settings_kw: Any) -> tuple[Any, _FakeEmbeddings]:
+def _make(cls: type, dim: int = 4) -> tuple[Any, _FakeEmbeddings]:
     fake = _FakeEmbeddings(dim=dim)
-    embedder = cls(
-        _settings(embedding_dim=dim, **settings_kw), client=_FakeClient(fake)
-    )
-    return embedder, fake
+    return cls(_embedding(dim=dim), client=_FakeClient(fake)), fake
 
 
 # ── dimension ──────────────────────────────────────────────────────────────
@@ -175,10 +171,10 @@ def test_empty_vector_raises_rag_error(cls: type) -> None:
 # ── client construction (DIP default path) ───────────────────────────────────
 
 
-def test_openai_requires_api_key() -> None:
-    settings = RagSettings(embedding={"dim": 4, "api_key": None}, llm={"api_key": None})
+def test_openai_requires_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("OPENAI_API_KEY")
     with pytest.raises(ConfigError, match="OPENAI_API_KEY"):
-        OpenAIEmbedder(settings)
+        OpenAIEmbedder(_embedding())
 
 
 def test_openai_builds_client_with_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -188,8 +184,10 @@ def test_openai_builds_client_with_credentials(monkeypatch: pytest.MonkeyPatch) 
         captured.update(kwargs)
         return _FakeClient(_FakeEmbeddings(dim=4))
 
-    monkeypatch.setattr("openai.OpenAI", fake_openai)
-    OpenAIEmbedder(_settings(openai_base_url="https://proxy.example/v1"))
+    monkeypatch.setattr("runic_openai.embedding.OpenAI", fake_openai)
+    OpenAIEmbedder(
+        _embedding(), config=OpenAISettings(base_url="https://proxy.example/v1")
+    )
     assert captured["api_key"] == "sk-test"
     assert captured["base_url"] == "https://proxy.example/v1"
 
@@ -203,8 +201,8 @@ def test_ollama_builds_client_with_default_base_url(
         captured.update(kwargs)
         return _FakeClient(_FakeEmbeddings(dim=4))
 
-    monkeypatch.setattr("openai.OpenAI", fake_openai)
-    OllamaEmbedder(_settings(ollama_base_url=None))
+    monkeypatch.setattr("runic_openai.embedding.OpenAI", fake_openai)
+    OllamaEmbedder(_embedding())
     assert captured["api_key"] == "ollama"
     assert captured["base_url"] == "http://localhost:11434/v1"
 
@@ -216,6 +214,14 @@ def test_ollama_honours_configured_base_url(monkeypatch: pytest.MonkeyPatch) -> 
         captured.update(kwargs)
         return _FakeClient(_FakeEmbeddings(dim=4))
 
-    monkeypatch.setattr("openai.OpenAI", fake_openai)
-    OllamaEmbedder(_settings(ollama_base_url="http://ollama.local:11434/v1"))
+    monkeypatch.setattr("runic_openai.embedding.OpenAI", fake_openai)
+    OllamaEmbedder(
+        _embedding(), config=OllamaSettings(base_url="http://ollama.local:11434/v1")
+    )
     assert captured["base_url"] == "http://ollama.local:11434/v1"
+
+
+@pytest.mark.parametrize("missing", [{"model": ""}, {"dim": 0}])
+def test_ollama_needs_a_model_and_its_dimension(missing: dict[str, Any]) -> None:
+    with pytest.raises(ConfigError, match="RUNIC_RAG_EMBEDDING__DIM"):
+        OllamaEmbedder(_embedding(**missing))

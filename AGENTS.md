@@ -1,8 +1,12 @@
 # runic
 
 Python library for Cypher graph databases: `runic.ogm` (object-graph mapper),
-`runic.migrate` (schema migrations) and `runic.rag` (Graph-RAG). The add-on
-`runic-rag-docling` lives in `packages/` with its own `.python-version`.
+`runic.migrate` (schema migrations) and `runic.rag` (Graph-RAG). It is a uv workspace:
+`runic-py` at the root, and `runic-rag`, `runic-openai`, `runic-anthropic`,
+`runic-local` and `runic-docling` in `packages/`, all with the same version. The last
+four are plugins with an import root (`src/runic_openai`) and a `configuration.py` of their
+own: `runic.rag` finds them through entry points and never names their code, defaults or
+variables.
 
 ## Skills
 
@@ -95,8 +99,8 @@ agents can use them. `.claude/skills` is a symlink to that folder.
   from the diff. Breaking means a user has to change something: a public name or
   signature, a CLI command or option, a setting, an extra, or stored data that
   an older version wrote.
-- Release with `task release:build` (`task release:build-docling` for
-  `runic-rag-docling`), see CONTRIBUTING.md. Run `task release:suggest` first
+- Release with `task release:build`, which releases every package, see
+  CONTRIBUTING.md. Run `task release:suggest` first
   and show the user the suggested version. Don't write release notes by hand.
 
 ## Working style

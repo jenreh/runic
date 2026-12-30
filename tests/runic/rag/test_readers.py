@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 import runic.rag
+import runic_docling
 from runic.rag.core.concurrency import ContentCache
 from runic.rag.core.domain import DocumentLayout, LayoutItem
 from runic.rag.core.exceptions import ConfigError, ReadingError
@@ -22,7 +23,8 @@ from runic.rag.documents.parsing import parse_markdown, parse_text, read_documen
 from runic.rag.documents.ports import (
     DocumentReader,
 )
-from runic.rag.documents.readers import DoclingReader, make_reader
+from runic.rag.documents.readers import make_reader
+from runic_docling import DoclingReader
 from tests.runic.rag.fakes import CloudReader
 
 MANUAL = """<html><head><title>Page</title></head><body>
@@ -212,17 +214,18 @@ def test_a_changed_reader_reads_again(manual: Path, cache: ContentCache) -> None
 # ── Docling stays behind the port ────────────────────────────────────────────
 
 
-def test_only_the_adapter_imports_docling() -> None:
-    package = Path(runic.rag.__file__).parent
-    importing = {
-        path.relative_to(package).as_posix()
+def _imports_docling(package: Path) -> bool:
+    return any(
+        name.split(".")[0] in {"docling", "docling_core"}
         for path in package.rglob("*.py")
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
         for name in _imported(node)
-        if name.split(".")[0] in {"docling", "docling_core"}
-    }
-    assert importing
-    assert {name.rsplit("/", 1)[0] for name in importing} == {"documents/readers"}
+    )
+
+
+def test_only_the_add_on_imports_docling() -> None:
+    assert _imports_docling(Path(runic_docling.__path__[0]))
+    assert not _imports_docling(Path(runic.rag.__path__[0]))
 
 
 def _imported(node: ast.AST) -> list[str]:
@@ -234,7 +237,8 @@ def _imported(node: ast.AST) -> list[str]:
 def test_docling_and_torch_load_only_when_a_file_is_read() -> None:
     code = """
 import sys
-from runic.rag import DoclingReader, GraphRAG, RagSettings
+from runic.rag import GraphRAG, RagSettings
+from runic_docling import DoclingReader
 from runic.rag.documents.parsing import parse_text
 DoclingReader().supports("a.pdf")
 parse_text("text", source="a.txt")

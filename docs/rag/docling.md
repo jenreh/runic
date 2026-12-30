@@ -2,7 +2,15 @@
 
 `ingest_document()` reads a file with [Docling](https://github.com/docling-project/docling). Docling finds the headings, lists, tables and figures in a file, also in a PDF. So every chunk knows its chapter and its page, and a table keeps its rows.
 
-You do not have to set up anything. Docling comes with the extra `graphrag`, which every other Graph-RAG extra includes:
+Docling comes with the package `runic-docling`. Install it next to `runic-rag`, and runic
+uses it by itself:
+
+```bash
+uv add runic-docling
+```
+
+Without a reader, runic reads `.txt` files and texts that you pass in. Every other file,
+Markdown too, raises a `ReadingError`.
 
 ```python
 from runic.rag import GraphRAG, RagSettings
@@ -22,7 +30,7 @@ Another service can read the files in place of Docling. See [Example: a reader f
 | Office | `.docx`, `.pptx`, `.xlsx` | no |
 | Web and markup | `.html`, `.htm`, `.md`, `.markdown`, `.adoc`, `.asciidoc`, `.epub` | no |
 | Pictures and scans | `.png`, `.jpg`, `.jpeg`, `.tiff`, `.bmp` | yes, and [text recognition](#scans-and-pictures) |
-| Plain text | `.txt` and every other file | no, runic reads it without Docling |
+| Plain text | `.txt`, and with `runic-docling` every other file | no, runic reads it without Docling |
 
 A file of an unknown type must be UTF-8 text. If it is not, `ingest_document()` raises a `ReadingError`.
 
@@ -54,7 +62,9 @@ Text inside a picture, such as the labels in a drawing, is not read. A model can
 
 ## Settings
 
-The settings of Docling have the prefix `RUNIC_DOCLING_` in the environment or in `.env`:
+The settings of Docling have the prefix `RUNIC_DOCLING_` in the environment or in `.env`. An
+[appkit application](./configuration.md#in-an-appkit-application) can hold `DoclingSettings` as a
+section of its configuration instead.
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
@@ -69,7 +79,8 @@ The settings of Docling have the prefix `RUNIC_DOCLING_` in the environment or i
 You can also set them in code and pass the reader:
 
 ```python
-from runic.rag import DoclingReader, DoclingSettings, GraphRAG, RagSettings
+from runic.rag import GraphRAG, RagSettings
+from runic_docling import DoclingReader, DoclingSettings
 
 reader = DoclingReader(DoclingSettings(page_range=(1, 8)))
 rag = GraphRAG.with_defaults(settings=RagSettings(), reader=reader)
@@ -165,4 +176,4 @@ except ReadingError as error:
 
 - [Ingesting documents](./ingestion.md) explains how the blocks become chunks, entities and relations.
 - [Writing custom ports](./custom-ports.md) shows how to add another reader.
-- [Upgrading](../upgrading.md#after-0110-docling-is-a-part-of-runic) lists what to change if you used the add-on `runic-rag-docling`.
+- [Upgrading](../upgrading.md#after-0110-graph-rag-comes-in-separate-packages) lists what to change if you used the add-on `runic-rag-docling`.

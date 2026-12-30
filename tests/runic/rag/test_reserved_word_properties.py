@@ -103,8 +103,7 @@ def _store(driver: Any, *, brute_force: bool = True) -> GraphStore:
     backend = "memgraph" if brute_force else driver.__runic_backend__
     settings = RagSettings(
         database={"backend": backend},
-        embedding={"dim": 3, "api_key": "sk-test"},
-        llm={"api_key": "sk-test"},
+        embedding={"dim": 3},
     )
     return GraphStore(driver, settings)
 

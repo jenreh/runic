@@ -45,14 +45,13 @@ def rag_settings(tmp_path: Path) -> RagSettings:
         _env_file=None,
         cache_dir=str(tmp_path / "rag-cache"),
         extractor={"gleaning_passes": 0},
-        embedding={"dim": 16, "api_key": "sk-test"},
+        embedding={"dim": 16},
         database={
             "backend": "falkordb",
             "host": "localhost",
             "port": 6379,
             "graph": graph,
         },
-        llm={"api_key": "sk-test"},
     )
 
 
@@ -91,11 +90,16 @@ def falkordb_driver() -> Iterator[object]:
 def clean_rag_env(monkeypatch: pytest.MonkeyPatch) -> None:
     """Remove the variables of the settings and ignore ``.env``."""
     others = {"OPENAI_API_KEY", "ANTHROPIC_API_KEY", "OLLAMA_BASE_URL"}
+    prefixes = ("RUNIC_RAG_", "RUNIC_OPENAI_", "RUNIC_OLLAMA_", "RUNIC_ANTHROPIC_")
     for key in list(os.environ):
-        if key.startswith("RUNIC_RAG_") or key in others:
+        if key.startswith(prefixes) or key in others:
             monkeypatch.delenv(key, raising=False)
+    # No provider is a default, and most tests do not care which one it is.
+    monkeypatch.setenv("RUNIC_RAG_LLM__PROVIDER", "openai")
+    monkeypatch.setenv("RUNIC_RAG_EMBEDDING__PROVIDER", "openai")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     monkeypatch.setattr(
         "runic.rag.core.config.RagSettings.model_config",
         {**RagSettings.model_config, "env_file": None},
     )
-    monkeypatch.setattr("runic.rag.core.config.models.dotenv_values", lambda _path: {})
+    monkeypatch.setattr("runic.rag.core.config._base.dotenv_values", lambda _path: {})

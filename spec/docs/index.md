@@ -65,3 +65,4 @@ These pages were derived from the files in `spec/` and checked against the code.
 | `13-relatedb-backend-prompt.md` | RelateDB backend, implemented | [Portability](architecture/08-backend-portability.md), [adding a backend](development/adding-a-backend.md) |
 | `14-rag-document-structure-concept.md` | Approved; phases 1 and 2 implemented | [Roadmap](architecture/13-roadmap.md) |
 | `15-rag-document-structure-implementation-plan.md` | State of the phases | [Roadmap](architecture/13-roadmap.md), [risks](architecture/11-risks.md) |
+| `16-packaging-components-concept.md` | Split into installable packages, implemented | [Building blocks](architecture/05-building-blocks.md) |

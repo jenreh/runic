@@ -2,8 +2,8 @@
 type: adr
 title: "0022. Plan the question and build lists from the graph"
 sources:
-  - runic/rag/retrieval/lists.py
-  - runic/rag/retrieval/questions.py
+  - packages/runic-rag/runic/rag/retrieval/lists.py
+  - packages/runic-rag/runic/rag/retrieval/questions.py
 ---
 
 # 0022. Plan the question and build lists from the graph

@@ -37,10 +37,7 @@ class _Driver:
 
 def _settings(**overrides: Any) -> RagSettings:
     return RagSettings(
-        **grouped(
-            **{"backend": "relatedb", "embedding_dim": 3, "openai_api_key": "sk-test"}
-            | overrides
-        )
+        **grouped(**{"backend": "relatedb", "embedding_dim": 3} | overrides)
     )
 
 

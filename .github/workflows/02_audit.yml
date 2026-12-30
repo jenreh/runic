@@ -38,15 +38,6 @@ jobs:
       - name: Audit runic
         run: uv audit --frozen --preview-features audit-command
 
-      - name: Set up Python (runic-rag-docling)
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version-file: "packages/runic-rag-docling/.python-version"
-
-      - name: Audit runic-rag-docling
-        working-directory: packages/runic-rag-docling
-        run: uv audit --frozen --preview-features audit-command
-
   betterleaks:
     name: Betterleaks Secret Scan
     runs-on: ubuntu-latest

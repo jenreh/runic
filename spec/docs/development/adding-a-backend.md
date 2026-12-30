@@ -3,8 +3,8 @@ title: Adding a backend
 sources:
   - runic/ogm/driver
   - runic/migrate/adapters
-  - runic/rag/graph/dialects.py
-  - runic/rag/core/config
+  - packages/runic-rag/runic/rag/graph/dialects.py
+  - packages/runic-rag/runic/rag/core/config
   - tests/_backends.py
 ---
 
@@ -19,7 +19,7 @@ The order follows the layers in [backend portability](../architecture/08-backend
 3. **Factory.** Register the name in `create_driver()` in `runic/ogm/driver/factory.py`.
 4. **Migration adapter.** Extend `GraphAdapterBase` and register it in `create_adapter()`. The base class returns an empty live schema, so autogenerate creates everything until `read_live_schema()` is implemented. Declare `supports_snapshots()` only if a whole graph can be copied and restored. `fork()` must raise if there is no scratch graph, so that `runic test` refuses to touch live data.
 5. **Schema inspection.** Implement the DDL methods and `get_existing_specs()` for `IndexManager`.
-6. **RAG.** Add an entry in `runic/rag/graph/dialects.py` (the brute-force entry is a valid start), and a settings class with `connection()` in `runic/rag/core/config/database.py`. Register it in `runic/rag/config/settings.py`: add the name to `backend` and a field for the class. Passwords are `SecretStr` without a default.
+6. **RAG.** Add an entry in `packages/runic-rag/runic/rag/graph/dialects.py` (the brute-force entry is a valid start), and a settings class with `connection()` in `packages/runic-rag/runic/rag/core/config/database.py`. Register it in `packages/runic-rag/runic/rag/config/settings.py`: add the name to `backend` and a field for the class. Passwords are `SecretStr` without a default.
 7. **Tests.** Register a factory in `tests/_backends.py` and a service in `docker-compose.test.yml`, bound to `127.0.0.1` and with a pinned image.
 8. **Packaging and docs.** Add the dependency as an extra with `uv add`, extend the [feature matrix](https://runic.rehpoehler.de/en/latest/ogm/drivers.html) (`docs/ogm/drivers.md`), the README and the skills in `skill/`.
 

@@ -178,25 +178,20 @@ See [ontologies](./ontologies.md) for tuning guidance and custom subclasses.
 
 `runic.rag.config.RagSettings`, `runic.rag.config.load_settings`
 
-Strongly-typed runtime configuration via pydantic-settings. Field names mirror
-the `RUNIC_RAG_*` environment variables; `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and
-`OLLAMA_BASE_URL` are read unprefixed.
+Strongly-typed runtime configuration, built on appkit-commons. A field is read from the
+variable `RUNIC_RAG_<GROUP>__<FIELD>`.
 
 ```python
-class RagSettings(BaseSettings):
-    backend: str
+class RagSettings(BaseConfig):
     ontology_file: str | None
-    reader: str
+    reader: str | None
     cache_dir: str
     llm: LLMSettings
     embedding: EmbeddingSettings
-    openai: OpenAISettings
-    anthropic: AnthropicSettings
-    ollama: OllamaSettings
-    falkordb: FalkorDBSettings  # also neo4j, memgraph, relatedb, arcadedb,
-    ...                         # age, neptune, neptune_analytics
+    database: DatabaseSettings
     chunking: ChunkingSettings
     extractor: ExtractionSettings
+    figures: FigureSettings
     resolution: ResolutionSettings
     limits: LimitSettings
     retrieval: RetrievalSettings
@@ -204,12 +199,11 @@ class RagSettings(BaseSettings):
 def load_settings() -> RagSettings: ...
 ```
 
-`load_settings()` calls `dotenv.load_dotenv()` first (so a local `.env` is
-visible to pydantic-settings and to the OpenAI client), then returns a validated
-`RagSettings`. Key defaults: `llm.model="gpt-5.4-nano"`,
-`embedding.model="text-embedding-3-small"`, `embedding.dim=1536`,
-`backend="falkordb"`, `retrieval.top_k=10`, `retrieval.max_hops=2`. The groups and
-the full environment table are in [configuration](./configuration.md).
+`load_settings()` returns the `RagSettings` that the application has registered with
+appkit-commons. Without one, it reads `.env` and the environment. `llm.provider` and
+`embedding.provider` have no default. The package of the provider brings the default model and
+a section of its own for the key and the address, e.g. `OpenAISettings`. The groups and the full environment table are
+in [configuration](./configuration.md).
 
 ---
 
@@ -598,9 +592,9 @@ constructor to override any of them.
 |---|---|
 | `Chunker` | `BlockChunker` |
 | `Extractor` | `PydanticAIExtractor` |
-| `DocumentReader` | `DoclingReader`, with `DoclingSettings` |
+| `DocumentReader` | the reader of the plugin that `reader` names: `DoclingReader` from `runic_docling` |
 | `FigureDescriber` | none, or `PydanticAIFigureDescriber` with `settings.figures.describe` |
-| `Embedder` | `OpenAIEmbedder` |
+| `Embedder` | the embedder of the plugin that `embedding.provider` names: `OpenAIEmbedder` from `runic_openai` |
 | `EntityResolver` | `TwoStageResolver` |
 | `Retriever` (`"vector"`) | `VectorRetriever` |
 | `Retriever` (`"fulltext"`) | `FulltextRetriever` |
@@ -615,9 +609,10 @@ With an [ontology file](./ontology-file.md), the default extractor is `OntologyE
 and `OntologyQuestions` is the `QuestionReader`.
 
 ::: info
-`ParagraphChunker`, `CrossEncoderReranker`, `OllamaEmbedder` and
-`SentenceTransformerEmbedder` are exported alternatives. Pass them to the constructor, or choose the embedder with
-`RUNIC_RAG_EMBEDDING__PROVIDER` (`ollama` or `sentence-transformers`).
+`ParagraphChunker` is an exported alternative. More come with the packages: `OllamaEmbedder`
+in `runic_openai`, and `CrossEncoderReranker` and `SentenceTransformerEmbedder` in
+`runic_local`. Pass them to the constructor, or choose the embedder with
+`RUNIC_RAG_EMBEDDING__PROVIDER`, e.g. `ollama` or `sentence-transformers`.
 :::
 
 ---

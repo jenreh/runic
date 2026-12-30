@@ -2,7 +2,7 @@
 type: adr
 title: "0013. Use graspologic for community detection"
 sources:
-  - runic/rag
+  - packages/runic-rag/runic/rag
 ---
 
 # 0013. Use `graspologic` for community detection

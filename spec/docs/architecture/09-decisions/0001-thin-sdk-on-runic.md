@@ -2,7 +2,7 @@
 type: adr
 title: "0001. Graph-RAG is a thin layer on runic"
 sources:
-  - runic/rag
+  - packages/runic-rag/runic/rag
 ---
 
 # 0001. Graph-RAG is a thin layer on runic

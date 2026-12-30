@@ -19,6 +19,7 @@ The concepts, plans and prompts behind runic, listed in the order they were crea
 | 13 | 2026-11-30 | [RelateDB backend](13-relatedb-backend-prompt.md) | Prompt | backends | Implemented |
 | 14 | 2026-12-29 | [Automatic document structure](14-rag-document-structure-concept.md) | Concept | rag | Approved, being implemented as tracked in 15 |
 | 15 | 2026-12-29 | [Automatic document structure](15-rag-document-structure-implementation-plan.md) | Implementation plan | rag | Phases 1 to 7 committed, 8 done but not committed, 9 to 12 open |
+| 16 | 2026-12-30 | [Installable components](16-packaging-components-concept.md) | Concept | packaging | Implemented |
 
 There is no prompt for phase 2 of the migration framework.
 

@@ -131,8 +131,6 @@ def _addresses(backend: str, uri: str | None) -> list[str]:
     """Return where the driver and the connection for the indexes go."""
     settings = RagSettings(
         database={"backend": backend, "uri": uri},
-        llm={"api_key": "sk-test"},
-        embedding={"api_key": "sk-test"},
     )
     with patch("neo4j.GraphDatabase.driver", return_value=MagicMock()) as bolt:
         GraphRAG._build_driver(settings)

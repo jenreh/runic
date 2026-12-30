@@ -10,9 +10,9 @@ Prerequisites
 -------------
 * A running FalkorDB on ``localhost:6379`` (the default backend).
   ``docker run -p 6379:6379 -it --rm falkordb/falkordb:latest``
-* ``OPENAI_API_KEY`` exported (or placed in a local ``.env``) for the LLM and
-  embeddings. To run fully local instead, set ``RUNIC_RAG_LLM__PROVIDER=ollama``
-  and ``RUNIC_RAG_EMBEDDING__PROVIDER=ollama`` in your ``.env``.
+* ``RUNIC_RAG_LLM__PROVIDER=openai``, ``RUNIC_RAG_EMBEDDING__PROVIDER=openai`` and
+  ``OPENAI_API_KEY`` exported or placed in a local ``.env``. To run fully local
+  instead, set both providers to ``ollama``.
 
 Run it::
 

@@ -223,6 +223,10 @@
             {
               "text": "0036. Cut runic.rag into one package per feature",
               "link": "/architecture/09-decisions/0036-rag-slices-by-feature"
+            },
+            {
+              "text": "0037. Separate distributions for runic.rag and its add-ons",
+              "link": "/architecture/09-decisions/0037-separate-distributions"
             }
           ]
         }

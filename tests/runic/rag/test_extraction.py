@@ -62,9 +62,7 @@ def _extractor(
 ) -> tuple[PydanticAIExtractor, Agent[None, Any]]:
     """Return an extractor with an injected agent over a stub chat model."""
     agent: Agent[None, Any] = Agent(_stub_model(), output_type=str, system_prompt="x")
-    cfg = settings or RagSettings(
-        llm={"api_key": "sk-test"}, embedding={"api_key": "sk-test"}
-    )
+    cfg = settings or RagSettings()
     return PydanticAIExtractor(cfg, agent=agent), agent
 
 
@@ -250,8 +248,6 @@ def test_empty_entity_types_allows_free_type() -> None:
 
 def test_gleaning_runs_extra_passes_and_merges() -> None:
     settings = RagSettings(
-        llm={"api_key": "sk-test"},
-        embedding={"api_key": "sk-test"},
         extractor={"gleaning_passes": 1},
     )
     extractor, agent = _extractor(settings)
@@ -341,7 +337,7 @@ def test_document_is_fenced_as_data_on_every_pass(rag_settings: RagSettings) -> 
 
 
 def test_agent_is_built_lazily_from_settings() -> None:
-    settings = RagSettings(llm={"api_key": "sk-test"}, embedding={"api_key": "sk-test"})
+    settings = RagSettings()
     extractor = PydanticAIExtractor(settings)  # no agent injected
     assert extractor._agent is None
     built = extractor.agent

@@ -2,8 +2,8 @@
 type: adr
 title: "0025. Generate classes, migration and pipeline from the ontology file"
 sources:
-  - runic/rag/ontology/generate.py
-  - runic/rag/ontology/templates.py
+  - packages/runic-rag/runic/rag/ontology/generate.py
+  - packages/runic-rag/runic/rag/ontology/templates.py
 ---
 
 # 0025. Generate classes, migration and pipeline from the ontology file

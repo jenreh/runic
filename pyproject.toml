@@ -1,7 +1,7 @@
 [project]
 name = "runic-py"
 version = "0.11.0"
-description = "Python OGM and schema migrations for Neo4j, FalkorDB, Memgraph, ArcadeDB, Apache AGE and Amazon Neptune graph databases, with a Graph-RAG SDK."
+description = "Python OGM and schema migrations for Neo4j, FalkorDB, Memgraph, ArcadeDB, Apache AGE and Amazon Neptune graph databases."
 readme = "README.md"
 requires-python = ">=3.14"
 license = "Apache-2.0"
@@ -23,10 +23,6 @@ keywords = [
     "relatedb",
     "schema-migration",
     "database-migrations",
-    "graphrag",
-    "graph-rag",
-    "knowledge-graph",
-    "vector-search",
     "asyncio",
 ]
 classifiers = [
@@ -64,32 +60,6 @@ all = [
     "botocore>=1.34,<2.0",
     "boto3>=1.34,<2.0",
 ]
-graphrag = [
-    "appkit-commons>=2.1.0",
-    "docling>=2.159.2,<3",
-    "httpx>=0.29.0",
-    # The SDK imports Agent; the provider extras add the client libraries.
-    "pydantic-ai-slim>=2.85.0",
-    "pydantic-settings>=2.16.4",
-    "pyyaml>=6.0.2",
-]
-graphrag-openai = [
-    "runic-py[graphrag]",
-    "pydantic-ai-slim[openai]>=2.84.0",
-]
-# Embeddings that run on the own machine; combine with any model provider.
-graphrag-local-embeddings = [
-    "runic-py[graphrag]",
-    "sentence-transformers>=5.0,<7.0",
-    # Older versions are affected by GHSA-p9cj-vqc4-6qf6.
-    "transformers>=5.25.0",
-]
-# Anthropic has no embedding model, so Claude comes with local embeddings.
-graphrag-anthropic = [
-    "runic-py[graphrag-local-embeddings]",
-    "pydantic-ai-slim[anthropic]>=2.84.0",
-]
-graphrag-tables = ["openpyxl>=3.1"]
 neptune = [
     "botocore>=1.34,<2.0",
     "neo4j>=6.2.0,<7.0.0",
@@ -128,6 +98,11 @@ dev = [
     "pytest==9.2.0",
     "python-dotenv==1.2.5",
     "ruff==0.17.8",
+    "runic-anthropic",
+    "runic-docling",
+    "runic-local",
+    "runic-openai",
+    "runic-rag[tables]",
     "setuptools==84.2.1",
     "tiktoken==0.14.0",
     # Listed so that [tool.uv.sources] can pick the CPU build on Linux.
@@ -135,6 +110,15 @@ dev = [
     "torchvision==0.29.2",
     "ty==1.5.0",
     "virtualenv==21.19.0",
+]
+
+[tool.uv.workspace]
+members = [
+    "packages/runic-anthropic",
+    "packages/runic-docling",
+    "packages/runic-local",
+    "packages/runic-openai",
+    "packages/runic-rag",
 ]
 
 [tool.uv]
@@ -153,6 +137,11 @@ ignore-until-fixed = ["GHSA-rr9w-vmjp-9cg9"]
 # libraries, which CI does not need. This changes this repository only, not the
 # published package.
 [tool.uv.sources]
+runic-anthropic = { workspace = true }
+runic-docling = { workspace = true }
+runic-local = { workspace = true }
+runic-openai = { workspace = true }
+runic-rag = { workspace = true }
 torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 torchvision = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 
@@ -216,8 +205,21 @@ search = '![Version](https://img.shields.io/badge/version-{current_version}-blue
 replace = '![Version](https://img.shields.io/badge/version-{new_version}-blue)'
 
 
+# Every distribution has the same version and pins the others to it.
+[[tool.bumpversion.files]]
+glob = "packages/*/pyproject.toml"
+search = 'version = "{current_version}"'
+replace = 'version = "{new_version}"'
+
+[[tool.bumpversion.files]]
+glob = "packages/*/pyproject.toml"
+search = '=={current_version}"'
+replace = '=={new_version}"'
+
+
 [tool.ruff]
 cache-dir = ".cache/ruff"
+src = [".", "packages/runic-rag", "packages/*/src"]
 indent-width = 4
 line-length = 88
 target-version = "py314"
@@ -231,7 +233,6 @@ extend-exclude = [
     "build",
     "dist",
     "docs",
-    "packages",
     "skill",
 ]
 
@@ -315,6 +316,8 @@ select = [
 # A command line tool that runs git and reports to the terminal.
 "scripts/check_commit_msg.py" = ["S603", "T201"]
 "scripts/github_harden.py" = ["S603", "T201"]
+"scripts/check_installs.py" = ["S603", "S607", "T201"]
+"scripts/lint_imports.py" = ["S603"]
 "test_**.py" = [
     "S101",
     "PLR2004",
@@ -357,6 +360,14 @@ markers = [
 
 [tool.ty.environment]
 python-version = "3.14"
+root = [
+    ".",
+    "packages/runic-rag",
+    "packages/runic-anthropic/src",
+    "packages/runic-docling/src",
+    "packages/runic-local/src",
+    "packages/runic-openai/src",
+]
 
 [tool.ty.src]
 # Not part of the shipped package. "docs" carries PEP 723 standalone scripts
@@ -372,7 +383,6 @@ exclude = [
     "dist",
     "docs",
     "examples",
-    "packages",
     "skill",
     "tests/evals",
 ]
@@ -382,7 +392,7 @@ import-not-found = "error"
 missing-argument = "error"
 
 [tool.importlinter]
-root_package = "runic"
+root_packages = ["runic", "runic_anthropic", "runic_docling", "runic_local", "runic_openai"]
 include_external_packages = false
 
 # runic.rag is cut by feature.  A feature imports only the features below it.
@@ -429,6 +439,42 @@ forbidden_modules = [
     "runic.rag.store",
 ]
 
+# A plugin is optional, so the core finds it through its entry point only.
+[[tool.importlinter.contracts]]
+name = "runic.rag does not import a plugin"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = [
+    "runic.rag.core",
+    "runic.rag.ontology",
+    "runic.rag.documents",
+    "runic.rag.extraction",
+    "runic.rag.versions",
+    "runic.rag.ingestion",
+    "runic.rag.retrieval",
+    "runic.rag.corrections",
+    "runic.rag.graph",
+    "runic.rag.adapters",
+    "runic.rag.facade",
+    "runic.rag.cli",
+]
+forbidden_modules = [
+    "runic_anthropic",
+    "runic_docling",
+    "runic_local",
+    "runic_openai",
+]
+
+[[tool.importlinter.contracts]]
+name = "The plugins do not import each other"
+type = "independence"
+modules = [
+    "runic_anthropic",
+    "runic_docling",
+    "runic_local",
+    "runic_openai",
+]
+
 [[tool.importlinter.contracts]]
 name = "The mapper and the migrations do not import runic.rag"
 type = "forbidden"
@@ -437,7 +483,7 @@ forbidden_modules = ["runic.rag"]
 
 [tool.coverage.run]
 branch = true
-source = ["runic"]
+source = ["runic", "packages"]
 
 [tool.coverage.report]
 exclude_lines = ["if TYPE_CHECKING:", "if __name__ == .__main__.:", "pragma: no cover"]

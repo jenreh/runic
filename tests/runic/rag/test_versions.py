@@ -141,8 +141,7 @@ def build(graph_driver: Any, tmp_path: Path) -> Build:
     ) -> GraphRAG:
         settings = RagSettings(
             _env_file=None,
-            embedding={"dim": 16, "api_key": "sk-test"},
-            llm={"api_key": "sk-test"},
+            embedding={"dim": 16},
             cache_dir=str(tmp_path / "cache"),
             retrieval={"plan_questions": False, "top_k": top_k},
             **changes,

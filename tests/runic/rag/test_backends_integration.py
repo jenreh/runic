@@ -161,8 +161,7 @@ def backend_rag(request: pytest.FixtureRequest) -> Iterator[tuple[str, GraphRAG]
     driver, cleanup = make_driver(backend, graph_name)
     settings = RagSettings(
         database={"backend": backend},
-        embedding={"dim": 16, "api_key": "sk-test"},
-        llm={"api_key": "sk-test"},
+        embedding={"dim": 16},
     )
     store = GraphStore(
         driver,

@@ -334,7 +334,7 @@ A cell that only has a dash or dots counts as empty. A thing keeps the descripti
 a text if a table only repeats its name.
 
 CSV files need no further package. For `.xlsx` files, install the extra
-`graphrag-tables`. runic reads the stored result of a formula, and a merged cell
+`runic-rag[tables]`. runic reads the stored result of a formula, and a merged cell
 counts for all cells that it covers.
 
 ---

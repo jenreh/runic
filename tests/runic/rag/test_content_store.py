@@ -21,8 +21,7 @@ pytestmark = pytest.mark.integration
 @pytest.fixture
 def store(graph_driver: Any) -> GraphStore:
     settings = RagSettings(
-        embedding={"dim": 4, "api_key": "sk-test"},
-        llm={"api_key": "sk-test"},
+        embedding={"dim": 4},
         **rag_connection(graph_driver),
     )
     graph = GraphStore(graph_driver, settings)

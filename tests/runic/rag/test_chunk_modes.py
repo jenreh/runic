@@ -81,8 +81,7 @@ def _document(source: str, title: str, texts: list[str], **more: Any) -> ParsedD
 def build(graph_driver: Any, tmp_path: Path) -> Any:
     def make(*, chunks: bool = True, **changes: Any) -> GraphRAG:
         settings = RagSettings(
-            embedding={"dim": 16, "api_key": "sk-test"},
-            llm={"api_key": "sk-test"},
+            embedding={"dim": 16},
             cache_dir=str(tmp_path),
             **grouped(**changes),
             **rag_connection(graph_driver),

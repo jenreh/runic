@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-import builtins
-from typing import Any
+import sys
+from types import ModuleType
 
 import pytest
 
 from runic.rag.core.domain import ChunkHit, EntityHit, RelationHit, RetrievalContext
-from runic.rag.core.exceptions import RagError
-from runic.rag.retrieval.reranking import CrossEncoderReranker, RRFReranker
+from runic.rag.retrieval.reranking import RRFReranker
+from runic_local import CrossEncoderReranker
 
 
 def _entity(key: str, score: float = 0.0) -> EntityHit:
@@ -169,22 +169,6 @@ class _FakeCrossEncoder:
         return [float(len(candidate)) for _query, candidate in pairs]
 
 
-def test_cross_encoder_raises_clear_error_when_dependency_missing(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    real_import = builtins.__import__
-
-    def _blocked(name: str, *args: Any, **kwargs: Any) -> Any:
-        if name == "sentence_transformers":
-            raise ImportError("no sentence_transformers")
-        return real_import(name, *args, **kwargs)
-
-    monkeypatch.setattr(builtins, "__import__", _blocked)
-    reranker = CrossEncoderReranker()
-    with pytest.raises(RagError, match="sentence-transformers"):
-        reranker.rerank("q", [_ctx(entities=[_entity("a")])], top_k=5)
-
-
 def test_cross_encoder_empty_contexts_short_circuits() -> None:
     # No model load needed when there are no contexts.
     result = CrossEncoderReranker().rerank("q", [], top_k=5)
@@ -228,25 +212,9 @@ def test_cross_encoder_model_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:
         loaded.append(name)
         return _FakeCrossEncoder(name)
 
-    monkeypatch.setattr(
-        "runic.rag.retrieval.reranking.CrossEncoder",
-        _factory,
-        raising=False,
-    )
-
-    # Patch the lazy import to use our factory via the module namespace.
-    import runic.rag.retrieval.reranking as mod
-
-    real_import = builtins.__import__
-
-    def _import(name: str, *args: Any, **kwargs: Any) -> Any:
-        if name == "sentence_transformers":
-            ns = type(mod)("sentence_transformers")
-            ns.CrossEncoder = _factory  # ty: ignore[missing-attribute]
-            return ns
-        return real_import(name, *args, **kwargs)
-
-    monkeypatch.setattr(builtins, "__import__", _import)
+    library = ModuleType("sentence_transformers")
+    monkeypatch.setattr(library, "CrossEncoder", _factory, raising=False)
+    monkeypatch.setitem(sys.modules, "sentence_transformers", library)
 
     reranker = CrossEncoderReranker(model_name="custom-model")
     first = reranker._load_model()

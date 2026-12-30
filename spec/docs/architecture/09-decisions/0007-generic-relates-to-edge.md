@@ -2,7 +2,7 @@
 type: adr
 title: "0007. One RELATES_TO edge with a rel_type property"
 sources:
-  - runic/rag/ontology/models.py
+  - packages/runic-rag/runic/rag/ontology/models.py
 ---
 
 # 0007. One `RELATES_TO` edge with a `rel_type` property

@@ -17,6 +17,14 @@ resolution-markers = [
 ]
 
 [manifest]
+members = [
+    "runic-anthropic",
+    "runic-docling",
+    "runic-local",
+    "runic-openai",
+    "runic-py",
+    "runic-rag",
+]
 overrides = [
     { name = "click", specifier = ">=8.4.2" },
     { name = "rich", specifier = "==15.0.0" },
@@ -3580,6 +3588,82 @@ wheels = [
 ]
 
 [[package]]
+name = "runic-anthropic"
+version = "0.11.0"
+source = { editable = "packages/runic-anthropic" }
+dependencies = [
+    { name = "appkit-commons" },
+    { name = "pydantic-ai-slim", extra = ["anthropic"] },
+    { name = "pydantic-settings" },
+    { name = "runic-rag" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "appkit-commons", specifier = ">=2.1.0" },
+    { name = "pydantic-ai-slim", extras = ["anthropic"], specifier = ">=2.85.0" },
+    { name = "pydantic-settings", specifier = ">=2.16.4" },
+    { name = "runic-rag", editable = "packages/runic-rag" },
+]
+
+[[package]]
+name = "runic-docling"
+version = "0.11.0"
+source = { editable = "packages/runic-docling" }
+dependencies = [
+    { name = "appkit-commons" },
+    { name = "docling" },
+    { name = "httpx" },
+    { name = "pydantic-settings" },
+    { name = "runic-rag" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "appkit-commons", specifier = ">=2.1.0" },
+    { name = "docling", specifier = ">=2.159.2,<3" },
+    { name = "httpx", specifier = ">=0.29.0" },
+    { name = "pydantic-settings", specifier = ">=2.16.4" },
+    { name = "runic-rag", editable = "packages/runic-rag" },
+]
+
+[[package]]
+name = "runic-local"
+version = "0.11.0"
+source = { editable = "packages/runic-local" }
+dependencies = [
+    { name = "runic-rag" },
+    { name = "sentence-transformers" },
+    { name = "transformers" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "runic-rag", editable = "packages/runic-rag" },
+    { name = "sentence-transformers", specifier = ">=5.0,<7.0" },
+    { name = "transformers", specifier = ">=5.25.0" },
+]
+
+[[package]]
+name = "runic-openai"
+version = "0.11.0"
+source = { editable = "packages/runic-openai" }
+dependencies = [
+    { name = "appkit-commons" },
+    { name = "pydantic-ai-slim", extra = ["openai"] },
+    { name = "pydantic-settings" },
+    { name = "runic-rag" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "appkit-commons", specifier = ">=2.1.0" },
+    { name = "pydantic-ai-slim", extras = ["openai"], specifier = ">=2.85.0" },
+    { name = "pydantic-settings", specifier = ">=2.16.4" },
+    { name = "runic-rag", editable = "packages/runic-rag" },
+]
+
+[[package]]
 name = "runic-py"
 version = "0.11.0"
 source = { editable = "." }
@@ -3608,45 +3692,6 @@ arcadedb = [
 ]
 falkordb = [
     { name = "falkordb" },
-]
-graphrag = [
-    { name = "appkit-commons" },
-    { name = "docling" },
-    { name = "httpx" },
-    { name = "pydantic-ai-slim" },
-    { name = "pydantic-settings" },
-    { name = "pyyaml" },
-]
-graphrag-anthropic = [
-    { name = "appkit-commons" },
-    { name = "docling" },
-    { name = "httpx" },
-    { name = "pydantic-ai-slim", extra = ["anthropic"] },
-    { name = "pydantic-settings" },
-    { name = "pyyaml" },
-    { name = "sentence-transformers" },
-    { name = "transformers" },
-]
-graphrag-local-embeddings = [
-    { name = "appkit-commons" },
-    { name = "docling" },
-    { name = "httpx" },
-    { name = "pydantic-ai-slim" },
-    { name = "pydantic-settings" },
-    { name = "pyyaml" },
-    { name = "sentence-transformers" },
-    { name = "transformers" },
-]
-graphrag-openai = [
-    { name = "appkit-commons" },
-    { name = "docling" },
-    { name = "httpx" },
-    { name = "pydantic-ai-slim", extra = ["openai"] },
-    { name = "pydantic-settings" },
-    { name = "pyyaml" },
-]
-graphrag-tables = [
-    { name = "openpyxl" },
 ]
 memgraph = [
     { name = "neo4j" },
@@ -3693,6 +3738,11 @@ dev = [
     { name = "pytest-httpserver" },
     { name = "python-dotenv" },
     { name = "ruff" },
+    { name = "runic-anthropic" },
+    { name = "runic-docling" },
+    { name = "runic-local" },
+    { name = "runic-openai" },
+    { name = "runic-rag", extra = ["tables"] },
     { name = "setuptools" },
     { name = "tiktoken" },
     { name = "torch", version = "2.16.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux'" },
@@ -3705,15 +3755,12 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "appkit-commons", marker = "extra == 'graphrag'", specifier = ">=2.1.0" },
     { name = "boto3", marker = "extra == 'all'", specifier = ">=1.34,<2.0" },
     { name = "boto3", marker = "extra == 'neptune-analytics'", specifier = ">=1.34,<2.0" },
     { name = "botocore", marker = "extra == 'all'", specifier = ">=1.34,<2.0" },
     { name = "botocore", marker = "extra == 'neptune'", specifier = ">=1.34,<2.0" },
-    { name = "docling", marker = "extra == 'graphrag'", specifier = ">=2.159.2,<3" },
     { name = "falkordb", marker = "extra == 'all'", specifier = ">=1.8.2,<2.0.0" },
     { name = "falkordb", marker = "extra == 'falkordb'", specifier = ">=1.8.2,<2.0.0" },
-    { name = "httpx", marker = "extra == 'graphrag'", specifier = ">=0.29.0" },
     { name = "mako", specifier = ">=1.4.1,<2.0.0" },
     { name = "neo4j", marker = "extra == 'all'", specifier = ">=6.2.0,<7.0.0" },
     { name = "neo4j", marker = "extra == 'arcadedb'", specifier = ">=6.2.0,<7.0.0" },
@@ -3721,24 +3768,13 @@ requires-dist = [
     { name = "neo4j", marker = "extra == 'neo4j'", specifier = ">=6.2.0,<7.0.0" },
     { name = "neo4j", marker = "extra == 'neptune'", specifier = ">=6.2.0,<7.0.0" },
     { name = "neo4j", marker = "extra == 'relatedb'", specifier = ">=6.2.0,<7.0.0" },
-    { name = "openpyxl", marker = "extra == 'graphrag-tables'", specifier = ">=3.1" },
     { name = "psycopg", marker = "extra == 'age'", specifier = ">=3.3.4,<4.0.0" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'age-binary'", specifier = ">=3.3.4,<4.0.0" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'all'", specifier = ">=3.3.4,<4.0.0" },
-    { name = "pydantic-ai-slim", marker = "extra == 'graphrag'", specifier = ">=2.85.0" },
-    { name = "pydantic-ai-slim", extras = ["anthropic"], marker = "extra == 'graphrag-anthropic'", specifier = ">=2.84.0" },
-    { name = "pydantic-ai-slim", extras = ["openai"], marker = "extra == 'graphrag-openai'", specifier = ">=2.84.0" },
-    { name = "pydantic-settings", marker = "extra == 'graphrag'", specifier = ">=2.16.4" },
-    { name = "pyyaml", marker = "extra == 'graphrag'", specifier = ">=6.0.2" },
-    { name = "runic-py", extras = ["graphrag"], marker = "extra == 'graphrag-local-embeddings'" },
-    { name = "runic-py", extras = ["graphrag"], marker = "extra == 'graphrag-openai'" },
-    { name = "runic-py", extras = ["graphrag-local-embeddings"], marker = "extra == 'graphrag-anthropic'" },
-    { name = "sentence-transformers", marker = "extra == 'graphrag-local-embeddings'", specifier = ">=5.0,<7.0" },
     { name = "shellingham", specifier = ">=1.5.0,<2.0.0" },
-    { name = "transformers", marker = "extra == 'graphrag-local-embeddings'", specifier = ">=5.25.0" },
     { name = "typer", specifier = ">=0.26.0,<0.31.0" },
 ]
-provides-extras = ["falkordb", "neo4j", "memgraph", "arcadedb", "age", "age-binary", "all", "graphrag", "graphrag-openai", "graphrag-local-embeddings", "graphrag-anthropic", "graphrag-tables", "neptune", "neptune-analytics", "relatedb"]
+provides-extras = ["falkordb", "neo4j", "memgraph", "arcadedb", "age", "age-binary", "all", "neptune", "neptune-analytics", "relatedb"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -3768,6 +3804,11 @@ dev = [
     { name = "pytest-httpserver", specifier = "==1.2.1" },
     { name = "python-dotenv", specifier = "==1.2.5" },
     { name = "ruff", specifier = "==0.17.8" },
+    { name = "runic-anthropic", editable = "packages/runic-anthropic" },
+    { name = "runic-docling", editable = "packages/runic-docling" },
+    { name = "runic-local", editable = "packages/runic-local" },
+    { name = "runic-openai", editable = "packages/runic-openai" },
+    { name = "runic-rag", extras = ["tables"], editable = "packages/runic-rag" },
     { name = "setuptools", specifier = "==84.2.1" },
     { name = "tiktoken", specifier = "==0.14.0" },
     { name = "torch", marker = "sys_platform != 'linux'", specifier = "==2.16.0" },
@@ -3777,6 +3818,34 @@ dev = [
     { name = "ty", specifier = "==1.5.0" },
     { name = "virtualenv", specifier = "==21.19.0" },
 ]
+
+[[package]]
+name = "runic-rag"
+version = "0.11.0"
+source = { editable = "packages/runic-rag" }
+dependencies = [
+    { name = "appkit-commons" },
+    { name = "pydantic-ai-slim" },
+    { name = "pydantic-settings" },
+    { name = "pyyaml" },
+    { name = "runic-py" },
+]
+
+[package.optional-dependencies]
+tables = [
+    { name = "openpyxl" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "appkit-commons", specifier = ">=2.1.0" },
+    { name = "openpyxl", marker = "extra == 'tables'", specifier = ">=3.1" },
+    { name = "pydantic-ai-slim", specifier = ">=2.85.0" },
+    { name = "pydantic-settings", specifier = ">=2.16.4" },
+    { name = "pyyaml", specifier = ">=6.0.2" },
+    { name = "runic-py", editable = "." },
+]
+provides-extras = ["tables"]
 
 [[package]]
 name = "s3transfer"

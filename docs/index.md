@@ -253,7 +253,7 @@ answers grounded in cited source chunks — extraction, embedding, storage, and
 hybrid retrieval handled for you:
 
 ```bash
-uv add "runic-py[graphrag-openai,falkordb]"   # Graph-RAG extras + a backend driver
+uv add runic-rag runic-openai runic-docling "runic-py[falkordb]"   # Graph-RAG with a backend driver
 ```
 
 ```python
@@ -276,8 +276,8 @@ for citation in answer.citations:
     print(f"  - [{citation.source}] {citation.text[:80]}...")
 ```
 
-Set `OPENAI_API_KEY` first (or point runic.rag at Ollama for a fully local
-run). `mode="auto"` picks a focused or broad retrieval strategy per question.
+Set `RUNIC_RAG_LLM__PROVIDER=openai`, `RUNIC_RAG_EMBEDDING__PROVIDER=openai` and
+`OPENAI_API_KEY` first (or choose `ollama` for a fully local run). `mode="auto"` picks a focused or broad retrieval strategy per question.
 
 ## Supported graph databases
 

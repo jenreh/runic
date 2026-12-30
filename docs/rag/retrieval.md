@@ -222,7 +222,7 @@ how hybrid recovers a lexical match (a precise product code) or a thematic hit
 RRF is deterministic and needs no model, which is why it is wired by default.
 
 ::: info
-`CrossEncoderReranker` is an exported opt-in alternative that re-scores each
+`CrossEncoderReranker` from `runic_local` (package `runic-local`) re-scores each
 `(query, text)` pair with a sentence-transformers model. It is **not** wired by
 `with_defaults` — see [configuration](./configuration.md) to swap it in. The RRF
 idea is covered in [concepts](./concepts.md).

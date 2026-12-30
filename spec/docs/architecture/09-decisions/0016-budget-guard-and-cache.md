@@ -2,7 +2,7 @@
 type: adr
 title: "0016. Limit model cost with a budget and a cache"
 sources:
-  - runic/rag/core/concurrency.py
+  - packages/runic-rag/runic/rag/core/concurrency.py
 ---
 
 # 0016. Limit model cost with a budget and a cache

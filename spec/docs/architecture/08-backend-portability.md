@@ -3,7 +3,7 @@ title: Backend portability
 sources:
   - runic/ogm/driver
   - runic/migrate/adapters
-  - runic/rag/graph/dialects.py
+  - packages/runic-rag/runic/rag/graph/dialects.py
   - runic/cypher.py
 ---
 
@@ -18,7 +18,7 @@ Which backend can do what is listed in the [feature matrix](https://runic.rehpoe
 | Query execution | `GraphDriver`, optionally `TransactionalGraphDriver` and `AsyncGraphDriver` | Protocol and transactions |
 | Cypher text | `GraphDialect` | Generated ids, type wrappers, vector and fulltext calls, result wrapping |
 | Schema and migrations | `GraphAdapter` and `IndexAdapter` | DDL, version node, snapshots, introspection |
-| RAG search | dialect table in `runic/rag/graph/dialects.py` | Native vector and fulltext calls, score normalisation |
+| RAG search | dialect table in `packages/runic-rag/runic/rag/graph/dialects.py` | Native vector and fulltext calls, score normalisation |
 
 ## Refusing instead of guessing
 

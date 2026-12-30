@@ -31,7 +31,12 @@ from runic.rag.core.domain import (
     LayoutItem,
     ParsedDocument,
 )
-from runic.rag.core.exceptions import BudgetExceededError, ConfigError, ExtractionError
+from runic.rag.core.exceptions import (
+    BudgetExceededError,
+    ConfigError,
+    ExtractionError,
+    ReadingError,
+)
 from runic.rag.documents.chunking import (
     DESCRIPTION_MARK,
     BlockChunker,
@@ -268,8 +273,7 @@ def build(graph_driver: Any, tmp_path: Path, read: list[str]) -> Build:
     ) -> tuple[IngestionService, GraphStore]:
         settings = RagSettings(
             _env_file=None,
-            embedding={"dim": 16, "api_key": "sk-test"},
-            llm={"api_key": "sk-test"},
+            embedding={"dim": 16},
             cache_dir=str(tmp_path / "cache"),
             **rag_connection(graph_driver),
             **{"limits": {"concurrency": 1}, **changes},
@@ -497,27 +501,25 @@ def test_a_description_names_no_other_document(build: Build) -> None:
 # ── Turning it on ────────────────────────────────────────────────────────────
 
 
-class PictureReader:
-    """A reader that keeps whether pictures were asked for."""
-
-
 def _facade(monkeypatch: pytest.MonkeyPatch, **changes: Any) -> tuple[Any, list[bool]]:
+    """Return the ingestion service, and whether each read asked for pictures."""
     asked: list[bool] = []
 
-    def make(name: str = "docling", *, pictures: bool = False) -> Any:  # noqa: ARG001
+    def read(path: str, *, pictures: bool, **_: Any) -> Any:
         asked.append(pictures)
-        return PictureReader()
+        raise ReadingError(path, "the test stops here")
 
-    monkeypatch.setattr("runic.rag.ingestion.service.make_reader", make)
+    monkeypatch.setattr("runic.rag.ingestion.service.read_document", read)
     describer = changes.pop("describer", None)
     settings = RagSettings(
         _env_file=None,
-        llm={"api_key": "sk-test"},
-        embedding={"api_key": "sk-test"},
         **changes,
     )
     rag = GraphRAG.with_defaults(object(), settings=settings, describer=describer)
-    return rag._ingestion, asked  # noqa: SLF001
+    service = rag._ingestion  # noqa: SLF001
+    with pytest.raises(ReadingError):
+        service.ingest_document("manual.pdf")
+    return service, asked
 
 
 def test_pictures_are_not_described_by_default(monkeypatch: pytest.MonkeyPatch) -> None:

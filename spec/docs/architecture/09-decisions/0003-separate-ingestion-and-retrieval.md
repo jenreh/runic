@@ -2,10 +2,10 @@
 type: adr
 title: "0003. Separate the write path from the read path"
 sources:
-  - runic/rag/ingestion
-  - runic/rag/retrieval
-  - runic/rag/corrections
-  - runic/rag/versions
+  - packages/runic-rag/runic/rag/ingestion
+  - packages/runic-rag/runic/rag/retrieval
+  - packages/runic-rag/runic/rag/corrections
+  - packages/runic-rag/runic/rag/versions
 ---
 
 # 0003. Separate the write path from the read path

@@ -2,7 +2,7 @@
 type: adr
 title: "0009. Link every extracted fact to its chunk"
 sources:
-  - runic/rag/ontology/models.py
+  - packages/runic-rag/runic/rag/ontology/models.py
 ---
 
 # 0009. Link every extracted fact to its chunk

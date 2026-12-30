@@ -105,7 +105,6 @@ def build(request: pytest.FixtureRequest, graph_driver: Any, tmp_path: Path) -> 
     def make(pump: Pump, **changes: Any) -> tuple[IngestionService, GraphStore]:
         fields: dict[str, Any] = {
             "embedding_dim": 16,
-            "openai_api_key": "sk-test",
             "cache_dir": str(tmp_path / "cache"),
             "gleaning_passes": 0,
             "concurrency": 1,

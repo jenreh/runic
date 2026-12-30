@@ -2,8 +2,8 @@
 type: adr
 title: "0017. Hybrid retrieval fused with reciprocal rank fusion"
 sources:
-  - runic/rag/retrieval/retrievers.py
-  - runic/rag/retrieval/reranking.py
+  - packages/runic-rag/runic/rag/retrieval/retrievers.py
+  - packages/runic-rag/runic/rag/retrieval/reranking.py
 ---
 
 # 0017. Hybrid retrieval fused with reciprocal rank fusion

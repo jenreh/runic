@@ -1,16 +1,16 @@
 ---
 type: safety
 sources:
-  - runic/rag/documents
-  - runic/rag/extraction
-  - runic/rag/ingestion
-  - runic/rag/retrieval
-  - runic/rag/core/concurrency.py
-  - runic/rag/core/text.py
-  - runic/rag/ingestion
-  - runic/rag/retrieval
-  - runic/rag/corrections
-  - runic/rag/versions
+  - packages/runic-rag/runic/rag/documents
+  - packages/runic-rag/runic/rag/extraction
+  - packages/runic-rag/runic/rag/ingestion
+  - packages/runic-rag/runic/rag/retrieval
+  - packages/runic-rag/runic/rag/core/concurrency.py
+  - packages/runic-rag/runic/rag/core/text.py
+  - packages/runic-rag/runic/rag/ingestion
+  - packages/runic-rag/runic/rag/retrieval
+  - packages/runic-rag/runic/rag/corrections
+  - packages/runic-rag/runic/rag/versions
   - runic/migrate
   - runic/ogm/session
   - runic/cypher.py

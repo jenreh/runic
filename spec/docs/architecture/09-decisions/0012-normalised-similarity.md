@@ -2,7 +2,7 @@
 type: adr
 title: "0012. Vector similarity is normalised to the range 0 to 1"
 sources:
-  - runic/rag/graph/dialects.py
+  - packages/runic-rag/runic/rag/graph/dialects.py
 ---
 
 # 0012. Vector similarity is normalised to the range 0 to 1

@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from pydantic import ValidationError
 
 from runic.rag.core.config import RagSettings, load_settings, reveal_secret
 from runic.rag.core.exceptions import ConfigError
@@ -45,10 +44,8 @@ def test_defaults_mirror_env_example() -> None:
     assert settings.retrieval.top_k == 10
 
 
-def test_defaults_for_optional_credentials() -> None:
+def test_the_database_has_no_default_credentials() -> None:
     settings = RagSettings()
-    assert settings.llm.api_key is None
-    assert settings.llm.base_url is None
     assert settings.database.uri is None
     assert settings.database.password is None
 
@@ -100,10 +97,9 @@ def test_a_setting_that_no_longer_exists_is_refused(
 
 
 def test_the_reader_can_be_chosen(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert RagSettings().reader == "docling"
-    monkeypatch.setenv("RUNIC_RAG_READER", "unknown")
-    with pytest.raises(ValidationError, match="docling"):
-        RagSettings()
+    assert RagSettings().reader is None  # the installed one
+    monkeypatch.setenv("RUNIC_RAG_READER", "cloud")
+    assert RagSettings().reader == "cloud"
 
 
 def test_a_variable_of_another_program_is_no_old_name(

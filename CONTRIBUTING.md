@@ -201,14 +201,20 @@ task release:build     # confirm, bump, commit, push, create the GitHub release
 ```
 
 Pass `-- major|minor|patch` to choose the version yourself. Before 1.0.0 a breaking
-change raises the minor version. For `runic-rag-docling` use
-`task release:suggest-docling` and `task release:build-docling -- [major|minor|patch]`.
+change raises the minor version.
+
+The repository is a uv workspace. `runic-py` is at the root, and `runic-rag`,
+`runic-openai`, `runic-anthropic`, `runic-local` and `runic-docling` are in `packages/`. All of them
+have the same version, and one tag releases them together. `uv run python
+scripts/check_installs.py` tries the built wheels in empty environments, after
+`uv build --all-packages --out-dir dist`.
 
 The GitHub release starts `05_publish_to_pypi.yml`, which tests, builds and publishes
 to PyPI through trusted publishing. `task release:publish` is the manual fallback.
 
 Trusted publishing is set up once: create the GitHub environment `pypi`, then add a
-trusted publisher to each PyPI project (`runic-py`, `runic-rag-docling`) with owner
+trusted publisher to each PyPI project (`runic-py`, `runic-rag`, `runic-openai`,
+`runic-anthropic`, `runic-local`, `runic-docling`) with owner
 `jenreh`, repository `runic`, workflow `05_publish_to_pypi.yml`, environment `pypi`.
 
 Releases push to `main` directly, so they need the bypass of the branch ruleset.

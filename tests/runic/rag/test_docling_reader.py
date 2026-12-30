@@ -38,7 +38,7 @@ from runic.rag.core.domain import LayoutItem
 from runic.rag.core.exceptions import ConfigError, ReadingError
 from runic.rag.documents.layout import parsed_document
 from runic.rag.documents.parsing import read_document
-from runic.rag.documents.readers import DoclingReader, DoclingSettings
+from runic_docling import DoclingReader, DoclingSettings
 from tests.runic.rag.pdf_files import write_pdf
 
 

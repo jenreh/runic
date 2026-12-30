@@ -7,7 +7,7 @@ the single most impactful lever in Graph-RAG quality: **the ontology**.
 What it shows
 -------------
 1. Reading a page range of a large PDF with Docling
-   (:class:`~runic.rag.DoclingSettings`), with its headings and tables.
+   (:class:`~runic_docling.DoclingSettings`), with its headings and tables.
 2. Keeping a run *cheap and bounded* with a :class:`~runic.rag.config.RagSettings`
    cost budget (``max_llm_calls`` / ``max_tokens``) that the ingestion service
    turns into a :class:`~runic.rag.concurrency.BudgetGuard`.
@@ -25,11 +25,11 @@ What it shows
 
 Running it
 ----------
-Requires ``OPENAI_API_KEY`` (the default OpenAI provider) and a reachable
-FalkorDB::
+Requires the provider ``openai`` with its key and a reachable FalkorDB::
 
     docker compose -f docker-compose.test.yml up -d falkordb
     export OPENAI_API_KEY=sk-...           # or put it in .env
+    export RUNIC_RAG_LLM__PROVIDER=openai RUNIC_RAG_EMBEDDING__PROVIDER=openai
     uv run python examples/rag/04_manager_magazin_pdf.py
 
 Cost is bounded by default: only a small page slice is ingested (see ``PAGE_*``)
@@ -54,14 +54,13 @@ from dotenv import load_dotenv
 
 from runic.ogm.driver.factory import create_driver
 from runic.rag import (
-    DoclingReader,
-    DoclingSettings,
     GraphRAG,
     Ontology,
     RagSettings,
     load_settings,
 )
 from runic.rag.adapters.documents import read_document
+from runic_docling import DoclingReader, DoclingSettings
 
 if TYPE_CHECKING:
     from runic.ogm.driver import GraphDriver

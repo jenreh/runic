@@ -31,8 +31,7 @@ CHUNKS = {
 @pytest.fixture
 def store(graph_driver: Any, tmp_path: Any) -> GraphStore:
     settings = RagSettings(
-        embedding={"dim": 16, "api_key": "sk-test"},
-        llm={"api_key": "sk-test"},
+        embedding={"dim": 16},
         cache_dir=str(tmp_path),
         **rag_connection(graph_driver),
     )
@@ -54,9 +53,7 @@ def store(graph_driver: Any, tmp_path: Any) -> GraphStore:
 
 
 def _retriever(store: GraphStore, **changes: Any) -> ChunkRetriever:
-    settings = RagSettings(
-        **grouped(embedding_dim=16, openai_api_key="sk-test", **changes)
-    )
+    settings = RagSettings(**grouped(embedding_dim=16, **changes))
     return ChunkRetriever(store, FakeEmbedder(16), settings)
 
 
@@ -177,9 +174,7 @@ def test_a_question_is_embedded_once(store: GraphStore) -> None:
             asked.append(text)
             return super().embed(text)
 
-    settings = RagSettings(
-        embedding={"dim": 16, "api_key": "sk-test"}, llm={"api_key": "sk-test"}
-    )
+    settings = RagSettings(embedding={"dim": 16})
     search = ChunkRetriever(store, Counting(16), settings)
     for source in ("pump.md", "fan.md"):
         search.retrieve("housing", top_k=2, only={"source": source})

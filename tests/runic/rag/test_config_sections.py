@@ -13,12 +13,13 @@ from runic.rag.core.config import (
     DatabaseSettings,
     EmbeddingSettings,
     LLMSettings,
-    ModelSettings,
     RagSettings,
     load_settings,
     reveal_secret,
 )
 from runic.rag.core.exceptions import ConfigError
+from runic_anthropic import AnthropicSettings
+from runic_openai import OllamaSettings, OpenAISettings
 
 pytestmark = pytest.mark.usefixtures("clean_rag_env")
 
@@ -27,8 +28,8 @@ def test_the_models_and_the_database_are_generic() -> None:
     settings = RagSettings()
 
     assert isinstance(settings, BaseConfig)
-    assert isinstance(settings.llm, ModelSettings)
-    assert isinstance(settings.embedding, ModelSettings)
+    assert isinstance(settings.llm, LLMSettings)
+    assert isinstance(settings.embedding, EmbeddingSettings)
     assert isinstance(settings.database, DatabaseSettings)
     assert (settings.llm.model, settings.embedding.dim) == ("gpt-5.4-nano", 1536)
 
@@ -37,7 +38,6 @@ def test_the_models_and_the_database_are_generic() -> None:
     ("variable", "value", "read"),
     [
         ("RUNIC_RAG_LLM__MODEL", "m", lambda s: s.llm.model),
-        ("RUNIC_RAG_LLM__BASE_URL", "http://x", lambda s: s.llm.base_url),
         ("RUNIC_RAG_EMBEDDING__BATCH_SIZE", "7", lambda s: s.embedding.batch_size),
         ("RUNIC_RAG_DATABASE__GRAPH", "g", lambda s: s.database.graph),
         ("RUNIC_RAG_CHUNKING__SIZE", "9", lambda s: s.chunking.size),
@@ -70,27 +70,28 @@ def test_a_variable_reaches_its_field(  # noqa: PLR0917 - parametrized
 
 
 @pytest.mark.parametrize(
-    ("provider", "variable"),
-    [("openai", "OPENAI_API_KEY"), ("anthropic", "ANTHROPIC_API_KEY")],
+    ("section", "variable", "own"),
+    [
+        (OpenAISettings, "OPENAI_API_KEY", "RUNIC_OPENAI_API_KEY"),
+        (AnthropicSettings, "ANTHROPIC_API_KEY", "RUNIC_ANTHROPIC_API_KEY"),
+    ],
 )
-def test_the_key_of_the_provider_is_the_default(
-    monkeypatch: pytest.MonkeyPatch, provider: str, variable: str
+def test_the_key_of_the_client_is_the_default(
+    monkeypatch: pytest.MonkeyPatch,
+    section: type[OpenAISettings | AnthropicSettings],
+    variable: str,
+    own: str,
 ) -> None:
-    monkeypatch.setenv(variable, "from-provider")
-
-    assert (
-        reveal_secret(LLMSettings.model_validate({"provider": provider}).api_key)
-        == "from-provider"
-    )
-    given = LLMSettings.model_validate({"provider": provider, "api_key": "given"})
-    assert reveal_secret(given.api_key) == "given"
+    monkeypatch.setenv(variable, "of-the-client")
+    assert reveal_secret(section().api_key) == "of-the-client"
+    monkeypatch.setenv(own, "own")
+    assert reveal_secret(section().api_key) == "own"
 
 
 def test_ollama_reads_its_address(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert OllamaSettings().base_url == "http://localhost:11434/v1"
     monkeypatch.setenv("OLLAMA_BASE_URL", "http://ollama:1/v1")
-
-    assert EmbeddingSettings(provider="ollama").base_url == "http://ollama:1/v1"
-    assert EmbeddingSettings().base_url is None
+    assert OllamaSettings().base_url == "http://ollama:1/v1"
 
 
 def test_a_given_value_is_merged_with_the_environment(
@@ -103,20 +104,11 @@ def test_a_given_value_is_merged_with_the_environment(
     assert (database.host, database.graph) == ("graph.internal", "mine")
 
 
-def test_a_given_embedding_object_is_not_changed_for_claude() -> None:
-    embedding = EmbeddingSettings()
-
-    settings = RagSettings(llm={"provider": "anthropic"}, embedding=embedding)
-
-    assert settings.embedding.provider == "sentence-transformers"
-    assert embedding.provider == "openai"
-
-
 @pytest.mark.parametrize(
     ("old", "new"),
     [
         ("llm_provider", r"llm\.provider"),
-        ("openai_api_key", r"llm\.api_key"),
+        ("openai_api_key", "RUNIC_OPENAI_API_KEY"),
         ("falkordb_graph", r"database\.graph"),
         ("backend", r"database\.backend"),
         ("top_k", r"retrieval\.top_k"),
@@ -272,23 +264,6 @@ def test_an_address_without_a_port_takes_the_one_of_the_settings(
     given: dict[str, Any], port: int
 ) -> None:
     assert DatabaseSettings(**given).address()[1] == port
-
-
-@pytest.mark.parametrize(
-    "old", ["openai_api_key", "openai_base_url", "ollama_base_url"]
-)
-def test_an_old_name_of_both_models_is_refused_with_both_places(
-    monkeypatch: pytest.MonkeyPatch, old: str
-) -> None:
-    field = old.partition("_")[2]
-    monkeypatch.setenv(f"RUNIC_RAG_{old.upper()}", "x")
-
-    with pytest.raises(ConfigError) as error:
-        RagSettings()
-
-    for group in ("llm", "embedding"):
-        assert f"{group}.{field}" in str(error.value)
-        assert f"RUNIC_RAG_{group.upper()}__{field.upper()}" in str(error.value)
 
 
 def test_each_of_several_env_files_is_read_and_checked(tmp_path: Path) -> None:

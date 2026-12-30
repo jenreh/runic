@@ -23,8 +23,7 @@ pytestmark = pytest.mark.integration
 @pytest.fixture
 def built(graph_driver: Any, tmp_path: Path) -> tuple[IngestionService, GraphStore]:
     settings = RagSettings(
-        embedding={"dim": 16, "api_key": "sk-test"},
-        llm={"api_key": "sk-test"},
+        embedding={"dim": 16},
         cache_dir=str(tmp_path / "cache"),
         chunking={"size": 40, "overlap": 0},
         **rag_connection(graph_driver),

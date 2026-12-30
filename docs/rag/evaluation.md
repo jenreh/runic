@@ -11,9 +11,10 @@ The retrieval and answer metrics are **LLM-judged**: a judge model reads the que
 Evaluation reuses the same ingest-then-query loop as the rest of the SDK, plus deepeval and a judge LLM.
 
 ```bash
-uv add "runic-py[graphrag-openai,falkordb]"   # SDK + FalkorDB driver
+uv add runic-rag runic-openai runic-docling "runic-py[falkordb]"   # SDK + FalkorDB driver
 docker run -p 6379:6379 falkordb/falkordb   # a running graph
 export OPENAI_API_KEY=sk-...                 # or put it in .env
+export RUNIC_RAG_LLM__PROVIDER=openai RUNIC_RAG_EMBEDDING__PROVIDER=openai
 ```
 
 deepeval is **not** a runtime dependency of `runic.rag` — it ships as a dev dependency (`deepeval==4.0.6`) so it is on the path when you run examples and tests with `uv run`. The LLM-judged metrics need a judge model:

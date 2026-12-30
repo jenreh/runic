@@ -2,8 +2,8 @@
 type: adr
 title: "0020. A content layer of documents, sections, pages and chunks"
 sources:
-  - runic/rag/documents/content.py
-  - runic/rag/graph/content.py
+  - packages/runic-rag/runic/rag/documents/content.py
+  - packages/runic-rag/runic/rag/graph/content.py
 ---
 
 # 0020. A content layer of documents, sections, pages and chunks

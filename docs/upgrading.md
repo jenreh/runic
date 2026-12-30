@@ -22,7 +22,7 @@ changes only affect `runic.rag`, except the last one.
 | Documents that refer to each other, very large chunks, or a store of your own | [References and wider hits](#after-0110-references-in-the-text) |
 | Graphs with documents, or a chunker of your own | [Paragraphs, tables and figures](#after-0110-paragraphs-tables-and-figures-are-nodes) |
 | Neo4j or Memgraph with `runic.rag` | [The address decides about TLS](#after-0110-the-address-decides-about-tls) |
-| `runic-rag-docling`, PDF files, or a reader of your own | [Docling is a part of runic](#after-0110-docling-is-a-part-of-runic) |
+| `runic.rag`, `runic-rag-docling`, PDF files, or a reader of your own | [Graph-RAG comes in separate packages](#after-0110-graph-rag-comes-in-separate-packages) |
 | Imports of modules below `runic.rag` | [One package per feature](#after-0110-runicrag-has-one-package-per-feature) |
 | Two model classes with the same labels | [The class of a loaded node](#the-class-of-a-loaded-node) |
 
@@ -241,16 +241,56 @@ What you have to do:
 Nothing changes for a driver that you create yourself with `create_driver()`. But `GraphStore`
 opens a second connection for the indexes from the settings, so the address there must fit too.
 
-## After 0.11.0: Docling is a part of runic
+## After 0.11.0: Graph-RAG comes in separate packages
 
-runic now reads PDF, Office, HTML and Markdown files with Docling. You no longer need the
+`runic.rag` is now the package `runic-rag`, and the models and the file reader have
+packages of their own. The extras `graphrag*` of `runic-py` are gone. Imports from
+`runic.rag` stay the same, except for the classes that moved into one of these packages.
+
+| Before | Now |
+| --- | --- |
+| `runic-py[graphrag]` | `runic-rag`, `runic-docling` |
+| `runic-py[graphrag-openai]` | `runic-rag`, `runic-openai`, `runic-docling` |
+| `runic-py[graphrag-anthropic]` | `runic-rag`, `runic-local`, `runic-anthropic`, `runic-docling` |
+| `runic-py[graphrag-local-embeddings]` | `runic-rag`, `runic-local` |
+| `runic-py[graphrag-tables]` | `runic-rag[tables]` |
+
+Remove the old extras from your requirements. Pip only warns about an extra that does not
+exist, so an old line installs no Graph-RAG at all. Leave out `runic-docling` if you only
+ingest plain text. The extras for the backends, such as `runic-py[falkordb]`, stay.
+
+Import these classes from their package. `runic.rag` and `runic.rag.adapters` no longer have
+them:
+
+| Class | Import it from |
+| --- | --- |
+| `OpenAIEmbedder`, `OllamaEmbedder` | `runic_openai` |
+| `SentenceTransformerEmbedder`, `CrossEncoderReranker` | `runic_local` |
+| `DoclingReader`, `DoclingSettings` | `runic_docling` |
+
+Each package also has a configuration of its own for its key and address, see
+[Settings of the providers](./rag/configuration.md#settings-of-the-providers). What you have
+to do:
+
+- **Set both providers.** `RUNIC_RAG_LLM__PROVIDER` and `RUNIC_RAG_EMBEDDING__PROVIDER` have no
+  default any more. If you used the defaults, set both to `openai`. With `anthropic`, runic no
+  longer chooses the embedder either, so set `RUNIC_RAG_EMBEDDING__PROVIDER` to
+  `sentence-transformers` to keep your vectors.
+- For Ollama, set `RUNIC_RAG_LLM__MODEL`, `RUNIC_RAG_EMBEDDING__MODEL` and
+  `RUNIC_RAG_EMBEDDING__DIM`. runic stops with a `ConfigError` if one is missing.
+- An embedder that you create yourself takes the settings of the embedding, not all of them:
+  `OpenAIEmbedder(settings.embedding)`.
+- If you pass an embedder of your own and choose no provider, set `RUNIC_RAG_EMBEDDING__DIM` to
+  its dimension.
+
+runic now reads PDF, Office, HTML and Markdown files with Docling, which replaces the
 add-on `runic-rag-docling`. See [Reading documents](./rag/docling.md) for the settings.
 
 | Before | Now |
 | --- | --- |
-| package `runic-rag-docling` | Remove it. The extra `graphrag` of `runic-py` includes Docling. |
+| package `runic-rag-docling` | Remove it and install `runic-docling`. |
 | `build_graphrag(settings, docling_settings)` | `GraphRAG.with_defaults(settings=settings, reader=DoclingReader(docling_settings))` |
-| `DoclingChunker`, `DoclingParser` | `DoclingReader` from `runic.rag` |
+| `DoclingChunker`, `DoclingParser` | `DoclingReader` from `runic_docling` |
 | ports `DocumentParser`, `DocumentChunker` and `PdfReader` | [`DocumentReader`](./rag/custom-ports.md#example-a-reader-for-a-cloud-service) |
 | arguments `document_parser=`, `document_chunker=` and `pdf_reader=` | `reader=` |
 | `load_pdf()`, `load_pdf_pages()` | `ingest_document()`, with [`page_range`](./rag/ingestion.md#reading-a-part-of-a-pdf) for some pages |
@@ -258,9 +298,8 @@ add-on `runic-rag-docling`. See [Reading documents](./rag/docling.md) for the se
 | `RUNIC_RAG_PDF_BACKEND`, extra `graphrag-pymupdf` | Remove them. runic stops if the setting is still there. |
 | `RUNIC_DOCLING_MAX_TOKENS`, `RUNIC_DOCLING_TOKENIZER`, `RUNIC_DOCLING_MERGE_PEERS` | Remove them, they have no effect. runic cuts the chunks itself, see `RUNIC_RAG_CHUNKING__SIZE`. |
 
-- The installation is larger, because Docling needs `torch`. On Linux this can be several
-  gigabytes, see [Models for PDF files](./rag/docling.md#models-for-pdf-files). `runic-py`
-  without a Graph-RAG extra stays small.
+- `runic-docling` needs `torch`. On Linux this can be several gigabytes, see
+  [Models for PDF files](./rag/docling.md#models-for-pdf-files).
 - Docling downloads its models when you read the first PDF.
 - runic now finds the headings, tables and captions of a file, so the text of the chunks
   changes. The next ingestion of a PDF, Office, HTML or Markdown file replaces its old chunks
@@ -276,13 +315,16 @@ add-on `runic-rag-docling`. See [Reading documents](./rag/docling.md) for the se
 and holds one object for each concern, see
 [Groups of settings](./rag/configuration.md#groups-of-settings). **The names of the
 variables and of the attributes change.** A variable is `RUNIC_RAG_<GROUP>__<FIELD>`,
-with two underscores. `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and `OLLAMA_BASE_URL` stay.
+with two underscores. `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and
+`OLLAMA_BASE_URL` stay.
 
 | Before | Now | Variable now |
 | --- | --- | --- |
 | `llm_provider`, `llm_model` | `llm.provider`, `llm.model` | `RUNIC_RAG_LLM__MODEL` |
 | `embedding_dim`, `embed_batch_size` | `embedding.dim`, `embedding.batch_size` | `RUNIC_RAG_EMBEDDING__DIM` |
-| `openai_api_key`, `openai_base_url`, `anthropic_api_key`, `ollama_base_url` | `llm.api_key`, `llm.base_url`, and the same in `embedding` | `RUNIC_RAG_LLM__API_KEY` |
+| `openai_api_key`, `openai_base_url` | `api_key`, `base_url` of `OpenAISettings` in `runic_openai` | `RUNIC_OPENAI_API_KEY` |
+| `ollama_base_url` | `base_url` of `OllamaSettings` in `runic_openai` | `RUNIC_OLLAMA_BASE_URL` |
+| `anthropic_api_key` | `api_key` of `AnthropicSettings` in `runic_anthropic` | `RUNIC_ANTHROPIC_API_KEY` |
 | `backend` | `database.backend` | `RUNIC_RAG_DATABASE__BACKEND` |
 | `falkordb_graph`, `neo4j_uri`, … | `database.graph`, `database.uri`, … | `RUNIC_RAG_DATABASE__GRAPH` |
 | `neptune_endpoint`, `neptune_analytics_graph_id` | `database.host`, `database.graph` | `RUNIC_RAG_DATABASE__HOST` |
@@ -295,10 +337,8 @@ with two underscores. `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and `OLLAMA_BASE_URL
 What you have to do:
 
 - Rename the variables in `.env`, in `.env` files of your deployment and in the shell.
-  An old name raises a `ConfigError` that names the new one, or both new ones if the chat
-  model and the embedder shared the setting.
+  An old name raises a `ConfigError` that names the new one.
 - In Python, give a mapping for a group, e.g. `RagSettings(llm={"provider": "ollama"})`.
-- If you changed the address of OpenAI or Ollama, set it for `llm` and for `embedding`.
 - `.env` now wins over the variables of the shell, see
   [Configuration](./rag/configuration.md). `PYTHON_DOTENV_DISABLED=1` turns that off.
 

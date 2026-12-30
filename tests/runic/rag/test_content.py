@@ -38,7 +38,7 @@ Use oil B.
 
 
 def _settings(**changes: object) -> RagSettings:
-    return RagSettings(**grouped(openai_api_key="sk-test", **changes))
+    return RagSettings(**grouped(**changes))
 
 
 def _document(*blocks: Block, source: str = "pump.pdf") -> ParsedDocument:

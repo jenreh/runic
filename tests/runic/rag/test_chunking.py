@@ -15,8 +15,6 @@ from runic.rag.documents.chunking import ParagraphChunker
 def _settings(*, chunk_size: int, chunk_overlap: int) -> RagSettings:
     return RagSettings(
         chunking={"size": chunk_size, "overlap": chunk_overlap},
-        llm={"api_key": "sk-test"},
-        embedding={"api_key": "sk-test"},
     )
 
 

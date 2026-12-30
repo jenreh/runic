@@ -2,7 +2,7 @@
 type: adr
 title: "0036. Cut runic.rag into one package per feature"
 sources:
-  - runic/rag
+  - packages/runic-rag
   - pyproject.toml
 ---
 
@@ -11,7 +11,7 @@ sources:
 ## Status
 <!-- section: status -->
 
-Accepted, 2026-12-30. It keeps the ports of [0002](0002-hexagonal-ports.md) and moves each one to the feature that calls it.
+Accepted, 2026-12-30. It keeps the ports of [0002](0002-hexagonal-ports.md) and moves each one to the feature that calls it. [0037](0037-separate-distributions.md) replaces the part about one distribution.
 
 ## Context
 <!-- section: context -->

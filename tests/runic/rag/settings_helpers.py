@@ -7,13 +7,6 @@ from typing import Any
 from runic.rag.core.config import RagSettings
 from runic.rag.core.config._moved import MOVED
 
-# One account or server for both models, as most tests need it.
-_BOTH_MODELS = {
-    "openai_api_key": "embedding.api_key",
-    "openai_base_url": "embedding.base_url",
-    "ollama_base_url": "embedding.base_url",
-}
-
 
 def grouped(**values: Any) -> dict[str, Any]:
     """Return *values* as arguments of ``RagSettings``, e.g. ``top_k`` in its group."""
@@ -22,12 +15,8 @@ def grouped(**values: Any) -> dict[str, Any]:
         if name not in MOVED:
             arguments[name] = value
             continue
-        places = [MOVED[name]]
-        if name in _BOTH_MODELS:
-            places.append(_BOTH_MODELS[name])
-        for place in places:
-            group, field = place.split(".")
-            arguments.setdefault(group, {})[field] = value
+        group, field = MOVED[name].split(".")
+        arguments.setdefault(group, {})[field] = value
     return arguments
 
 

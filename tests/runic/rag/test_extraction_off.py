@@ -63,8 +63,7 @@ def make(graph_driver: Any, tmp_path: Path) -> Build:
         parts = {k: changes.pop(k) for k in ("extractor",) if k in changes}
         settings = RagSettings(
             _env_file=None,
-            embedding={"dim": 16, "api_key": "sk-test"},
-            llm={"api_key": "sk-test"},
+            embedding={"dim": 16},
             cache_dir=str(tmp_path / "cache"),
             **rag_connection(graph_driver),
             **grouped(**changes),
@@ -214,8 +213,6 @@ def test_a_question_only_searches_the_chunks(build: Build, no_model: None) -> No
 def test_the_default_chunker_and_number_of_chunks(typed: bool) -> None:
     settings = RagSettings(
         _env_file=None,
-        llm={"api_key": "sk-test"},
-        embedding={"api_key": "sk-test"},
         chunking={"size": 700},
     )
     assert settings.retrieval.top_chunks == 20

@@ -2,11 +2,11 @@
 type: adr
 title: "0026. Docling reads documents behind a DocumentReader port"
 sources:
-  - runic/rag/documents/readers
-  - runic/rag/documents/layout.py
-  - runic/rag/core/ports.py
-  - runic/rag/documents/ports.py
-  - runic/rag/retrieval/ports.py
+  - packages/runic-docling
+  - packages/runic-rag/runic/rag/documents/layout.py
+  - packages/runic-rag/runic/rag/core/ports.py
+  - packages/runic-rag/runic/rag/documents/ports.py
+  - packages/runic-rag/runic/rag/retrieval/ports.py
 ---
 
 # 0026. Docling reads documents behind a `DocumentReader` port
@@ -14,7 +14,7 @@ sources:
 ## Status
 <!-- section: status -->
 
-Proposed, 2026-12-29. Implemented on branch `feature/automatic-document-structure` (phase 2 of the structure plan), not merged or released. It replaces decisions of the older Docling concept.
+Proposed, 2026-12-29. Implemented on branch `feature/automatic-document-structure` (phase 2 of the structure plan), not merged or released. It replaces decisions of the older Docling concept. [0037](0037-separate-distributions.md) moved the reader into `runic-docling`, so the `graphrag` extra and the torch install for every user are gone.
 
 ## Context
 <!-- section: context -->

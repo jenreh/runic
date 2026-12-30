@@ -2,8 +2,8 @@
 type: adr
 title: "0015. Concurrency with threads and a rate limiter"
 sources:
-  - runic/rag/core/concurrency.py
-  - runic/rag/ingestion/service.py
+  - packages/runic-rag/runic/rag/core/concurrency.py
+  - packages/runic-rag/runic/rag/ingestion/service.py
 ---
 
 # 0015. Concurrency with threads and a rate limiter

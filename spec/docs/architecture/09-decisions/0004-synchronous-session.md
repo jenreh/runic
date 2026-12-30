@@ -2,7 +2,7 @@
 type: adr
 title: "0004. Use the synchronous session only"
 sources:
-  - runic/rag
+  - packages/runic-rag/runic/rag
 ---
 
 # 0004. Use the synchronous session only

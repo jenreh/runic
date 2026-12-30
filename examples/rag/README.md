@@ -12,10 +12,11 @@ the concept spec: [`spec/10-rag-concept.md`](../../spec/10-rag-concept.md).
 
 ## Prerequisites
 
-1. **An OpenAI API key.** Extraction, embedding, and answer synthesis call the
-   OpenAI API by default. Put it in your shell or in a `.env` at the repo root:
+1. **A provider and its key.** The examples are written for OpenAI. Put the variables
+   in your shell or in a `.env` at the repo root:
 
    ```bash
+   export RUNIC_RAG_LLM__PROVIDER=openai RUNIC_RAG_EMBEDDING__PROVIDER=openai
    export OPENAI_API_KEY=sk-...
    # or:  cp .env.example .env   &&   edit .env
    ```
@@ -45,6 +46,7 @@ Configuration is driven by `RUNIC_RAG_*` environment variables (see
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
+| `RUNIC_RAG_LLM__PROVIDER`, `RUNIC_RAG_EMBEDDING__PROVIDER` | The providers, by the names of installed plugins | none |
 | `RUNIC_RAG_LLM__MODEL` | Chat model for extraction + synthesis | `gpt-5.4-nano` |
 | `RUNIC_RAG_EMBEDDING__MODEL` | Embedding model | `text-embedding-3-small` |
 | `RUNIC_RAG_EMBEDDING__DIM` | Embedding dimension (must match the model) | `1536` |
@@ -57,8 +59,8 @@ Configuration is driven by `RUNIC_RAG_*` environment variables (see
 > **Optional local mode.** Set `RUNIC_RAG_LLM__PROVIDER=ollama` **and**
 > `RUNIC_RAG_EMBEDDING__PROVIDER=ollama` (plus `RUNIC_RAG_EMBEDDING__MODEL`/`_DIM`
 > for a local embedder, e.g. `nomic-embed-text` / `768`) to run fully offline
-> against an Ollama endpoint — no OpenAI key required. Embeddings default to
-> OpenAI, so the embedding provider must be switched too. See `.env.example`.
+> against an Ollama endpoint — no OpenAI key required. The two providers are
+> independent, so set both. See `.env.example`.
 
 ---
 

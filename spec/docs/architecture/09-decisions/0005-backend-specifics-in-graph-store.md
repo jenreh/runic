@@ -2,8 +2,8 @@
 type: adr
 title: "0005. Keep backend specifics in the graph store"
 sources:
-  - runic/rag/graph/store.py
-  - runic/rag/graph/dialects.py
+  - packages/runic-rag/runic/rag/graph/store.py
+  - packages/runic-rag/runic/rag/graph/dialects.py
 ---
 
 # 0005. Keep backend specifics in the graph store

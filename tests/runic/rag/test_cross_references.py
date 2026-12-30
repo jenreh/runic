@@ -191,8 +191,7 @@ def test_references_are_written_with_their_quote(
 ) -> None:
     settings = RagSettings(
         _env_file=None,
-        embedding={"dim": 16, "api_key": "sk-test"},
-        llm={"api_key": "sk-test"},
+        embedding={"dim": 16},
         cache_dir=str(tmp_path / "cache"),
         **rag_connection(graph_driver),
     )

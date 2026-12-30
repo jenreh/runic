@@ -335,7 +335,8 @@ The full runnable version is
 To keep a run cheap, read only some pages of a large PDF. The reader has an option for it:
 
 ```python
-from runic.rag import DoclingReader, DoclingSettings, GraphRAG, RagSettings
+from runic.rag import GraphRAG, RagSettings
+from runic_docling import DoclingReader, DoclingSettings
 
 reader = DoclingReader(DoclingSettings(page_range=(1, 8)))
 rag = GraphRAG.with_defaults(settings=RagSettings(), reader=reader)

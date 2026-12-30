@@ -2,7 +2,7 @@
 type: adr
 title: "0021. Search chunks directly in every mode"
 sources:
-  - runic/rag/retrieval/service.py
+  - packages/runic-rag/runic/rag/retrieval/service.py
 ---
 
 # 0021. Search chunks directly in every mode

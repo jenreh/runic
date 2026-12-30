@@ -2,10 +2,10 @@
 type: adr
 title: "0010. Use Pydantic AI for model calls"
 sources:
-  - runic/rag/documents
-  - runic/rag/extraction
-  - runic/rag/ingestion
-  - runic/rag/retrieval
+  - packages/runic-rag/runic/rag/documents
+  - packages/runic-rag/runic/rag/extraction
+  - packages/runic-rag/runic/rag/ingestion
+  - packages/runic-rag/runic/rag/retrieval
 ---
 
 # 0010. Use Pydantic AI for model calls

@@ -201,8 +201,7 @@ def build(graph_driver: Any, tmp_path: Path) -> Build:
         }
         settings = RagSettings(
             _env_file=None,
-            embedding={"dim": 16, "api_key": "sk-test"},
-            llm={"api_key": "sk-test"},
+            embedding={"dim": 16},
             cache_dir=str(tmp_path / "cache"),
             chunker={"size": 400},
             retrieval={**one_hit, **changes},

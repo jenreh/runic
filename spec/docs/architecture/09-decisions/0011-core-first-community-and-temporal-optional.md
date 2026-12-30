@@ -2,7 +2,7 @@
 type: adr
 title: "0011. Build the core first, community and temporal features later"
 sources:
-  - runic/rag
+  - packages/runic-rag/runic/rag
 ---
 
 # 0011. Build the core first, community and temporal features later

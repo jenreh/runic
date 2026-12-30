@@ -162,8 +162,7 @@ class _Echo:
 @pytest.fixture
 def ask(graph_driver: Any, tmp_path: Path) -> Callable[..., Answer]:
     settings = RagSettings(
-        embedding={"dim": 16, "api_key": "sk-test"},
-        llm={"api_key": "sk-test"},
+        embedding={"dim": 16},
         cache_dir=str(tmp_path),
         **rag_connection(graph_driver),
     )
@@ -520,8 +519,7 @@ def test_the_list_mode_needs_an_ontology_file(
     graph_driver: Any, tmp_path: Path
 ) -> None:
     settings = RagSettings(
-        embedding={"dim": 16, "api_key": "sk-test"},
-        llm={"api_key": "sk-test"},
+        embedding={"dim": 16},
         cache_dir=str(tmp_path),
         **rag_connection(graph_driver),
     )

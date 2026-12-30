@@ -14,7 +14,7 @@ import runic.rag
 
 _CODE = {
     path.name: path.read_text(encoding="utf-8")
-    for path in Path(runic.rag.__file__).parent.rglob("*.py")
+    for path in Path(runic.rag.__path__[0]).rglob("*.py")
 }
 
 

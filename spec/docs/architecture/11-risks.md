@@ -2,7 +2,7 @@
 title: Risks and open checks
 sources:
   - spec/15-rag-document-structure-implementation-plan.md
-  - runic/rag
+  - packages/runic-rag/runic/rag
   - .github/workflows/01_ci.yml
 ---
 
@@ -17,7 +17,7 @@ sources:
 | An application ignores `report.complete` | A document can stay in the graph without the facts of its failed chunks. `find_gaps()` counts them. | [0028](09-decisions/0028-extraction-reports-failed-chunks.md) |
 | Brute-force search on five backends | Search time and memory grow with the graph. | [Portability](08-backend-portability.md#rag-search-paths) |
 | Live schema reading only on FalkorDB and RelateDB | Autogenerate on other backends produces a full create script. | [Limitations](https://runic.rehpoehler.de/en/latest/migration/limitations.html) |
-| `Docling` and torch are part of the `graphrag` extra on this branch | Larger installs, several gigabytes on Linux. | [0026](09-decisions/0026-docling-behind-document-reader.md) |
+| `runic-docling` installs Docling and torch | Larger installs, several gigabytes on Linux. | [0026](09-decisions/0026-docling-behind-document-reader.md), [0037](09-decisions/0037-separate-distributions.md) |
 | The grey band of entity resolution is never merged | No model judge is shipped although the setting exists. | [0014](09-decisions/0014-two-stage-entity-resolution.md) |
 
 ## Not verified

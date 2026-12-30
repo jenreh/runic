@@ -12,21 +12,29 @@ graph store you change only the settings or the driver — see
 ## Installation
 
 ```bash
-uv add "runic-py[graphrag-openai,falkordb]"   # or: pip install "runic-py[graphrag-openai,falkordb]"
+uv add runic-rag runic-openai runic-docling "runic-py[falkordb]"   # or: pip install with the same names
 ```
 
-The `graphrag-openai` extra pulls in the LLM, embedding, and document-parsing
-dependencies; `falkordb` adds the backend driver (swap for `neo4j` to target
-Neo4j instead). Start a local FalkorDB instance for this example:
+| Package | What it adds |
+| --- | --- |
+| `runic-rag` | The pipeline, imported as `runic.rag` |
+| `runic-openai` | The models of OpenAI and Ollama. For Claude, take `runic-anthropic` |
+| `runic-local` | Embeddings on your own machine, e.g. for Claude. Not needed with OpenAI |
+| `runic-docling` | Reading PDF, Office, HTML and Markdown files. Plain text needs no reader |
+| `runic-py[falkordb]` | The driver of the database. Take `neo4j` to use Neo4j instead |
+
+Start a local FalkorDB instance for this example:
 
 ```bash
 docker run -p 6379:6379 falkordb/falkordb
 ```
 
-`runic.rag` calls OpenAI for extraction, embeddings, and answer synthesis by
-default, so set your key — either export it or drop it in a local `.env`:
+Choose the provider of the chat model and of the embeddings, and set the key. Export the
+variables or put them in a local `.env`:
 
 ```bash
+export RUNIC_RAG_LLM__PROVIDER=openai
+export RUNIC_RAG_EMBEDDING__PROVIDER=openai
 export OPENAI_API_KEY=sk-...
 ```
 
@@ -53,7 +61,7 @@ rag = GraphRAG.with_defaults(
 ```
 
 `with_defaults()` wires the full production adapter stack — block chunker,
-pydantic-ai extractor, OpenAI embedder, two-stage resolver, the retrievers, RRF
+pydantic-ai extractor, the embedder of your provider, two-stage resolver, the retrievers, RRF
 reranker, and synthesizer — from your settings. Because you did not pass a
 driver, it builds the FalkorDB driver itself from `settings.database.backend`.
 `Ontology.default()` provides the generic entity types `Person`,
@@ -70,7 +78,7 @@ rag.bootstrap_schema()
 ```
 
 This creates the entity types and indexes — including the vector index, sized to
-the real `embedding.dim` (1536 for the default `text-embedding-3-small`). It is
+the real `embedding.dim` (1536 for `text-embedding-3-small`, the default of `openai`). It is
 idempotent, so it is safe to call on every startup.
 
 ::: warning

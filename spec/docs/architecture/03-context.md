@@ -2,7 +2,7 @@
 type: context
 sources:
   - runic/ogm/driver
-  - runic/rag/core/config
+  - packages/runic-rag/runic/rag/core/config
   - pyproject.toml
 ---
 

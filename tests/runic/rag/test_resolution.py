@@ -66,7 +66,6 @@ def _settings(**overrides: object) -> RagSettings:
     """Settings with deterministic resolution thresholds for unit tests."""
     base: dict[str, object] = {
         "embedding_dim": 16,
-        "openai_api_key": "sk-test",
         "resolve_threshold": 0.92,
         "tiebreak_low": 0.82,
         "tiebreak_high": 0.92,
