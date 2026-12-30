@@ -154,6 +154,16 @@ def test_variables_of_other_programs_are_left_alone(tmp_path: Path) -> None:
             {"host": "localhost", "port": 6379, "graph": "runic_rag"},
         ),
         (
+            {"username": "u", "password": "pw"},
+            {
+                "host": "localhost",
+                "port": 6379,
+                "graph": "runic_rag",
+                "username": "u",
+                "password": "pw",
+            },
+        ),
+        (
             {"backend": "neo4j", "uri": "bolt+s://db:7000", "password": "pw"},
             {
                 "host": "db",
@@ -189,6 +199,76 @@ def test_the_database_says_how_to_connect(
     given: dict[str, Any], expected: dict[str, Any]
 ) -> None:
     assert DatabaseSettings(**given).connection() == expected
+
+
+@pytest.mark.parametrize(
+    ("host", "encrypted"),
+    [
+        (None, False),
+        ("localhost", False),
+        ("LOCALHOST", False),
+        ("127.0.0.1", False),
+        ("::1", False),
+        ("db.example.com", True),
+    ],
+)
+def test_a_neo4j_host_on_another_computer_needs_tls(
+    host: str | None, encrypted: bool
+) -> None:
+    connection = DatabaseSettings(backend="neo4j", host=host).connection()
+
+    assert connection["encrypted"] is encrypted
+
+
+def test_a_host_of_memgraph_connects_without_tls() -> None:
+    connection = DatabaseSettings(backend="memgraph", host="db.internal").connection()
+
+    assert connection["encrypted"] is False
+
+
+@pytest.mark.parametrize(
+    ("given", "port"),
+    [
+        ({"backend": "neptune", "uri": "bolt://n.example.com"}, 8182),
+        ({"backend": "falkordb", "uri": "redis://db"}, 6379),
+        ({"backend": "neo4j", "uri": "bolt://db"}, 7687),
+        ({"backend": "neo4j", "uri": "bolt://db", "port": 7999}, 7999),
+        ({"backend": "neo4j", "uri": "bolt://db:7000", "port": 7999}, 7000),
+    ],
+)
+def test_an_address_without_a_port_takes_the_one_of_the_settings(
+    given: dict[str, Any], port: int
+) -> None:
+    assert DatabaseSettings(**given).address()[1] == port
+
+
+@pytest.mark.parametrize(
+    "old", ["openai_api_key", "openai_base_url", "ollama_base_url"]
+)
+def test_an_old_name_of_both_models_is_refused_with_both_places(
+    monkeypatch: pytest.MonkeyPatch, old: str
+) -> None:
+    field = old.partition("_")[2]
+    monkeypatch.setenv(f"RUNIC_RAG_{old.upper()}", "x")
+
+    with pytest.raises(ConfigError) as error:
+        RagSettings()
+
+    for group in ("llm", "embedding"):
+        assert f"{group}.{field}" in str(error.value)
+        assert f"RUNIC_RAG_{group.upper()}__{field.upper()}" in str(error.value)
+
+
+def test_each_of_several_env_files_is_read_and_checked(tmp_path: Path) -> None:
+    first, second = tmp_path / ".env", tmp_path / ".env.local"
+    first.write_text("RUNIC_RAG_LLM__MODEL=a\n", encoding="utf-8")
+    second.write_text("RUNIC_RAG_LLM__MODEL=b\n", encoding="utf-8")
+
+    assert RagSettings(_env_file=(first, second)).llm.model == "b"
+
+    second.write_text("RUNIC_RAG_TOP_K=3\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match=r"retrieval\.top_k"):
+        RagSettings(_env_file=(first, second))
 
 
 def test_an_application_can_hold_the_settings_as_a_section() -> None:

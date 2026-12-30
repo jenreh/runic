@@ -95,7 +95,7 @@ The tables list the variables. Their names do not depend on the groups above (th
 | Variable | Meaning | Default |
 | --- | --- | --- |
 | `RUNIC_RAG_LLM__API_KEY`, `RUNIC_RAG_EMBEDDING__API_KEY` | Key of the provider | `OPENAI_API_KEY` for `openai`, `ANTHROPIC_API_KEY` for `anthropic` |
-| `RUNIC_RAG_LLM__BASE_URL`, `RUNIC_RAG_EMBEDDING__BASE_URL` | Address of an OpenAI-compatible server or of Ollama | `OLLAMA_BASE_URL` for `ollama`, else the address of the provider |
+| `RUNIC_RAG_LLM__BASE_URL`, `RUNIC_RAG_EMBEDDING__BASE_URL` | Address of an OpenAI-compatible server, of Ollama or of a gateway for Claude. The chat model and the embedder each need their own one | `OLLAMA_BASE_URL` for `ollama`, else the address of the provider |
 
 ### Database
 
@@ -106,8 +106,8 @@ default of the backend.
 | --- | --- | --- |
 | `RUNIC_RAG_DATABASE__BACKEND` | `falkordb`, `neo4j`, `memgraph`, `arcadedb`, `age`, `neptune`, `neptune_analytics` or `relatedb` | `falkordb` |
 | `RUNIC_RAG_DATABASE__URI` | Address as a URI. `bolt://` and `neo4j://` connect without TLS, `bolt+s://` and `neo4j+s://` with TLS. It wins over host and port | `None` |
-| `RUNIC_RAG_DATABASE__HOST` | Host, for Neptune the endpoint | `localhost` |
-| `RUNIC_RAG_DATABASE__PORT` | Port | FalkorDB `6379`, ArcadeDB `2424`, AGE `5432`, Neptune `8182`, Bolt `7687` |
+| `RUNIC_RAG_DATABASE__HOST` | Host, for Neptune the endpoint. Neo4j connects with TLS, except to this computer | `localhost` |
+| `RUNIC_RAG_DATABASE__PORT` | Port, also for a URI without one | FalkorDB `6379`, ArcadeDB `2424`, AGE `5432`, Neptune `8182`, Bolt `7687` |
 | `RUNIC_RAG_DATABASE__DATABASE` | Database of the server | `neo4j`, `memgraph`, `runic_rag` (ArcadeDB) or `postgres` (AGE) |
 | `RUNIC_RAG_DATABASE__GRAPH` | Graph (FalkorDB, AGE, Neptune), or the graph id of Neptune Analytics | `runic_rag` |
 | `RUNIC_RAG_DATABASE__USERNAME` | User | `relate`, `root` (ArcadeDB), `postgres` (AGE), else empty |
@@ -116,7 +116,8 @@ default of the backend.
 | `RUNIC_RAG_DATABASE__USE_IAM_AUTH` | Sign the requests to Neptune with IAM | `true` |
 
 A Neo4j address without a scheme connects with TLS, and one of Memgraph or RelateDB
-without.
+without. If a Neo4j server on another computer has no TLS, give its address as `bolt://`.
+FalkorDB sends the password without TLS, so only use it in a network that you trust.
 
 ### Ontology
 
@@ -432,7 +433,7 @@ app:
       provider: openai           # openai | anthropic | ollama
       model: gpt-5.4-nano
       api_key: secret:openai-api-key
-      base_url: null             # an OpenAI-compatible server or Ollama
+      base_url: null             # your own server, Ollama or a gateway
 
     embedding:
       provider: openai           # openai | ollama | sentence-transformers

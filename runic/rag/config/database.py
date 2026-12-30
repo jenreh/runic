@@ -40,12 +40,17 @@ _DEFAULTS: dict[str, dict[str, Any]] = {
 }
 
 
+# A connection to these hosts never leaves the computer, so it needs no TLS.
+_LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
 class DatabaseSettings(SettingsSection):
     """The graph database (``RUNIC_RAG_DATABASE__*``).
 
     ``backend`` chooses the database, and a field that is not set takes the default of
     that backend. Give the address as ``uri`` (``bolt+s://host:port`` decides about
-    TLS) or as ``host`` and ``port``. ``database`` is the database of the server, and
+    TLS) or as ``host`` and ``port``, where Neo4j uses TLS if the host is another
+    computer. ``database`` is the database of the server, and
     ``graph`` the graph in it, for Neptune Analytics the graph id. ``region`` and
     ``use_iam_auth`` are for Neptune.
 
@@ -76,7 +81,7 @@ class DatabaseSettings(SettingsSection):
     def address(self) -> tuple[str, int]:
         """Return host and port; ``uri`` wins."""
         if self.uri:
-            return parse_bolt_uri(self.uri)
+            return parse_bolt_uri(self.uri, default_port=self.value("port"))
         return self.host or "localhost", self.value("port")
 
     def connection(self) -> dict[str, Any]:
@@ -93,7 +98,7 @@ class DatabaseSettings(SettingsSection):
             }
         address = {"host": host, "port": port}
         if self.backend == "falkordb":
-            return {**address, "graph": self.value("graph")}
+            return {**address, "graph": self.value("graph"), **self._given_login()}
         login = {
             "database": self.value("database"),
             "username": self.value("username") or "",
@@ -103,6 +108,19 @@ class DatabaseSettings(SettingsSection):
             return {**address, **login}
         if self.backend == "age":
             return {**address, **login, "graph": self.value("graph")}
-        # Neo4j connects with TLS unless the address says otherwise.
-        encrypted = uses_tls(self.uri, unstated=self.backend == "neo4j")
-        return {**address, **login, "encrypted": encrypted}
+        return {**address, **login, "encrypted": self._is_encrypted(host)}
+
+    def _is_encrypted(self, host: str) -> bool:
+        """Return whether a Bolt server is reached with TLS.
+
+        Neo4j uses it unless the address says otherwise or the server is local.
+        """
+        is_neo4j = self.backend == "neo4j"
+        if self.uri:
+            return uses_tls(self.uri, unstated=is_neo4j)
+        return is_neo4j and host.lower() not in _LOCAL_HOSTS
+
+    def _given_login(self) -> dict[str, str]:
+        """Return the username and the password, each only if it is set."""
+        login = {"username": self.username, "password": reveal_secret(self.password)}
+        return {name: value for name, value in login.items() if value}

@@ -4,12 +4,12 @@ Builds a chat model and an :class:`~pydantic_ai.Agent` from
 :class:`~runic.rag.config.RagSettings`. Three providers are supported:
 
 * ``openai`` (default) — uses ``OPENAI_API_KEY`` and the optional
-  ``openai_base_url``.
+  ``llm.base_url``.
 * ``ollama`` — an OpenAI-compatible endpoint reached via
   :class:`~pydantic_ai.providers.openai.OpenAIProvider` configured with
-  ``ollama_base_url`` (default ``http://localhost:11434/v1``).
-* ``anthropic`` — uses ``ANTHROPIC_API_KEY`` and needs the ``anthropic`` package,
-  which the extra ``graphrag-anthropic`` installs.
+  ``llm.base_url`` (default ``http://localhost:11434/v1``).
+* ``anthropic`` — uses ``ANTHROPIC_API_KEY`` and the optional ``llm.base_url``.  It
+  needs the ``anthropic`` package, which the extra ``graphrag-anthropic`` installs.
 
 Verified against pydantic-ai-slim v1.107: ``OpenAIChatModel`` and
 ``OpenAIProvider`` live at the import paths used below.
@@ -78,7 +78,10 @@ def _build_anthropic_model(settings: RagSettings) -> Model:
             "llm.provider='anthropic' needs the anthropic package: "
             "pip install 'runic-py[graphrag-anthropic]'"
         ) from exc
-    provider = AnthropicProvider(api_key=settings.llm.api_key.get_secret_value())
+    provider = AnthropicProvider(
+        api_key=settings.llm.api_key.get_secret_value(),
+        base_url=settings.llm.base_url,
+    )
     return AnthropicModel(settings.llm.model, provider=provider)
 
 

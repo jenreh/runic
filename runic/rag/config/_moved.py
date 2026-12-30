@@ -7,7 +7,7 @@ message.
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from dotenv import dotenv_values
@@ -15,7 +15,9 @@ from dotenv import dotenv_values
 from runic.rag.config._base import PREFIX
 from runic.rag.exceptions import ConfigError
 
-__all__ = ["MOVED", "reject_old_names"]
+__all__ = ["MOVED", "EnvFiles", "reject_old_names"]
+
+type EnvFiles = str | Path | Sequence[str | Path] | None
 
 # Settings that no longer exist, with the reason.
 _REMOVED = {"pdf_backend": "Docling reads PDF files now."}
@@ -100,15 +102,24 @@ MOVED: dict[str, str] = {
 }
 
 
-def reject_old_names(given: Iterable[str], env_file: str | Path | None) -> None:
+# Settings that both models shared. Each model has its own one now.
+_ALSO_MOVED = {
+    "openai_api_key": "embedding.api_key",
+    "openai_base_url": "embedding.base_url",
+    "ollama_base_url": "embedding.base_url",
+}
+
+
+def reject_old_names(given: Iterable[str], env_file: EnvFiles) -> None:
     """Stop if an argument or a variable still has an old name.
 
-    *given* are the argument names, and *env_file* is the ``.env`` file that is read.
+    *given* are the argument names, and *env_file* names the ``.env`` files that are
+    read.
     """
     arguments = set(given)
     variables = {name.upper() for name in os.environ}
-    if env_file is not None:
-        variables |= {name.upper() for name in dotenv_values(env_file)}
+    for file in _each_file(env_file):
+        variables |= {name.upper() for name in dotenv_values(file)}
     for old in (*MOVED, *_REMOVED):
         variable = f"{PREFIX}{old.upper()}"
         if old not in arguments and variable not in variables:
@@ -118,8 +129,19 @@ def reject_old_names(given: Iterable[str], env_file: str | Path | None) -> None:
                 f"The setting {old} no longer exists. {_REMOVED[old]} "
                 f"Remove {variable}."
             )
-        new = MOVED[old]
+        places = [MOVED[old], *filter(None, [_ALSO_MOVED.get(old)])]
         raise ConfigError(
-            f"The setting {old} is now {new}. "
-            f"Use {PREFIX}{new.upper().replace('.', '__')} in place of {variable}."
+            f"The setting {old} is now {' and '.join(places)}. "
+            f"Use {' and '.join(map(_variable, places))} in place of {variable}."
         )
+
+
+def _each_file(env_file: EnvFiles) -> list[str | Path]:
+    if env_file is None:
+        return []
+    return [env_file] if isinstance(env_file, str | Path) else [*env_file]
+
+
+def _variable(place: str) -> str:
+    """Return the variable of a setting, e.g. of ``llm.model``."""
+    return PREFIX + place.upper().replace(".", "__")

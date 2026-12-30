@@ -30,6 +30,19 @@ def test_anthropic_uses_its_own_model_class(monkeypatch: pytest.MonkeyPatch) -> 
     assert model.model_name == "claude-haiku-5-5"
 
 
+def test_anthropic_uses_the_address_of_the_settings() -> None:
+    pytest.importorskip("anthropic")
+    llm = {
+        "provider": "anthropic",
+        "api_key": "k",
+        "base_url": "https://gateway.example.com",
+    }
+
+    model = build_chat_model(RagSettings(llm=llm))
+
+    assert model.base_url == "https://gateway.example.com"
+
+
 def test_anthropic_has_a_model_of_its_own_as_default() -> None:
     assert _settings(llm_provider="anthropic").llm.model == "claude-haiku-5-5"
     assert _settings(llm_provider="openai").llm.model == "gpt-5.4-nano"

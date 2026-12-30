@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
-from pathlib import Path
 from typing import Any, Literal, Self, override
 
 from appkit_commons.configuration.base import BaseConfig
@@ -14,7 +13,7 @@ from pydantic import Field, model_validator
 from pydantic_settings import SettingsConfigDict
 
 from runic.rag.config._base import PREFIX
-from runic.rag.config._moved import reject_old_names
+from runic.rag.config._moved import EnvFiles, reject_old_names
 from runic.rag.config.database import DatabaseSettings
 from runic.rag.config.models import EmbeddingSettings, LLMSettings
 from runic.rag.config.pipeline import (
@@ -70,9 +69,7 @@ class RagSettings(BaseConfig):
 
     def __init__(self, **values: Any) -> None:
         """Refuse old names before they would be ignored."""
-        env_file: str | Path | None = values.get(
-            "_env_file", self.model_config.get("env_file")
-        )
+        env_file: EnvFiles = values.get("_env_file", self.model_config.get("env_file"))
         reject_old_names(values, env_file)
         super().__init__(**values)
 

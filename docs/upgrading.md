@@ -193,6 +193,7 @@ Memgraph without TLS.
 | `bolt://`, `neo4j://`, or no address | with TLS | without TLS | without TLS |
 | `bolt+s://`, `neo4j+s://`, `bolt+ssc://`, `neo4j+ssc://` | with TLS | without TLS | with TLS |
 | only a host, e.g. `db.internal:7687` | with TLS | without TLS | as before |
+| no URI, but `RUNIC_RAG_DATABASE__HOST` | not possible | not possible | Neo4j with TLS, except on this computer; Memgraph without |
 
 What you have to do:
 
@@ -261,7 +262,8 @@ with two underscores. `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and `OLLAMA_BASE_URL
 What you have to do:
 
 - Rename the variables in `.env`, in `.env` files of your deployment and in the shell.
-  An old name raises a `ConfigError` that names the new one.
+  An old name raises a `ConfigError` that names the new one, or both new ones if the chat
+  model and the embedder shared the setting.
 - In Python, give a mapping for a group, e.g. `RagSettings(llm={"provider": "ollama"})`.
 - If you changed the address of OpenAI or Ollama, set it for `llm` and for `embedding`.
 - `.env` now wins over the variables of the shell, see
