@@ -744,7 +744,8 @@ driver = create_driver(
 
 `runic.ogm.driver.falkordb.create_falkordb_driver`
 
-Creates a `FalkorDBDriver`, or an `AsyncFalkorDBDriver` when asked for the
+Takes `host`, `port` and `graph`, and `username` and `password` for a server that asks for
+a login. Creates a `FalkorDBDriver`, or an `AsyncFalkorDBDriver` when asked for the
 async variant.
 
 ### create_neo4j_driver

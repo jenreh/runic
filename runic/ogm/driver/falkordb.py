@@ -204,7 +204,14 @@ class AsyncFalkorDBDriver:
         pass
 
 
-def create_falkordb_driver(host: str, port: int, graph: str) -> FalkorDBDriver:
+def create_falkordb_driver(
+    host: str,
+    port: int,
+    graph: str,
+    *,
+    username: str | None = None,
+    password: str | None = None,
+) -> FalkorDBDriver:
     """Create a :class:`FalkorDBDriver` from connection parameters.
 
     Parameters
@@ -215,8 +222,12 @@ def create_falkordb_driver(host: str, port: int, graph: str) -> FalkorDBDriver:
         FalkorDB port (default Redis port is 6379).
     graph:
         Name of the graph to select.
+    username, password:
+        The login, for a server that asks for one.
     """
     from falkordb import FalkorDB
 
-    db = FalkorDB(host=host, port=port)
+    login = {"username": username, "password": password}
+    given = {name: value for name, value in login.items() if value}
+    db = FalkorDB(host=host, port=port, **given)
     return FalkorDBDriver(db.select_graph(graph), db)
