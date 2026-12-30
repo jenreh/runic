@@ -3,7 +3,7 @@ title: Backend portability
 sources:
   - runic/ogm/driver
   - runic/migrate/adapters
-  - runic/rag/_dialects.py
+  - runic/rag/graph/dialects.py
   - runic/cypher.py
 ---
 
@@ -18,7 +18,7 @@ Which backend can do what is listed in the [feature matrix](https://runic.rehpoe
 | Query execution | `GraphDriver`, optionally `TransactionalGraphDriver` and `AsyncGraphDriver` | Protocol and transactions |
 | Cypher text | `GraphDialect` | Generated ids, type wrappers, vector and fulltext calls, result wrapping |
 | Schema and migrations | `GraphAdapter` and `IndexAdapter` | DDL, version node, snapshots, introspection |
-| RAG search | dialect table in `runic/rag/_dialects.py` | Native vector and fulltext calls, score normalisation |
+| RAG search | dialect table in `runic/rag/graph/dialects.py` | Native vector and fulltext calls, score normalisation |
 
 ## Refusing instead of guessing
 
@@ -26,7 +26,7 @@ A dialect declares only the features it lacks, in `unsupported_features`; anythi
 
 ## RAG search paths
 
-The dialect table in `_dialects.py` holds a native vector and fulltext call per backend, or none. Without one, the store loads all candidates and scores them in memory. [Configuration](https://runic.rehpoehler.de/en/latest/rag/configuration.html) names the backends of each kind.
+The dialect table in `graph/dialects.py` holds a native vector and fulltext call per backend, or none. Without one, the store loads all candidates and scores them in memory. [Configuration](https://runic.rehpoehler.de/en/latest/rag/configuration.html) names the backends of each kind.
 
 The brute-force path works everywhere but its cost grows with the size of the graph. If a native index is missing, vector search falls back to brute force and fulltext search returns no hits. Both log a warning. Every other error is raised.
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from runic.rag.quotes import find_quote
+from runic.rag.extraction.quotes import find_quote
 
 TEXT = (
     "4 Setup > 4.2 Valves\n"

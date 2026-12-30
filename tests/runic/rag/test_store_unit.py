@@ -1,4 +1,4 @@
-"""Pure-unit tests for :mod:`runic.rag.store` (no live backend).
+"""Pure-unit tests for :mod:`runic.rag.graph.store` (no live backend).
 
 These cover the dialect-independent logic added for robustness: the
 missing-index classifier, the bolt-URI parser, the loud bootstrap error when no
@@ -19,11 +19,11 @@ from runic.migrate.adapters.falkordb import FalkorDBAdapter
 from runic.ogm.core.descriptors import Field
 from runic.ogm.core.models import Node
 from runic.ogm.schema.index_manager import IndexSpec
-from runic.rag._dialects import parse_bolt_uri
-from runic.rag.config import RagSettings
-from runic.rag.exceptions import ConfigError
+from runic.rag.core.addresses import parse_bolt_uri
+from runic.rag.core.config import RagSettings
+from runic.rag.core.exceptions import ConfigError
 from runic.rag.facade import GraphRAG
-from runic.rag.store import GraphStore, _is_index_missing
+from runic.rag.graph.store import GraphStore, _is_index_missing
 
 
 class _FakeResult:

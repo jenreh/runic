@@ -14,13 +14,15 @@ from pathlib import Path
 import pytest
 
 import runic.rag
-from runic.rag.adapters.documents import parse_markdown, parse_text, read_document
-from runic.rag.adapters.readers import DoclingReader, make_reader
-from runic.rag.concurrency import ContentCache
-from runic.rag.domain import DocumentLayout, LayoutItem
-from runic.rag.exceptions import ConfigError, ReadingError
-from runic.rag.layout import parsed_document
-from runic.rag.ports import DocumentReader
+from runic.rag.core.concurrency import ContentCache
+from runic.rag.core.domain import DocumentLayout, LayoutItem
+from runic.rag.core.exceptions import ConfigError, ReadingError
+from runic.rag.documents.layout import parsed_document
+from runic.rag.documents.parsing import parse_markdown, parse_text, read_document
+from runic.rag.documents.ports import (
+    DocumentReader,
+)
+from runic.rag.documents.readers import DoclingReader, make_reader
 from tests.runic.rag.fakes import CloudReader
 
 MANUAL = """<html><head><title>Page</title></head><body>
@@ -220,7 +222,7 @@ def test_only_the_adapter_imports_docling() -> None:
         if name.split(".")[0] in {"docling", "docling_core"}
     }
     assert importing
-    assert {name.rsplit("/", 1)[0] for name in importing} == {"adapters/readers"}
+    assert {name.rsplit("/", 1)[0] for name in importing} == {"documents/readers"}
 
 
 def _imported(node: ast.AST) -> list[str]:
@@ -233,7 +235,7 @@ def test_docling_and_torch_load_only_when_a_file_is_read() -> None:
     code = """
 import sys
 from runic.rag import DoclingReader, GraphRAG, RagSettings
-from runic.rag.adapters.documents import parse_text
+from runic.rag.documents.parsing import parse_text
 DoclingReader().supports("a.pdf")
 parse_text("text", source="a.txt")
 print([name for name in ("docling", "docling_core", "torch") if name in sys.modules])

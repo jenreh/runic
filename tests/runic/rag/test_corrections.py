@@ -9,9 +9,8 @@ from typing import Any
 
 import pytest
 
-from runic.rag.config import RagSettings
-from runic.rag.corrections import load_corrections
-from runic.rag.domain import (
+from runic.rag.core.config import RagSettings
+from runic.rag.core.domain import (
     Block,
     Chunk,
     ExtractedEntity,
@@ -19,10 +18,11 @@ from runic.rag.domain import (
     Extraction,
     ParsedDocument,
 )
-from runic.rag.exceptions import CorrectionError
+from runic.rag.core.exceptions import CorrectionError
+from runic.rag.corrections.schema import load_corrections
 from runic.rag.facade import GraphRAG
-from runic.rag.ontology import Ontology
-from runic.rag.ontology_file import OntologyFile, load_ontology
+from runic.rag.ontology.file import OntologyFile, load_ontology
+from runic.rag.ontology.ontology import Ontology
 from tests._backends import rag_connection
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
 

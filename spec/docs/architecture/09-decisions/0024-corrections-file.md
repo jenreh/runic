@@ -2,8 +2,8 @@
 type: adr
 title: "0024. Keep human corrections in their own file"
 sources:
-  - runic/rag/corrections.py
-  - runic/rag/correction_store.py
+  - runic/rag/corrections/schema.py
+  - runic/rag/graph/corrections.py
 ---
 
 # 0024. Keep human corrections in their own file

@@ -2,9 +2,11 @@
 type: adr
 title: "0026. Docling reads documents behind a DocumentReader port"
 sources:
-  - runic/rag/adapters/readers
-  - runic/rag/layout.py
-  - runic/rag/ports.py
+  - runic/rag/documents/readers
+  - runic/rag/documents/layout.py
+  - runic/rag/core/ports.py
+  - runic/rag/documents/ports.py
+  - runic/rag/retrieval/ports.py
 ---
 
 # 0026. Docling reads documents behind a `DocumentReader` port

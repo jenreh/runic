@@ -2,8 +2,8 @@
 type: adr
 title: "0005. Keep backend specifics in the graph store"
 sources:
-  - runic/rag/store.py
-  - runic/rag/_dialects.py
+  - runic/rag/graph/store.py
+  - runic/rag/graph/dialects.py
 ---
 
 # 0005. Keep backend specifics in the graph store
@@ -21,7 +21,7 @@ The mapper smooths out most Cypher differences, but vector search, fulltext sear
 ## Decision
 <!-- section: decision -->
 
-Backend specifics live only in the `GraphStore` adapter. Services, domain objects and ontology do not know which backend they use. The specification asks for one adapter per dialect. The code has one `GraphStore` with a table of dialect entries in `_dialects.py`.
+Backend specifics live only in the `GraphStore` adapter. Services, domain objects and ontology do not know which backend they use. The specification asks for one adapter per dialect. The code has one `GraphStore` with a table of dialect entries in `graph/dialects.py`.
 
 ## Consequences
 <!-- section: consequences -->

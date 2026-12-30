@@ -17,9 +17,8 @@ from runic.migrate.adapters.falkordb import FalkorDBAdapter
 from runic.migrate.context import Runic
 from runic.ogm import Session, select
 from runic.rag import cli
-from runic.rag.adapters.ontology_extraction import output_model
-from runic.rag.config import RagSettings
-from runic.rag.domain import (
+from runic.rag.core.config import RagSettings
+from runic.rag.core.domain import (
     Answer,
     Block,
     ExtractedEntity,
@@ -28,10 +27,11 @@ from runic.rag.domain import (
     ParsedDocument,
     RetrievalContext,
 )
-from runic.rag.exceptions import OntologyError
-from runic.rag.generate import generate, index_specs, outdated
-from runic.rag.ontology import Ontology
-from runic.rag.ontology_file import load_ontology
+from runic.rag.core.exceptions import OntologyError
+from runic.rag.extraction.ontology_extractor import output_model
+from runic.rag.ontology.file import load_ontology
+from runic.rag.ontology.generate import generate, index_specs, outdated
+from runic.rag.ontology.ontology import Ontology
 from tests._backends import rag_connection
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
 
@@ -309,7 +309,7 @@ def test_a_thing_leads_over_typed_classes_to_its_text(
 def test_the_project_names_what_a_document_is_about(
     package: Any, graph_driver: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from runic.rag.domain import Subject
+    from runic.rag.core.domain import Subject
 
     custom = importlib.import_module(f"{package.__name__}.custom")
     monkeypatch.setattr(custom, "subject_of", lambda document: Subject(name="GB-99"))

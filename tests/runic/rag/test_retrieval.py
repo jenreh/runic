@@ -1,6 +1,6 @@
 """Unit tests for the runic.rag retriever adapters (no network, no DB).
 
-A :class:`_StubStore` implements the :class:`~runic.rag.ports.GraphStore`
+A :class:`_StubStore` implements the :class:`~runic.rag.core.ports.GraphStore`
 surface the retrievers actually use, recording its calls so each test can
 assert that the retriever passed the right arguments (label, prop, top_k,
 hop bound) and assembled the resulting context correctly.
@@ -17,19 +17,19 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from pydantic_ai.models.test import TestModel
 
-from runic.rag.adapters.retrieval import (
+from runic.rag.core.domain import ChunkHit, EntityHit, RelationHit, ScoredKey
+from runic.rag.retrieval.retrievers import (
     FulltextRetriever,
     HighLevelRetriever,
     LocalRetriever,
     ThemeKeywords,
     VectorRetriever,
 )
-from runic.rag.domain import ChunkHit, EntityHit, RelationHit, ScoredKey
 from tests.runic.rag.fakes import FakeEmbedder
 from tests.runic.rag.settings_helpers import changed
 
 if TYPE_CHECKING:
-    from runic.rag.config import RagSettings
+    from runic.rag.core.config import RagSettings
 
 
 class _StubStore:

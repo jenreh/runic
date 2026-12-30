@@ -7,10 +7,10 @@ from typing import Any
 import pytest
 
 from runic.ogm import Vector
-from runic.rag.adapters.chunks import ChunkRetriever
-from runic.rag.config import RagSettings
-from runic.rag.models import Chunk
-from runic.rag.store import GraphStore
+from runic.rag.core.config import RagSettings
+from runic.rag.graph.store import GraphStore
+from runic.rag.ontology.models import Chunk
+from runic.rag.retrieval.chunk_search import ChunkRetriever
 from tests._backends import rag_connection
 from tests.runic.rag.fakes import FakeEmbedder
 from tests.runic.rag.settings_helpers import grouped
@@ -129,7 +129,7 @@ def test_an_unknown_filter_is_an_error(store: GraphStore) -> None:
 def test_the_portable_path_finds_the_same_first_hit(
     store: GraphStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from runic.rag._dialects import _BRUTE_FORCE
+    from runic.rag.graph.dialects import _BRUTE_FORCE
 
     question = "Where is FN50ZS-WF used?"
     native = _retriever(store).by_words(question)

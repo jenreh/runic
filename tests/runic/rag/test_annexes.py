@@ -13,8 +13,8 @@ from typing import Any
 
 import pytest
 
-from runic.rag.domain import DocumentRelation, StoredDocument
-from runic.rag.validity import DocumentsOnDay, check_relations
+from runic.rag.core.domain import DocumentRelation, StoredDocument
+from runic.rag.versions.validity import DocumentsOnDay, check_relations
 
 BEFORE = date(2026, 4, 30)
 DAY = date(2026, 7, 1)

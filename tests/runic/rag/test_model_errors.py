@@ -26,16 +26,16 @@ from pydantic_ai.exceptions import (
     ModelSchemaTooComplexError,
 )
 
-from runic.rag.adapters.extraction import PydanticAIExtractor
-from runic.rag.adapters.ontology_extraction import OntologyExtractor
-from runic.rag.domain import Chunk, Extraction, Subject
-from runic.rag.exceptions import BudgetExceededError, ConfigError, ExtractionError
-from runic.rag.ontology_file import load_ontology
+from runic.rag.core.domain import Chunk, Extraction, Subject
+from runic.rag.core.exceptions import BudgetExceededError, ConfigError, ExtractionError
+from runic.rag.extraction.extractor import PydanticAIExtractor
+from runic.rag.extraction.ontology_extractor import OntologyExtractor
+from runic.rag.ontology.file import load_ontology
 from tests.runic.rag.fakes import CUT_OFF, ScriptedModel
 from tests.runic.rag.settings_helpers import changed
 
 if TYPE_CHECKING:
-    from runic.rag.config import RagSettings
+    from runic.rag.core.config import RagSettings
 
 FILE = Path(__file__).parent / "data" / "pump-station.ontology.yaml"
 

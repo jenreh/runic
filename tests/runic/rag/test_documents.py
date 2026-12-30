@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from runic.rag.adapters.documents import load_text, normalize_whitespace
+from runic.rag.documents.parsing import load_text, normalize_whitespace
 
 # ── normalize_whitespace ─────────────────────────────────────────────────────
 

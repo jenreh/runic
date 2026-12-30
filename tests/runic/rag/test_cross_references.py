@@ -7,12 +7,12 @@ from typing import Any
 
 import pytest
 
-from runic.rag.adapters.chunking import BlockChunker
-from runic.rag.config import RagSettings
-from runic.rag.content import ContentLayer, build_content, document_id
-from runic.rag.domain import Block, Extraction, ParsedDocument
+from runic.rag.core.config import RagSettings
+from runic.rag.core.domain import Block, Extraction, ParsedDocument
+from runic.rag.documents.chunking import BlockChunker
+from runic.rag.documents.content import ContentLayer, build_content, document_id
 from runic.rag.facade import GraphRAG
-from runic.rag.ontology import Ontology
+from runic.rag.ontology.ontology import Ontology
 from tests._backends import rag_connection
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
 

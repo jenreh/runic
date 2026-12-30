@@ -7,12 +7,12 @@ from typing import Any
 import pytest
 
 from runic.ogm import Session, Vector, select
-from runic.rag.adapters.chunking import BlockChunker
-from runic.rag.config import RagSettings
-from runic.rag.content import build_content
-from runic.rag.domain import Block, ParsedDocument
-from runic.rag.models import Chunk, ContentDocument
-from runic.rag.store import GraphStore
+from runic.rag.core.config import RagSettings
+from runic.rag.core.domain import Block, ParsedDocument
+from runic.rag.documents.chunking import BlockChunker
+from runic.rag.documents.content import build_content
+from runic.rag.graph.store import GraphStore
+from runic.rag.ontology.models import Chunk, ContentDocument
 from tests._backends import rag_connection
 
 pytestmark = pytest.mark.integration

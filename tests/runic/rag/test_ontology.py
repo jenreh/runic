@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from runic.rag.models import (
+from runic.rag.ontology.models import (
     Chunk,
     Entity,
     Organization,
     Person,
     RelationEdge,
 )
-from runic.rag.ontology import Ontology
+from runic.rag.ontology.ontology import Ontology
 
 
 def test_default_has_builtin_types() -> None:

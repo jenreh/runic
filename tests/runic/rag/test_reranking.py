@@ -7,9 +7,9 @@ from typing import Any
 
 import pytest
 
-from runic.rag.adapters.reranking import CrossEncoderReranker, RRFReranker
-from runic.rag.domain import ChunkHit, EntityHit, RelationHit, RetrievalContext
-from runic.rag.exceptions import RagError
+from runic.rag.core.domain import ChunkHit, EntityHit, RelationHit, RetrievalContext
+from runic.rag.core.exceptions import RagError
+from runic.rag.retrieval.reranking import CrossEncoderReranker, RRFReranker
 
 
 def _entity(key: str, score: float = 0.0) -> EntityHit:
@@ -229,13 +229,13 @@ def test_cross_encoder_model_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:
         return _FakeCrossEncoder(name)
 
     monkeypatch.setattr(
-        "runic.rag.adapters.reranking.CrossEncoder",
+        "runic.rag.retrieval.reranking.CrossEncoder",
         _factory,
         raising=False,
     )
 
     # Patch the lazy import to use our factory via the module namespace.
-    import runic.rag.adapters.reranking as mod
+    import runic.rag.retrieval.reranking as mod
 
     real_import = builtins.__import__
 

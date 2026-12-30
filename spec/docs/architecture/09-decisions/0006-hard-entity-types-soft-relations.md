@@ -2,7 +2,7 @@
 type: adr
 title: "0006. Fixed entity types, free relation types"
 sources:
-  - runic/rag/models.py
+  - runic/rag/ontology/models.py
 ---
 
 # 0006. Fixed entity types, free relation types

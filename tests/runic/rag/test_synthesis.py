@@ -1,4 +1,4 @@
-"""Unit tests for :class:`runic.rag.adapters.synthesis.PydanticAISynthesizer`.
+"""Unit tests for :class:`runic.rag.retrieval.synthesis.PydanticAISynthesizer`.
 
 All tests are network-free: the real pydantic-ai agent is swapped for one
 driven by :class:`~pydantic_ai.models.test.TestModel` or
@@ -16,10 +16,9 @@ from pydantic_ai.messages import ModelResponse, TextPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.models.test import TestModel
 
-import runic.rag.adapters.synthesis as synthesis_module
-from runic.rag.adapters.synthesis import PydanticAISynthesizer
-from runic.rag.concurrency import BudgetGuard
-from runic.rag.domain import (
+import runic.rag.retrieval.synthesis as synthesis_module
+from runic.rag.core.concurrency import BudgetGuard
+from runic.rag.core.domain import (
     Answer,
     ChunkHit,
     EntityHit,
@@ -27,12 +26,13 @@ from runic.rag.domain import (
     RetrievalContext,
     StoredDocument,
 )
-from runic.rag.exceptions import BudgetExceededError
+from runic.rag.core.exceptions import BudgetExceededError
+from runic.rag.retrieval.synthesis import PydanticAISynthesizer
 
 if TYPE_CHECKING:
     from pydantic_ai.messages import ModelMessage
 
-    from runic.rag.config import RagSettings
+    from runic.rag.core.config import RagSettings
 
 
 def _context(query: str = "Who founded ACME?") -> RetrievalContext:

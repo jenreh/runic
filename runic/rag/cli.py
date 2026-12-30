@@ -11,7 +11,7 @@ Five commands mirror the facade verbs, and one writes code:
 * ``generate <ontology.yaml> <target> [--check]`` — turn an ontology file into a
   package. It needs no database and no settings.
 
-Settings are read from the environment via :func:`~runic.rag.config.load_settings`,
+Settings are read from the environment via :func:`~runic.rag.core.config.load_settings`,
 so ``python -m runic.rag ...`` works with a local ``.env``, and
 ``RUNIC_RAG_ONTOLOGY_FILE`` names the ontology file of a project. The CLI owns no
 pipeline logic; it only parses arguments and forwards to the facade.
@@ -28,16 +28,16 @@ from typing import TYPE_CHECKING
 
 import typer
 
-from runic.rag.config import load_settings
-from runic.rag.domain import DocumentRelation
-from runic.rag.exceptions import OntologyError
+from runic.rag.core.config import load_settings
+from runic.rag.core.domain import DocumentRelation
+from runic.rag.core.exceptions import OntologyError
 from runic.rag.facade import GraphRAG
-from runic.rag.generate import generate as generate_package
-from runic.rag.generate import outdated
-from runic.rag.validity import ANNEX_OF, DROPS
+from runic.rag.ontology.generate import generate as generate_package
+from runic.rag.ontology.generate import outdated
+from runic.rag.versions.validity import ANNEX_OF, DROPS
 
 if TYPE_CHECKING:
-    from runic.rag.services import IngestionReport
+    from runic.rag.ingestion.report import IngestionReport
 
 log = logging.getLogger(__name__)
 

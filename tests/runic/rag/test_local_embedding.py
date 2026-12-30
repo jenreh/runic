@@ -10,9 +10,9 @@ from typing import Any
 
 import pytest
 
-from runic.rag.adapters.local_embedding import SentenceTransformerEmbedder
-from runic.rag.config import RagSettings
-from runic.rag.exceptions import ConfigError, RagError
+from runic.rag.core.config import RagSettings
+from runic.rag.core.exceptions import ConfigError, RagError
+from runic.rag.ingestion.local_embedding import SentenceTransformerEmbedder
 from tests.runic.rag.settings_helpers import grouped
 
 pytestmark = pytest.mark.usefixtures("clean_rag_env")
@@ -151,7 +151,7 @@ def test_anthropic_stack_imports_without_openai(tmp_path: Path) -> None:
 import sys
 sys.modules["openai"] = None
 from runic.rag.adapters import build_chat_model
-from runic.rag.config import RagSettings
+from runic.rag.core.config import RagSettings
 build_chat_model(RagSettings(llm={"provider": "anthropic", "api_key": "x"}))
 """
     env = {**os.environ, "ANTHROPIC_API_KEY": "x"}

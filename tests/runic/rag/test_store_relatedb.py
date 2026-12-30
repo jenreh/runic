@@ -9,9 +9,9 @@ import pytest
 
 from runic.migrate.adapters.relatedb import RelateDBAdapter
 from runic.ogm.driver.relatedb import RelateDBDialect
-from runic.rag.config import RagSettings
+from runic.rag.core.config import RagSettings
 from runic.rag.facade import GraphRAG
-from runic.rag.store import GraphStore, _is_index_missing
+from runic.rag.graph.store import GraphStore, _is_index_missing
 from tests.runic.rag.settings_helpers import grouped
 
 

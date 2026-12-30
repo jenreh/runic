@@ -12,10 +12,10 @@ from typing import Any
 import pytest
 
 from runic.rag import GraphRAG, Ontology
-from runic.rag.adapters.chunking import BlockChunker, ParagraphChunker
-from runic.rag.config import RagSettings
-from runic.rag.domain import Answer, ExtractedEntity, Extraction, RetrievalContext
-from runic.rag.exceptions import ConfigError
+from runic.rag.core.config import RagSettings
+from runic.rag.core.domain import Answer, ExtractedEntity, Extraction, RetrievalContext
+from runic.rag.core.exceptions import ConfigError
+from runic.rag.documents.chunking import BlockChunker, ParagraphChunker
 from tests._backends import rag_connection
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
 from tests.runic.rag.settings_helpers import grouped
@@ -95,7 +95,7 @@ def no_model(monkeypatch: pytest.MonkeyPatch) -> None:
     def fail(*_: Any, **__: Any) -> None:
         raise AssertionError("a chat model was asked for")
 
-    monkeypatch.setattr("runic.rag.adapters._llm.build_chat_model", fail)
+    monkeypatch.setattr("runic.rag.core.llm.build_chat_model", fail)
 
 
 def rows(rag: GraphRAG, cypher: str) -> list[list[Any]]:

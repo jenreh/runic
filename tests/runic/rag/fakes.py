@@ -15,7 +15,7 @@ from pydantic_ai import Agent
 from pydantic_ai.messages import ModelResponse, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from runic.rag.domain import (
+from runic.rag.core.domain import (
     Chunk,
     DocumentLayout,
     Extraction,
@@ -23,7 +23,7 @@ from runic.rag.domain import (
     LayoutRole,
     RetrievalContext,
 )
-from runic.rag.exceptions import ReadingError
+from runic.rag.core.exceptions import ReadingError
 
 if TYPE_CHECKING:
     from pydantic_ai.messages import ModelMessage
@@ -165,7 +165,7 @@ class ScriptedModel:
 
 
 class CloudReader:
-    """A :class:`~runic.rag.ports.DocumentReader` that is like a cloud service.
+    """A :class:`~runic.rag.documents.ports.DocumentReader` that is like a cloud service.
 
     It reads simple HTML files.  Like such a service it finds headings without a
     level, puts a caption into the text and returns no pictures.  Everything stands

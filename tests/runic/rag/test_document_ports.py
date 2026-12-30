@@ -10,21 +10,30 @@ from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
-from runic.rag.adapters.chunking import (
+from runic.rag.core.domain import Block, Chunk, ParsedDocument, Subject
+from runic.rag.core.exceptions import ReadingError
+from runic.rag.documents.chunking import (
     _ID_TEXT_PREFIX,
     BlockChunker,
     _chunk_id,
 )
-from runic.rag.adapters.resolution import TwoStageResolver
-from runic.rag.domain import Block, Chunk, ParsedDocument, Subject
-from runic.rag.exceptions import ReadingError
-from runic.rag.services.ingestion import IngestionReport, IngestionService
+from runic.rag.extraction.resolution import TwoStageResolver
+from runic.rag.ingestion.service import IngestionReport, IngestionService
 from tests.runic.rag.fakes import CloudReader, FakeEmbedder, FakeExtractor
 from tests.runic.rag.settings_helpers import changed
 
 if TYPE_CHECKING:
-    from runic.rag.config import RagSettings
-    from runic.rag.ports import Chunker, DocumentReader, Extractor, GraphStore
+    from runic.rag.core.config import RagSettings
+    from runic.rag.core.ports import (
+        GraphStore,
+    )
+    from runic.rag.documents.ports import (
+        Chunker,
+        DocumentReader,
+    )
+    from runic.rag.extraction.ports import (
+        Extractor,
+    )
 
 
 # ── Pipeline doubles (mirroring tests.runic.rag.test_ingestion) ──────────────────

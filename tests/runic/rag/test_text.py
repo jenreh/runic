@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from runic.rag.text import (
+from runic.rag.core.text import (
     content_words,
     defuse_closing_tag,
     fuse_ranks,

@@ -2,7 +2,9 @@
 type: adr
 title: "0002. Ports and adapters with Protocol interfaces"
 sources:
-  - runic/rag/ports.py
+  - runic/rag/core/ports.py
+  - runic/rag/documents/ports.py
+  - runic/rag/retrieval/ports.py
 ---
 
 # 0002. Ports and adapters with Protocol interfaces

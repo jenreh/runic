@@ -10,9 +10,8 @@ from typing import Any
 import pytest
 
 from runic.rag import DocumentRelation
-from runic.rag.chunks import relation_hit
-from runic.rag.config import RagSettings
-from runic.rag.domain import (
+from runic.rag.core.config import RagSettings
+from runic.rag.core.domain import (
     Answer,
     Block,
     Chunk,
@@ -24,9 +23,10 @@ from runic.rag.domain import (
     QuestionPlan,
     RetrievalContext,
 )
+from runic.rag.core.values import value_sources
 from runic.rag.facade import GraphRAG
-from runic.rag.ontology import Ontology
-from runic.rag.value_sources import value_sources
+from runic.rag.graph.chunks import relation_hit
+from runic.rag.ontology.ontology import Ontology
 from tests._backends import rag_connection
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
 

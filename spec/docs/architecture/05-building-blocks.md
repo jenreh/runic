@@ -3,7 +3,9 @@ type: building-blocks
 sources:
   - runic
   - runic/rag/facade.py
-  - runic/rag/ports.py
+  - runic/rag/core/ports.py
+  - runic/rag/documents/ports.py
+  - runic/rag/retrieval/ports.py
   - packages/runic-rag-docling
 ---
 
@@ -47,26 +49,28 @@ sources:
 
 ### `runic.rag`: Graph-RAG
 
-| Module | Responsibility |
+`runic.rag` has one package for each feature ([0036](09-decisions/0036-rag-slices-by-feature.md)). A feature imports only the features in the rows below its own, and `lint-imports` checks this.
+
+| Package | Responsibility |
 | --- | --- |
-| `facade.py` | `GraphRAG`, the only place that chooses adapters |
-| `ports.py`, `domain.py` | Protocols and value objects |
-| `services/` | `IngestionService` with the descriptions of pictures (`figures.py`), the reading of the chunks (`extraction.py`) and the writing of what was found (`fact_writing.py`), `RetrievalService`, the documents that a question may use (`scope.py`), the relations between documents (`documents.py`), the text around a hit (`widening.py`), list answers, corrections ([0003](09-decisions/0003-separate-ingestion-and-retrieval.md)) |
-| `adapters/` | Chunking, descriptions of pictures, extraction, embedding, resolution, retrieval, reranking, synthesis, question planning |
-| `adapters/readers/` | The Docling reader, the only code that imports Docling |
-| `store.py`, `content_store.py`, `document_store.py`, `extraction_store.py`, `list_store.py`, `correction_store.py`, `_dialects.py` | `GraphStore` on top of the mapper, with the differences per backend |
-| `models.py` | Node and edge classes of the knowledge graph |
-| `ontology*.py`, `facts.py`, `tables.py`, `gaps.py`, `generate.py` | Ontology file, fact checks, table import, gap report, code generator |
-| `metadata.py`, `validity.py`, `document_relations.py` | Metadata that every document can have, the rules for outdated documents and annexes, and the search for relations in titles and facts ([0030](09-decisions/0030-document-relations-and-versions.md), [0031](09-decisions/0031-ontology-only-suggests-document-relations.md)) |
-| `references.py`, `cross_references.py` | Finds references in English and German texts without a model, and links those to a part of the same document |
-| `layout.py` | Rules for headings and layout that apply to every reader |
-| `concurrency.py` | `BudgetGuard`, `RateLimiter`, `ContentCache`, thread pool |
+| `cli.py`, `facade.py` | The command line and `GraphRAG`, the only place that wires the features together |
+| `retrieval/` | `RetrievalService`, retrievers, search over chunks, reranking, synthesis, question planning, list answers, the text around a hit |
+| `ingestion/` | `IngestionService`, the writing of what was found, the embedders, the ingestion report |
+| `corrections/` | The file with corrections and the service that applies it ([0024](09-decisions/0024-corrections-file.md)) |
+| `graph/` | `GraphStore` on top of the mapper, with the differences per backend |
+| `versions/` | Metadata, validity, the relations between documents and the documents that a question may use ([0030](09-decisions/0030-document-relations-and-versions.md), [0031](09-decisions/0031-ontology-only-suggests-document-relations.md)) |
+| `extraction/` | Extractors, fact checks, units, quotes, table import and the joining of duplicates |
+| `documents/` | The Docling reader (`readers/`, the only code that imports Docling), layout, content, chunking, descriptions of pictures, references |
+| `ontology/` | The ontology file, the node and edge classes of the knowledge graph, the code generator |
+| `core/` | Value objects, settings, shared ports, concurrency and the helpers for model calls |
+
+Each feature defines the ports that it calls in its `ports.py`. The modules `domain.py`, `exceptions.py`, `concurrency.py`, `config.py`, `models.py`, `ontology_file.py`, `ports.py`, `store.py`, `adapters/` and `services/` at the top of `runic.rag` only keep a public import path for users. Code inside the features does not import them.
 
 The add-on in `packages/runic-rag-docling` is now only a pointer package; reading with Docling is part of the `graphrag` extra on this branch.
 
 ## Default wiring
 
-`GraphRAG.with_defaults()` picks these adapters. The public ports and how to replace them are described in [custom ports](https://runic.rehpoehler.de/en/latest/rag/custom-ports.html); `ports.py` also holds internal ones such as `ContentWriter` and `ChunkStore`.
+`GraphRAG.with_defaults()` picks these adapters. The public ports and how to replace them are described in [custom ports](https://runic.rehpoehler.de/en/latest/rag/custom-ports.html); it also exports internal ones such as `ContentWriter` and `ChunkStore`.
 
 | Role | Without ontology file | With ontology file |
 | --- | --- | --- |

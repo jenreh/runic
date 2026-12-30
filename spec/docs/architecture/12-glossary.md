@@ -1,7 +1,7 @@
 ---
 type: glossary
 sources:
-  - runic/rag/models.py
+  - runic/rag/ontology/models.py
   - runic/ogm
 ---
 

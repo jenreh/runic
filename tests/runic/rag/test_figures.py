@@ -21,16 +21,8 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from runic.rag.adapters.chunking import (
-    DESCRIPTION_MARK,
-    BlockChunker,
-    ParagraphChunker,
-)
-from runic.rag.adapters.figures import PydanticAIFigureDescriber
-from runic.rag.adapters.resolution import TwoStageResolver
-from runic.rag.config import RagSettings
-from runic.rag.content import build_content
-from runic.rag.domain import (
+from runic.rag.core.config import RagSettings
+from runic.rag.core.domain import (
     Block,
     Chunk,
     DocumentLayout,
@@ -39,12 +31,22 @@ from runic.rag.domain import (
     LayoutItem,
     ParsedDocument,
 )
-from runic.rag.exceptions import BudgetExceededError, ConfigError, ExtractionError
+from runic.rag.core.exceptions import BudgetExceededError, ConfigError, ExtractionError
+from runic.rag.documents.chunking import (
+    DESCRIPTION_MARK,
+    BlockChunker,
+    ParagraphChunker,
+)
+from runic.rag.documents.content import build_content
+from runic.rag.documents.figures import PydanticAIFigureDescriber
+from runic.rag.documents.layout import parsed_document
+from runic.rag.documents.ports import (
+    FigureDescriber,
+)
+from runic.rag.extraction.resolution import TwoStageResolver
 from runic.rag.facade import GraphRAG
-from runic.rag.layout import parsed_document
-from runic.rag.ports import FigureDescriber
-from runic.rag.services.ingestion import IngestionService
-from runic.rag.store import GraphStore
+from runic.rag.graph.store import GraphStore
+from runic.rag.ingestion.service import IngestionService
 from tests._backends import rag_connection
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
 
@@ -506,7 +508,7 @@ def _facade(monkeypatch: pytest.MonkeyPatch, **changes: Any) -> tuple[Any, list[
         asked.append(pictures)
         return PictureReader()
 
-    monkeypatch.setattr("runic.rag.services.ingestion.make_reader", make)
+    monkeypatch.setattr("runic.rag.ingestion.service.make_reader", make)
     describer = changes.pop("describer", None)
     settings = RagSettings(
         _env_file=None,

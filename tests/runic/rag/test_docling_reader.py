@@ -33,12 +33,12 @@ from pydantic import SecretStr, ValidationError
 from pytest_httpserver import HTTPServer
 from werkzeug import Request, Response
 
-from runic.rag.adapters.documents import read_document
-from runic.rag.adapters.readers import DoclingReader, DoclingSettings
-from runic.rag.concurrency import ContentCache
-from runic.rag.domain import LayoutItem
-from runic.rag.exceptions import ConfigError, ReadingError
-from runic.rag.layout import parsed_document
+from runic.rag.core.concurrency import ContentCache
+from runic.rag.core.domain import LayoutItem
+from runic.rag.core.exceptions import ConfigError, ReadingError
+from runic.rag.documents.layout import parsed_document
+from runic.rag.documents.parsing import read_document
+from runic.rag.documents.readers import DoclingReader, DoclingSettings
 from tests.runic.rag.pdf_files import write_pdf
 
 

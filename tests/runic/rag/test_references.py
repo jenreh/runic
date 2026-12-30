@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from runic.rag.references import (
+from runic.rag.documents.references import (
     TitleIndex,
     caption_number,
     find_names,

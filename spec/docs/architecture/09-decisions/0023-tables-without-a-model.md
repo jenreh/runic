@@ -2,7 +2,7 @@
 type: adr
 title: "0023. Import tables without a model"
 sources:
-  - runic/rag/tables.py
+  - runic/rag/extraction/tables.py
 ---
 
 # 0023. Import tables without a model

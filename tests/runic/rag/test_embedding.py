@@ -7,9 +7,9 @@ from typing import Any
 
 import pytest
 
-from runic.rag.adapters.embedding import OllamaEmbedder, OpenAIEmbedder
-from runic.rag.config import RagSettings
-from runic.rag.exceptions import ConfigError, RagError
+from runic.rag.core.config import RagSettings
+from runic.rag.core.exceptions import ConfigError, RagError
+from runic.rag.ingestion.embedding import OllamaEmbedder, OpenAIEmbedder
 from tests.runic.rag.settings_helpers import grouped
 
 pytestmark = pytest.mark.usefixtures("clean_rag_env")

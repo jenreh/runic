@@ -10,11 +10,11 @@ import pytest
 import yaml
 
 from runic.ogm.schema.index_manager import extract_declared_specs
-from runic.rag.exceptions import OntologyError
-from runic.rag.metadata import checked_metadata, metadata_fields
-from runic.rag.models import Chunk, ContentDocument
-from runic.rag.ontology import Ontology
-from runic.rag.ontology_file import OntologyFile, load_ontology
+from runic.rag.core.exceptions import OntologyError
+from runic.rag.ontology.file import OntologyFile, load_ontology
+from runic.rag.ontology.models import Chunk, ContentDocument
+from runic.rag.ontology.ontology import Ontology
+from runic.rag.versions.metadata import checked_metadata, metadata_fields
 
 FILE = Path(__file__).parent / "data" / "pump-station.ontology.yaml"
 BUILT_IN = {"product", "version", "language", "valid_from", "valid_to"}

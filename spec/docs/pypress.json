@@ -219,6 +219,10 @@
             {
               "text": "0035. Put backend differences behind driver, dialect and adapter protocols",
               "link": "/architecture/09-decisions/0035-backend-differences-behind-protocols"
+            },
+            {
+              "text": "0036. Cut runic.rag into one package per feature",
+              "link": "/architecture/09-decisions/0036-rag-slices-by-feature"
             }
           ]
         }

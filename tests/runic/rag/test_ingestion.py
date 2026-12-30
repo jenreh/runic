@@ -1,4 +1,4 @@
-"""Tests for :class:`runic.rag.services.ingestion.IngestionService`.
+"""Tests for :class:`runic.rag.ingestion.service.IngestionService`.
 
 The unit tests exercise the parallel extract+embed and caching path with a fake
 store (no network, no DB). The integration tests run the full pipeline against a
@@ -14,22 +14,31 @@ from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
-from runic.rag.adapters.resolution import TwoStageResolver
-from runic.rag.domain import (
+from runic.rag.core.domain import (
     Chunk,
     ExtractedEntity,
     ExtractedRelation,
     Extraction,
     ScoredKey,
 )
-from runic.rag.ontology import Ontology
-from runic.rag.services.ingestion import IngestionReport, IngestionService
+from runic.rag.extraction.resolution import TwoStageResolver
+from runic.rag.ingestion.service import IngestionReport, IngestionService
+from runic.rag.ontology.ontology import Ontology
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
 from tests.runic.rag.settings_helpers import changed
 
 if TYPE_CHECKING:
-    from runic.rag.config import RagSettings
-    from runic.rag.ports import Chunker, Embedder, Extractor, GraphStore
+    from runic.rag.core.config import RagSettings
+    from runic.rag.core.ports import (
+        Embedder,
+        GraphStore,
+    )
+    from runic.rag.documents.ports import (
+        Chunker,
+    )
+    from runic.rag.extraction.ports import (
+        Extractor,
+    )
 
 # ── Shared corpus ──────────────────────────────────────────────────────────────
 
@@ -204,7 +213,7 @@ def _make_chunker(chunks: list[Chunk]) -> object:
 
 
 def _chunks_for(text: str, source: str, settings: RagSettings) -> list[Chunk]:
-    from runic.rag.adapters.chunking import ParagraphChunker
+    from runic.rag.documents.chunking import ParagraphChunker
 
     return ParagraphChunker(settings).split(text, source=source)
 
@@ -397,7 +406,7 @@ def ingestion_service(
     falkordb_driver: object, rag_settings: RagSettings, tmp_path: object
 ) -> IngestionService:
     """A fully wired IngestionService over a bootstrapped live FalkorDB."""
-    from runic.rag.store import GraphStore
+    from runic.rag.graph.store import GraphStore
 
     settings = changed(
         rag_settings, cache_dir=str(tmp_path), chunk_size=16, chunk_overlap=4

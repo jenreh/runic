@@ -36,6 +36,7 @@ tasks:
     desc: Run linting with ruff
     cmds:
       - "{{.RUNNER}} ruff check ."
+      - "{{.RUNNER}} lint-imports"
       - task: typecheck
 
   format:

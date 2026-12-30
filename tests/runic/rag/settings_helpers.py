@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from runic.rag.config import RagSettings
-from runic.rag.config._moved import MOVED
+from runic.rag.core.config import RagSettings
+from runic.rag.core.config._moved import MOVED
 
 # One account or server for both models, as most tests need it.
 _BOTH_MODELS = {

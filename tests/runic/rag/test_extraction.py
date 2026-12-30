@@ -1,4 +1,4 @@
-"""Unit tests for :class:`~runic.rag.adapters.extraction.PydanticAIExtractor`.
+"""Unit tests for :class:`~runic.rag.extraction.extractor.PydanticAIExtractor`.
 
 All tests are network-free: a real :class:`OpenAIChatModel` is built with a
 dummy key (model construction does not touch the network) and overridden with a
@@ -26,13 +26,13 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.providers.openai import OpenAIProvider
 
-from runic.rag.adapters.extraction import (
+from runic.rag.core.config import RagSettings
+from runic.rag.core.domain import Chunk, Extraction
+from runic.rag.extraction.extractor import (
     PydanticAIExtractor,
     _build_output_type,
     _coerce_type,
 )
-from runic.rag.config import RagSettings
-from runic.rag.domain import Chunk, Extraction
 from tests.runic.rag.settings_helpers import changed
 
 # ── Helpers ─────────────────────────────────────────────────────────────────

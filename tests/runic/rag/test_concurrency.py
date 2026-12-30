@@ -8,14 +8,14 @@ from pathlib import Path
 
 import pytest
 
-from runic.rag.concurrency import (
+from runic.rag.core.concurrency import (
     BudgetGuard,
     ContentCache,
     RateLimiter,
     estimate_tokens,
     parallel_map,
 )
-from runic.rag.exceptions import BudgetExceededError
+from runic.rag.core.exceptions import BudgetExceededError
 
 # ── parallel_map ────────────────────────────────────────────────────────────
 

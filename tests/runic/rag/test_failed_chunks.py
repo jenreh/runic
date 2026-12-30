@@ -21,18 +21,18 @@ from pydantic_ai.exceptions import (
     ModelRateLimitError,
 )
 
-from runic.rag.adapters.chunking import BlockChunker
-from runic.rag.adapters.extraction import PydanticAIExtractor
-from runic.rag.adapters.ontology_extraction import OntologyExtractor
-from runic.rag.adapters.resolution import TwoStageResolver
-from runic.rag.concurrency import ContentCache
-from runic.rag.config import RagSettings
-from runic.rag.domain import Block, ParsedDocument, Subject
-from runic.rag.exceptions import ConfigError
-from runic.rag.ontology import Ontology
-from runic.rag.ontology_file import load_ontology
-from runic.rag.services.ingestion import IngestionReport, IngestionService
-from runic.rag.store import GraphStore
+from runic.rag.core.concurrency import ContentCache
+from runic.rag.core.config import RagSettings
+from runic.rag.core.domain import Block, ParsedDocument, Subject
+from runic.rag.core.exceptions import ConfigError
+from runic.rag.documents.chunking import BlockChunker
+from runic.rag.extraction.extractor import PydanticAIExtractor
+from runic.rag.extraction.ontology_extractor import OntologyExtractor
+from runic.rag.extraction.resolution import TwoStageResolver
+from runic.rag.graph.store import GraphStore
+from runic.rag.ingestion.service import IngestionReport, IngestionService
+from runic.rag.ontology.file import load_ontology
+from runic.rag.ontology.ontology import Ontology
 from tests._backends import rag_connection
 from tests.runic.rag.fakes import CUT_OFF, FakeEmbedder, ScriptedModel
 from tests.runic.rag.settings_helpers import grouped

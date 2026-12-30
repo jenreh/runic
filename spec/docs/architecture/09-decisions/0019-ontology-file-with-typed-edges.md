@@ -2,8 +2,8 @@
 type: adr
 title: "0019. An ontology file gives every relation its own edge type"
 sources:
-  - runic/rag/ontology_file.py
-  - runic/rag/facts.py
+  - runic/rag/ontology/file.py
+  - runic/rag/extraction/facts.py
 ---
 
 # 0019. An ontology file gives every relation its own edge type

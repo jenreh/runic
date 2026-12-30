@@ -9,7 +9,7 @@ import pytest
 from appkit_commons.configuration.base import BaseConfig
 from appkit_commons.registry import service_registry
 
-from runic.rag.config import (
+from runic.rag.core.config import (
     DatabaseSettings,
     EmbeddingSettings,
     LLMSettings,
@@ -18,7 +18,7 @@ from runic.rag.config import (
     load_settings,
     reveal_secret,
 )
-from runic.rag.exceptions import ConfigError
+from runic.rag.core.exceptions import ConfigError
 
 pytestmark = pytest.mark.usefixtures("clean_rag_env")
 

@@ -6,9 +6,9 @@ from typing import Any
 
 import pytest
 
-from runic.rag.adapters._llm import build_chat_model
-from runic.rag.config import RagSettings
-from runic.rag.exceptions import ConfigError
+from runic.rag.core.config import RagSettings
+from runic.rag.core.exceptions import ConfigError
+from runic.rag.core.llm import build_chat_model
 from tests.runic.rag.settings_helpers import grouped
 
 pytestmark = pytest.mark.usefixtures("clean_rag_env")

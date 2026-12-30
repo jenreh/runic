@@ -23,7 +23,36 @@ changes only affect `runic.rag`, except the last one.
 | Graphs with documents, or a chunker of your own | [Paragraphs, tables and figures](#after-0110-paragraphs-tables-and-figures-are-nodes) |
 | Neo4j or Memgraph with `runic.rag` | [The address decides about TLS](#after-0110-the-address-decides-about-tls) |
 | `runic-rag-docling`, PDF files, or a reader of your own | [Docling is a part of runic](#after-0110-docling-is-a-part-of-runic) |
+| Imports of modules below `runic.rag` | [One package per feature](#after-0110-runicrag-has-one-package-per-feature) |
 | Two model classes with the same labels | [The class of a loaded node](#the-class-of-a-loaded-node) |
+
+## After 0.11.0: `runic.rag` has one package per feature
+
+The modules of `runic.rag` moved into one package for each feature. These imports work as
+before:
+
+- everything that `from runic.rag import …` gives you
+- `runic.rag.domain`, `ports`, `config`, `exceptions`, `concurrency`, `models`,
+  `ontology`, `ontology_file` and `store`
+- `runic.rag.adapters`, `adapters.documents`, `services` and `services.ingestion`
+
+The code that the generator has written uses these paths, so you do not have to generate it
+again.
+
+What you have to do: change an import of any other module, or a `monkeypatch` of a module
+path in your tests. The table has the common ones.
+
+| Before | Now |
+| --- | --- |
+| `runic.rag.adapters.<name>`, e.g. `adapters.chunking` | the feature, e.g. `runic.rag.documents.chunking` |
+| `runic.rag.services.retrieval`, `services.lists` | `runic.rag.retrieval.service`, `retrieval.lists` |
+| `runic.rag.services.corrections`, `runic.rag.corrections` | `runic.rag.corrections.service`, `corrections.schema` |
+| `runic.rag.content`, `layout`, `references` | `runic.rag.documents.content`, `documents.layout`, `documents.references` |
+| `runic.rag.facts`, `tables`, `units` | `runic.rag.extraction.facts`, `extraction.tables`, `extraction.units` |
+| `runic.rag.generate` | `runic.rag.ontology.generate` |
+
+The names of the loggers follow the modules. A filter for `runic.rag` still matches all of
+them.
 
 ## After 0.11.0: failed chunks and new defaults
 
@@ -289,7 +318,7 @@ labels and relations in the graph do not change, because they already used this 
 | `get_passages`, `passages_around`, `passages_by_words`, `passages_by_vector`, `facts_of_passages` | `get_chunks`, `chunks_around`, `chunks_by_words`, `chunks_by_vector`, `facts_of_chunks` |
 | argument `passages` of `QuestionReader.missing` | `chunks` |
 | relation `passages` on entities, documents, sections and pages | `chunks` |
-| modules `runic.rag.passages`, `runic.rag.adapters.passages` | `runic.rag.chunks`, `runic.rag.adapters.chunks` |
+| modules `runic.rag.passages`, `runic.rag.adapters.passages` | `runic.rag.graph.chunks`, `runic.rag.retrieval.chunk_search` |
 
 - If an old setting is still there, runic stops with a message that names the new one.
 - The keys of `find_gaps()` say "chunk" too, e.g. `chunks without a document`.

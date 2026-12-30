@@ -2,7 +2,7 @@
 type: adr
 title: "0018. No N+1 queries in retrieval"
 sources:
-  - runic/rag/store.py
+  - runic/rag/graph/store.py
 ---
 
 # 0018. No N+1 queries in retrieval

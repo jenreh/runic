@@ -9,30 +9,26 @@ needed to extend or test the pipeline.
 
 from __future__ import annotations
 
-from runic.rag.adapters import (
-    DoclingReader,
-    DoclingSettings,
-    BlockChunker,
-    CrossEncoderReranker,
+from runic.rag.documents.chunking import BlockChunker, ParagraphChunker
+from runic.rag.documents.figures import PydanticAIFigureDescriber
+from runic.rag.documents.readers import DoclingReader, DoclingSettings
+from runic.rag.extraction.extractor import PydanticAIExtractor
+from runic.rag.extraction.ontology_extractor import OntologyExtractor
+from runic.rag.extraction.resolution import TwoStageResolver
+from runic.rag.ingestion.embedding import OllamaEmbedder, OpenAIEmbedder
+from runic.rag.ingestion.local_embedding import SentenceTransformerEmbedder
+from runic.rag.retrieval.chunk_search import ChunkRetriever
+from runic.rag.retrieval.questions import OntologyQuestions
+from runic.rag.retrieval.reranking import CrossEncoderReranker, RRFReranker
+from runic.rag.retrieval.retrievers import (
     FulltextRetriever,
     HighLevelRetriever,
     LocalRetriever,
-    OllamaEmbedder,
-    OntologyExtractor,
-    OntologyQuestions,
-    OpenAIEmbedder,
-    SentenceTransformerEmbedder,
-    ParagraphChunker,
-    ChunkRetriever,
-    PydanticAIExtractor,
-    PydanticAIFigureDescriber,
-    PydanticAISynthesizer,
-    RRFReranker,
-    TwoStageResolver,
     VectorRetriever,
 )
-from runic.rag.config import RagSettings, load_settings
-from runic.rag.domain import (
+from runic.rag.retrieval.synthesis import PydanticAISynthesizer
+from runic.rag.core.config import RagSettings, load_settings
+from runic.rag.core.domain import (
     Annex,
     Answer,
     Block,
@@ -59,7 +55,7 @@ from runic.rag.domain import (
     StoredDocument,
     Subject,
 )
-from runic.rag.exceptions import (
+from runic.rag.core.exceptions import (
     BudgetExceededError,
     ConfigError,
     CorrectionError,
@@ -69,7 +65,7 @@ from runic.rag.exceptions import (
     ReadingError,
 )
 from runic.rag.facade import GraphRAG
-from runic.rag.models import (
+from runic.rag.ontology.models import (
     Concept,
     ContentDocument,
     ContentElement,
@@ -84,27 +80,22 @@ from runic.rag.models import (
     Product,
     RelationEdge,
 )
-from runic.rag.models import Chunk as ChunkNode
-from runic.rag.ontology import Ontology
-from runic.rag.ontology_file import OntologyFile, load_ontology
-from runic.rag.ports import (
-    Chunker,
-    DocumentReader,
-    Embedder,
-    EntityResolver,
-    Extractor,
-    FigureDescriber,
-    GraphStore,
+from runic.rag.ontology.models import Chunk as ChunkNode
+from runic.rag.ontology.ontology import Ontology
+from runic.rag.ontology.file import OntologyFile, load_ontology
+from runic.rag.core.ports import Embedder, GraphStore, Writer
+from runic.rag.documents.ports import Chunker, DocumentReader, FigureDescriber
+from runic.rag.extraction.ports import EntityResolver, Extractor, SubjectExtractor
+from runic.rag.retrieval.ports import (
     ChunkSearch,
     QuestionReader,
     Reranker,
     Retriever,
-    SubjectExtractor,
     Synthesizer,
-    Writer,
 )
-from runic.rag.services import CorrectionReport, IngestionReport
-from runic.rag.store import GraphStore as GraphStoreAdapter
+from runic.rag.corrections.service import CorrectionReport
+from runic.rag.ingestion.report import IngestionReport
+from runic.rag.graph.store import GraphStore as GraphStoreAdapter
 
 __all__ = [  # noqa: RUF022
     # Facade

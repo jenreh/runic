@@ -114,6 +114,7 @@ dev = [
     "falkordblite==1.0.0",
     "furo==2025.12.19",
     "httpx==0.29.0",
+    "import-linter==2.18",
     "neo4j==6.4.1",
     "openpyxl==3.1.5",
     "pre-commit==4.7.0",
@@ -379,6 +380,60 @@ exclude = [
 [tool.ty.rules]
 import-not-found = "error"
 missing-argument = "error"
+
+[tool.importlinter]
+root_package = "runic"
+include_external_packages = false
+
+# runic.rag is cut by feature.  A feature imports only the features below it.
+[[tool.importlinter.contracts]]
+name = "runic.rag: features point one way"
+type = "layers"
+containers = ["runic.rag"]
+layers = [
+    "cli",
+    "facade",
+    "retrieval | ingestion | corrections | graph",
+    "versions",
+    "extraction",
+    "documents | ontology",
+    "core",
+]
+
+# These modules only keep an old public path for users of the library.
+[[tool.importlinter.contracts]]
+name = "runic.rag: features do not import the public aliases"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = [
+    "runic.rag.core",
+    "runic.rag.ontology",
+    "runic.rag.documents",
+    "runic.rag.extraction",
+    "runic.rag.versions",
+    "runic.rag.ingestion",
+    "runic.rag.retrieval",
+    "runic.rag.corrections",
+    "runic.rag.graph",
+]
+forbidden_modules = [
+    "runic.rag.adapters",
+    "runic.rag.concurrency",
+    "runic.rag.config",
+    "runic.rag.domain",
+    "runic.rag.exceptions",
+    "runic.rag.models",
+    "runic.rag.ontology_file",
+    "runic.rag.ports",
+    "runic.rag.services",
+    "runic.rag.store",
+]
+
+[[tool.importlinter.contracts]]
+name = "The mapper and the migrations do not import runic.rag"
+type = "forbidden"
+source_modules = ["runic.cypher", "runic.ogm", "runic.migrate"]
+forbidden_modules = ["runic.rag"]
 
 [tool.coverage.run]
 branch = true

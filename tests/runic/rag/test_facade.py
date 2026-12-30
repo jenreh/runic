@@ -20,21 +20,21 @@ from runic.rag.adapters import (
     TwoStageResolver,
     VectorRetriever,
 )
-from runic.rag.adapters.chunking import ParagraphChunker
-from runic.rag.domain import (
+from runic.rag.core.domain import (
     Answer,
     ExtractedEntity,
     ExtractedRelation,
     Extraction,
     RetrievalContext,
 )
+from runic.rag.documents.chunking import ParagraphChunker
 from runic.rag.facade import GraphRAG
-from runic.rag.ontology import Ontology
-from runic.rag.store import GraphStore
+from runic.rag.graph.store import GraphStore
+from runic.rag.ontology.ontology import Ontology
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
 
 if TYPE_CHECKING:
-    from runic.rag.config import RagSettings
+    from runic.rag.core.config import RagSettings
 
 pytestmark = pytest.mark.integration
 
@@ -94,7 +94,7 @@ class _EchoSynthesizer:
     """Network-free synthesizer: echoes entity names and cites every chunk."""
 
     def synthesize(self, query: str, context: RetrievalContext) -> Answer:
-        from runic.rag.domain import Citation
+        from runic.rag.core.domain import Citation
 
         names = ", ".join(e.name for e in context.entities)
         citations = [
@@ -111,7 +111,7 @@ class _EchoSynthesizer:
 @pytest.fixture
 def rag(falkordb_driver: object, rag_settings: RagSettings) -> GraphRAG:
     """A GraphRAG facade wired with fakes over a live FalkorDB store."""
-    from runic.rag.adapters.reranking import RRFReranker
+    from runic.rag.retrieval.reranking import RRFReranker
 
     settings = rag_settings
     ontology = Ontology.default()

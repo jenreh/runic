@@ -14,8 +14,8 @@ from typing import Any, cast
 import pytest
 
 from runic.rag import Annex, DocumentRelation
-from runic.rag.config import RagSettings
-from runic.rag.domain import (
+from runic.rag.core.config import RagSettings
+from runic.rag.core.domain import (
     Answer,
     Block,
     Chunk,
@@ -25,9 +25,9 @@ from runic.rag.domain import (
     ParsedDocument,
     RetrievalContext,
 )
-from runic.rag.exceptions import ConfigError
+from runic.rag.core.exceptions import ConfigError
 from runic.rag.facade import GraphRAG
-from runic.rag.ontology import Ontology
+from runic.rag.ontology.ontology import Ontology
 from tests._backends import rag_connection
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
 

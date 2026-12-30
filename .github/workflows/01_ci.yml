@@ -61,6 +61,10 @@ jobs:
         if: always()
         run: uv run ruff check .
 
+      - name: Check the import contracts
+        if: always()
+        run: uv run lint-imports
+
       - name: Run Type check
         if: always()
         run: uv run ty check .

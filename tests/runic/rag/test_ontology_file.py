@@ -9,17 +9,17 @@ from typing import Any
 import pytest
 import yaml
 
-from runic.rag.adapters.ontology_extraction import attribute_names
-from runic.rag.exceptions import OntologyError
-from runic.rag.metadata import BUILT_IN
-from runic.rag.models import Chunk, ContentDocument, Entity, FactEdge
-from runic.rag.ontology import Ontology
-from runic.rag.ontology_file import (
+from runic.rag.core.exceptions import OntologyError
+from runic.rag.extraction.ontology_extractor import attribute_names
+from runic.rag.ontology.file import (
     _RUNIC_FIELDS,
     Attribute,
     OntologyFile,
     load_ontology,
 )
+from runic.rag.ontology.models import Chunk, ContentDocument, Entity, FactEdge
+from runic.rag.ontology.ontology import Ontology
+from runic.rag.versions.metadata import BUILT_IN
 
 FILE = Path(__file__).parent / "data" / "pump-station.ontology.yaml"
 

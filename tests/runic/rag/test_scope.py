@@ -7,8 +7,8 @@ from typing import Any
 
 import pytest
 
-from runic.rag.domain import DocumentRelation, StoredDocument
-from runic.rag.services.scope import Scope, as_day
+from runic.rag.core.domain import DocumentRelation, StoredDocument
+from runic.rag.versions.scope import Scope, as_day
 
 DAY = date(2026, 7, 1)
 

@@ -8,10 +8,8 @@ from typing import Any
 
 import pytest
 
-from runic.rag.adapters.chunking import BlockChunker
-from runic.rag.adapters.resolution import TwoStageResolver
-from runic.rag.config import RagSettings
-from runic.rag.domain import (
+from runic.rag.core.config import RagSettings
+from runic.rag.core.domain import (
     Block,
     Chunk,
     ExtractedEntity,
@@ -20,10 +18,12 @@ from runic.rag.domain import (
     ParsedDocument,
     Subject,
 )
-from runic.rag.ontology import Ontology
-from runic.rag.ontology_file import Attribute, OntologyFile, load_ontology
-from runic.rag.services.ingestion import IngestionService
-from runic.rag.store import GraphStore
+from runic.rag.documents.chunking import BlockChunker
+from runic.rag.extraction.resolution import TwoStageResolver
+from runic.rag.graph.store import GraphStore
+from runic.rag.ingestion.service import IngestionService
+from runic.rag.ontology.file import Attribute, OntologyFile, load_ontology
+from runic.rag.ontology.ontology import Ontology
 from tests._backends import rag_connection
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
 

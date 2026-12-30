@@ -7,8 +7,8 @@ from typing import Any
 
 import pytest
 
-from runic.rag.document_relations import FoundRelations, find_relations
-from runic.rag.domain import DocumentRelation, DocumentStatement, StoredDocument
+from runic.rag.core.domain import DocumentRelation, DocumentStatement, StoredDocument
+from runic.rag.versions.relations import FoundRelations, find_relations
 
 CONTRACT = "Contract A"
 

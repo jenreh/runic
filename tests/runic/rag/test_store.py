@@ -1,4 +1,4 @@
-"""Integration tests for :class:`runic.rag.store.GraphStore` against FalkorDB.
+"""Integration tests for :class:`runic.rag.graph.store.GraphStore` against FalkorDB.
 
 These require a live FalkorDB on localhost:6379 (provided by the
 ``falkordb_driver`` fixture, which skips when the server is unreachable).
@@ -11,11 +11,11 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from runic.rag.ontology import Ontology
-from runic.rag.store import GraphStore
+from runic.rag.graph.store import GraphStore
+from runic.rag.ontology.ontology import Ontology
 
 if TYPE_CHECKING:
-    from runic.rag.config import RagSettings
+    from runic.rag.core.config import RagSettings
 
 pytestmark = pytest.mark.integration
 

@@ -3,8 +3,8 @@ type: runtime
 sources:
   - runic/ogm/session
   - runic/migrate/context.py
-  - runic/rag/services/ingestion.py
-  - runic/rag/store.py
+  - runic/rag/ingestion/service.py
+  - runic/rag/graph/store.py
 ---
 
 # Runtime view

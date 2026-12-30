@@ -9,7 +9,7 @@ import pytest
 from typer.testing import CliRunner
 
 from runic.rag import cli
-from runic.rag.domain import Answer, Citation, DocumentRelation, FailedChunk
+from runic.rag.core.domain import Answer, Citation, DocumentRelation, FailedChunk
 from runic.rag.services import IngestionReport
 
 

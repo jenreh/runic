@@ -8,8 +8,8 @@ from typing import Any
 
 import pytest
 
-from runic.rag.config import RagSettings
-from runic.rag.domain import (
+from runic.rag.core.config import RagSettings
+from runic.rag.core.domain import (
     Answer,
     Block,
     Chunk,
@@ -21,10 +21,10 @@ from runic.rag.domain import (
     QuestionPlan,
     RetrievalContext,
 )
-from runic.rag.exceptions import ConfigError
+from runic.rag.core.exceptions import ConfigError
 from runic.rag.facade import GraphRAG
-from runic.rag.ontology import Ontology
-from runic.rag.services.lists import same_value
+from runic.rag.ontology.ontology import Ontology
+from runic.rag.retrieval.lists import same_value
 from tests._backends import rag_connection
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
 from tests.runic.rag.settings_helpers import changed
@@ -578,7 +578,7 @@ def test_the_model_reads_every_document(
     ask: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A search returns a fixed number of chunks, whatever number of documents."""
-    monkeypatch.setattr("runic.rag.adapters.chunks._FUSED_CANDIDATES", 1)
+    monkeypatch.setattr("runic.rag.retrieval.chunk_search._FUSED_CANDIDATES", 1)
     reader = _Reader(QuestionPlan(kind="list", wants_documents=True))
     assert _names(ask(reader, PAINTED)) == ["GB-7", "P-3"]
     (block,) = [block for block in reader.blocks if block.startswith("GB-7\n")]
@@ -589,7 +589,7 @@ def test_the_model_reads_every_document(
 def test_documents_that_were_not_read_are_logged(
     ask: Any, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    monkeypatch.setattr("runic.rag.adapters.chunks._FUSED_CANDIDATES", 1)
+    monkeypatch.setattr("runic.rag.retrieval.chunk_search._FUSED_CANDIDATES", 1)
     plan = QuestionPlan(kind="list", wants_documents=True)
     assert _names(ask(_Reader(plan), PAINTED, settings={"max_listed": 1})) == ["P-3"]
     assert "The model reads 1 of 2 documents for a list" in caplog.text

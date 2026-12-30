@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from runic.rag.domain import (
+from runic.rag.core.domain import (
     Answer,
     Block,
     Chunk,

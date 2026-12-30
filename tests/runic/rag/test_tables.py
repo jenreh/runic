@@ -9,14 +9,14 @@ from typing import Any
 
 import pytest
 
-from runic.rag.config import RagSettings
-from runic.rag.domain import Answer, Chunk, Extraction, RetrievalContext
-from runic.rag.exceptions import ConfigError, OntologyError
+from runic.rag.core.config import RagSettings
+from runic.rag.core.domain import Answer, Chunk, Extraction, RetrievalContext
+from runic.rag.core.exceptions import ConfigError, OntologyError
+from runic.rag.extraction.facts import convert
+from runic.rag.extraction.tables import load_tables, read_table
 from runic.rag.facade import GraphRAG
-from runic.rag.facts import convert
-from runic.rag.ontology import Ontology
-from runic.rag.ontology_file import load_ontology
-from runic.rag.tables import load_tables, read_table
+from runic.rag.ontology.file import load_ontology
+from runic.rag.ontology.ontology import Ontology
 from tests._backends import rag_connection
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
 

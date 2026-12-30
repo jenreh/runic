@@ -17,8 +17,8 @@ import pytest
 from pydantic import SecretStr
 
 from runic.rag.adapters import OllamaEmbedder, OpenAIEmbedder
-from runic.rag.config import RagSettings
-from runic.rag.exceptions import ConfigError, ReadingError
+from runic.rag.core.config import RagSettings
+from runic.rag.core.exceptions import ConfigError, ReadingError
 from runic.rag.facade import GraphRAG
 from tests.runic.rag.fakes import CloudReader
 from tests.runic.rag.settings_helpers import changed

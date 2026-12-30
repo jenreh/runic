@@ -7,9 +7,9 @@ from typing import Any
 
 import pytest
 
-from runic.rag.domain import DocumentRelation, StoredDocument
-from runic.rag.services.report import IngestionReport
-from runic.rag.validity import DocumentsOnDay, check_relations
+from runic.rag.core.domain import DocumentRelation, StoredDocument
+from runic.rag.ingestion.report import IngestionReport
+from runic.rag.versions.validity import DocumentsOnDay, check_relations
 
 DAY = date(2026, 7, 1)
 

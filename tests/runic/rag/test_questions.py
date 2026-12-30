@@ -11,16 +11,16 @@ from pydantic_ai import Agent
 from pydantic_ai.messages import ModelResponse, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from runic.rag.adapters.questions import OntologyQuestions
-from runic.rag.concurrency import BudgetGuard
-from runic.rag.domain import ItemGroup, QuestionPlan
-from runic.rag.exceptions import BudgetExceededError
-from runic.rag.ontology_file import OntologyFile, load_ontology
+from runic.rag.core.concurrency import BudgetGuard
+from runic.rag.core.domain import ItemGroup, QuestionPlan
+from runic.rag.core.exceptions import BudgetExceededError
+from runic.rag.ontology.file import OntologyFile, load_ontology
+from runic.rag.retrieval.questions import OntologyQuestions
 
 if TYPE_CHECKING:
     from pydantic_ai.messages import ModelMessage
 
-    from runic.rag.config import RagSettings
+    from runic.rag.core.config import RagSettings
 
 FILE = Path(__file__).parent / "data" / "pump-station.ontology.yaml"
 

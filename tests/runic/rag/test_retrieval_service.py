@@ -1,4 +1,4 @@
-"""Unit tests for :class:`runic.rag.services.retrieval.RetrievalService`.
+"""Unit tests for :class:`runic.rag.retrieval.service.RetrievalService`.
 
 All tests are network-free. Retrievers are recording stubs that return canned
 :class:`RetrievalContext` objects; the reranker is the passthrough
@@ -23,10 +23,8 @@ import pytest
 from pydantic_ai import Agent
 from pydantic_ai.models.test import TestModel
 
-import runic.rag.adapters.synthesis as synthesis_module
-from runic.rag.adapters.reranking import RRFReranker
-from runic.rag.adapters.synthesis import PydanticAISynthesizer
-from runic.rag.domain import (
+import runic.rag.retrieval.synthesis as synthesis_module
+from runic.rag.core.domain import (
     Answer,
     ChunkHit,
     EntityHit,
@@ -34,13 +32,21 @@ from runic.rag.domain import (
     RetrievalContext,
     ScoredKey,
 )
-from runic.rag.exceptions import ConfigError
-from runic.rag.services.retrieval import RetrievalService
+from runic.rag.core.exceptions import ConfigError
+from runic.rag.retrieval.reranking import RRFReranker
+from runic.rag.retrieval.service import RetrievalService
+from runic.rag.retrieval.synthesis import PydanticAISynthesizer
 from tests.runic.rag.fakes import FakeEmbedder, FakeReranker
 
 if TYPE_CHECKING:
-    from runic.rag.config import RagSettings
-    from runic.rag.ports import Reranker, Synthesizer, Writer
+    from runic.rag.core.config import RagSettings
+    from runic.rag.core.ports import (
+        Writer,
+    )
+    from runic.rag.retrieval.ports import (
+        Reranker,
+        Synthesizer,
+    )
 
 
 class _StubRetriever:
@@ -70,7 +76,7 @@ class _StubSynthesizer:
 class _StubStore:
     """GraphStore stand-in; the service holds it but never calls it.
 
-    Implements the full :class:`~runic.rag.ports.GraphStore` surface so it
+    Implements the full :class:`~runic.rag.core.ports.GraphStore` surface so it
     satisfies the protocol structurally; every method raises to make any
     accidental use loud.
     """

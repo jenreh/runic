@@ -6,17 +6,17 @@ from typing import Any
 
 import pytest
 
-from runic.rag.adapters.chunking import BlockChunker, ParagraphChunker
-from runic.rag.adapters.documents import parse_markdown
-from runic.rag.config import RagSettings
-from runic.rag.content import (
+from runic.rag.core.config import RagSettings
+from runic.rag.core.domain import Block, Chunk, ParsedDocument
+from runic.rag.documents.chunking import BlockChunker, ParagraphChunker
+from runic.rag.documents.content import (
     ContentLayer,
     build_content,
     document_id,
     embedding_text,
     locate_chunks,
 )
-from runic.rag.domain import Block, Chunk, ParsedDocument
+from runic.rag.documents.parsing import parse_markdown
 from tests.runic.rag.settings_helpers import grouped
 
 _MARKDOWN = """# Pump station
@@ -533,5 +533,5 @@ def test_the_hash_knows_the_version_of_the_structure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     before = _layer(Block(text="a")).document["text_hash"]
-    monkeypatch.setattr("runic.rag.content.STRUCTURE_VERSION", "next")
+    monkeypatch.setattr("runic.rag.documents.content.STRUCTURE_VERSION", "next")
     assert _layer(Block(text="a")).document["text_hash"] != before

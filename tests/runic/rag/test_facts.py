@@ -7,15 +7,15 @@ from pathlib import Path
 
 import pytest
 
-from runic.rag.domain import (
+from runic.rag.core.domain import (
     Chunk,
     ExtractedEntity,
     ExtractedRelation,
     Extraction,
     Subject,
 )
-from runic.rag.facts import FactBuilder, GraphFacts, convert
-from runic.rag.ontology_file import Attribute, OntologyFile, load_ontology
+from runic.rag.extraction.facts import FactBuilder, GraphFacts, convert
+from runic.rag.ontology.file import Attribute, OntologyFile, load_ontology
 
 FILE = Path(__file__).parent / "data" / "pump-station.ontology.yaml"
 _TEXT = (

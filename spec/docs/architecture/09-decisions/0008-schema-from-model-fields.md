@@ -2,7 +2,7 @@
 type: adr
 title: "0008. Declare indexes on the model fields"
 sources:
-  - runic/rag/models.py
+  - runic/rag/ontology/models.py
   - runic/ogm/schema
 ---
 

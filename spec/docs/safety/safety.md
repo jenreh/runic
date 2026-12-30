@@ -1,10 +1,16 @@
 ---
 type: safety
 sources:
-  - runic/rag/adapters
-  - runic/rag/concurrency.py
-  - runic/rag/text.py
-  - runic/rag/services
+  - runic/rag/documents
+  - runic/rag/extraction
+  - runic/rag/ingestion
+  - runic/rag/retrieval
+  - runic/rag/core/concurrency.py
+  - runic/rag/core/text.py
+  - runic/rag/ingestion
+  - runic/rag/retrieval
+  - runic/rag/corrections
+  - runic/rag/versions
   - runic/migrate
   - runic/ogm/session
   - runic/cypher.py

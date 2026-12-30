@@ -7,13 +7,13 @@ from typing import Any
 
 import pytest
 
-from runic.rag.adapters.chunking import BlockChunker, ParagraphChunker
-from runic.rag.adapters.resolution import TwoStageResolver
-from runic.rag.concurrency import ContentCache
-from runic.rag.config import RagSettings
-from runic.rag.domain import Block, ExtractedEntity, Extraction, ParsedDocument
-from runic.rag.services.ingestion import IngestionService
-from runic.rag.store import GraphStore
+from runic.rag.core.concurrency import ContentCache
+from runic.rag.core.config import RagSettings
+from runic.rag.core.domain import Block, ExtractedEntity, Extraction, ParsedDocument
+from runic.rag.documents.chunking import BlockChunker, ParagraphChunker
+from runic.rag.extraction.resolution import TwoStageResolver
+from runic.rag.graph.store import GraphStore
+from runic.rag.ingestion.service import IngestionService
 from tests._backends import rag_connection
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
 

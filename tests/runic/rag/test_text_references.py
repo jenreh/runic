@@ -12,9 +12,8 @@ from typing import Any
 
 import pytest
 
-from runic.rag.config import RagSettings
-from runic.rag.document_relations import FoundRelations, find_relations
-from runic.rag.domain import (
+from runic.rag.core.config import RagSettings
+from runic.rag.core.domain import (
     Answer,
     Block,
     DocumentName,
@@ -25,7 +24,8 @@ from runic.rag.domain import (
     StoredDocument,
 )
 from runic.rag.facade import GraphRAG
-from runic.rag.ontology import Ontology
+from runic.rag.ontology.ontology import Ontology
+from runic.rag.versions.relations import FoundRelations, find_relations
 from tests._backends import rag_connection
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
 

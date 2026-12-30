@@ -13,15 +13,15 @@ from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.profiles import ModelProfile
 
-from runic.rag.adapters.ontology_extraction import OntologyExtractor, output_model
-from runic.rag.domain import Chunk, Subject
-from runic.rag.ontology_file import OntologyFile, load_ontology
+from runic.rag.core.domain import Chunk, Subject
+from runic.rag.extraction.ontology_extractor import OntologyExtractor, output_model
+from runic.rag.ontology.file import OntologyFile, load_ontology
 from tests.runic.rag.settings_helpers import changed
 
 if TYPE_CHECKING:
     from pydantic_ai.messages import ModelMessage
 
-    from runic.rag.config import RagSettings
+    from runic.rag.core.config import RagSettings
 
 FILE = Path(__file__).parent / "data" / "pump-station.ontology.yaml"
 

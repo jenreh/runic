@@ -2,7 +2,7 @@
 
 Key normalization is asserted deterministically; duplicate detection uses the
 deterministic :class:`~tests.runic.rag.fakes.FakeEmbedder` and a stub store that
-returns controlled :class:`~runic.rag.domain.ScoredKey` lists (above/below/
+returns controlled :class:`~runic.rag.core.domain.ScoredKey` lists (above/below/
 within the grey band), so behaviour is fully reproducible.
 """
 
@@ -10,12 +10,12 @@ from __future__ import annotations
 
 import pytest
 
-from runic.rag.adapters.resolution import (
+from runic.rag.core.config import RagSettings
+from runic.rag.core.domain import ExtractedEntity, ScoredKey
+from runic.rag.extraction.resolution import (
     TwoStageResolver,
     normalize_text,
 )
-from runic.rag.config import RagSettings
-from runic.rag.domain import ExtractedEntity, ScoredKey
 from tests.runic.rag.fakes import FakeEmbedder
 from tests.runic.rag.settings_helpers import grouped
 
@@ -317,7 +317,9 @@ def test_tiebreaker_not_consulted_below_grey_band() -> None:
 
 
 def test_resolver_satisfies_entity_resolver_protocol() -> None:
-    from runic.rag.ports import EntityResolver
+    from runic.rag.extraction.ports import (
+        EntityResolver,
+    )
 
     resolver = TwoStageResolver(_settings())
     assert isinstance(resolver, EntityResolver)

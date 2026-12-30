@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from runic.rag.config import RagSettings
+from runic.rag.core.config import RagSettings
 
 __all__ = ["falkordb_driver", "rag_settings"]
 
@@ -95,7 +95,7 @@ def clean_rag_env(monkeypatch: pytest.MonkeyPatch) -> None:
         if key.startswith("RUNIC_RAG_") or key in others:
             monkeypatch.delenv(key, raising=False)
     monkeypatch.setattr(
-        "runic.rag.config.RagSettings.model_config",
+        "runic.rag.core.config.RagSettings.model_config",
         {**RagSettings.model_config, "env_file": None},
     )
-    monkeypatch.setattr("runic.rag.config.models.dotenv_values", lambda _path: {})
+    monkeypatch.setattr("runic.rag.core.config.models.dotenv_values", lambda _path: {})

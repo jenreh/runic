@@ -2,7 +2,7 @@
 type: adr
 title: "0014. Resolve entities in two stages"
 sources:
-  - runic/rag/adapters/resolution.py
+  - runic/rag/extraction/resolution.py
 ---
 
 # 0014. Resolve entities in two stages

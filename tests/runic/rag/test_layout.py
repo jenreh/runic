@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from runic.rag.domain import Block, DocumentLayout, LayoutItem, ParsedDocument
-from runic.rag.layout import parsed_document
+from runic.rag.core.domain import Block, DocumentLayout, LayoutItem, ParsedDocument
+from runic.rag.documents.layout import parsed_document
 
 
 def _parsed(*items: LayoutItem, source: str = "manual.pdf") -> ParsedDocument:

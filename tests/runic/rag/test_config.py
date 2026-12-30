@@ -8,8 +8,8 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from runic.rag.config import RagSettings, load_settings, reveal_secret
-from runic.rag.exceptions import ConfigError
+from runic.rag.core.config import RagSettings, load_settings, reveal_secret
+from runic.rag.core.exceptions import ConfigError
 
 pytestmark = pytest.mark.usefixtures("clean_rag_env")
 
@@ -114,7 +114,9 @@ def test_a_variable_of_another_program_is_no_old_name(
 
 
 def test_load_settings_returns_settings(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("runic.rag.config.settings.load_dotenv", lambda *a, **k: False)
+    monkeypatch.setattr(
+        "runic.rag.core.config.settings.load_dotenv", lambda *a, **k: False
+    )
     settings = load_settings()
     assert isinstance(settings, RagSettings)
     assert settings.database.backend == "falkordb"

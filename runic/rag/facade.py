@@ -1,7 +1,7 @@
 """GraphRAG — the public Tell-Don't-Ask facade for runic.rag (ADR).
 
 :class:`GraphRAG` is the single entry point users touch. It hides all wiring
-(Information Hiding): given a driver (or a prebuilt :class:`~runic.rag.store.GraphStore`)
+(Information Hiding): given a driver (or a prebuilt :class:`~runic.rag.graph.store.GraphStore`)
 plus the ports it composes an :class:`~runic.rag.services.IngestionService` and a
 :class:`~runic.rag.services.RetrievalService` and exposes a few verbs, e.g.
 :meth:`bootstrap_schema`, :meth:`ingest_document` and :meth:`query`. Callers tell the
@@ -10,7 +10,7 @@ facade what to do; they never reach inside it.
 The explicit constructor is the extension seam (DIP): every collaborator is an
 injected port, so the whole pipeline is swappable and unit-testable with fakes.
 :meth:`with_defaults` is the batteries-included path that builds the production
-adapters from :class:`~runic.rag.config.RagSettings`.
+adapters from :class:`~runic.rag.core.config.RagSettings`.
 """
 
 from __future__ import annotations
@@ -19,29 +19,26 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from runic.rag.concurrency import BudgetGuard
-from runic.rag.config import RagSettings, load_settings
-from runic.rag.corrections import load_corrections
-from runic.rag.exceptions import ConfigError
-from runic.rag.metadata import metadata_fields
-from runic.rag.ontology import Ontology
-from runic.rag.services import (
-    CorrectionReport,
-    CorrectionService,
-    IngestionReport,
-    IngestionService,
-    ListService,
-    RetrievalService,
-)
-from runic.rag.services.documents import DocumentService
-from runic.rag.store import GraphStore
-from runic.rag.tables import load_tables
+from runic.rag.core.concurrency import BudgetGuard
+from runic.rag.core.config import RagSettings, load_settings
+from runic.rag.core.exceptions import ConfigError
+from runic.rag.corrections.schema import load_corrections
+from runic.rag.corrections.service import CorrectionReport, CorrectionService
+from runic.rag.extraction.tables import load_tables
+from runic.rag.graph.store import GraphStore
+from runic.rag.ingestion.report import IngestionReport
+from runic.rag.ingestion.service import IngestionService
+from runic.rag.ontology.ontology import Ontology
+from runic.rag.retrieval.lists import ListService
+from runic.rag.retrieval.service import RetrievalService
+from runic.rag.versions.metadata import metadata_fields
+from runic.rag.versions.service import DocumentService
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Iterable, Mapping
     from datetime import date
 
-    from runic.rag.domain import (
+    from runic.rag.core.domain import (
         Answer,
         DocumentRelation,
         ParsedDocument,
@@ -50,14 +47,11 @@ if TYPE_CHECKING:
         Subject,
         Widen,
     )
-    from runic.rag.ports import (
-        Chunker,
+    from runic.rag.core.ports import Embedder
+    from runic.rag.documents.ports import Chunker, DocumentReader, FigureDescriber
+    from runic.rag.extraction.ports import EntityResolver, Extractor
+    from runic.rag.retrieval.ports import (
         ChunkSearch,
-        DocumentReader,
-        Embedder,
-        EntityResolver,
-        Extractor,
-        FigureDescriber,
         QuestionReader,
         Reranker,
         Retriever,
@@ -86,14 +80,14 @@ class GraphRAG:
     Parameters
     ----------
     driver_or_store:
-        Either an OGM driver (wrapped in a :class:`~runic.rag.store.GraphStore`)
+        Either an OGM driver (wrapped in a :class:`~runic.rag.graph.store.GraphStore`)
         or an already-built ``GraphStore`` (used as-is, e.g. with test fakes).
     ontology:
         The entity-type vocabulary + OGM models for bootstrap and extraction.
     chunker, extractor, embedder, resolver:
         Ingestion-side ports.
     retrievers:
-        Mapping of retriever name → :class:`~runic.rag.ports.Retriever`.
+        Mapping of retriever name → :class:`~runic.rag.retrieval.ports.Retriever`.
     reranker, synthesizer:
         Retrieval-side ports.
     settings:
@@ -236,21 +230,21 @@ class GraphRAG:
         ontology = ontology or cls._load_ontology(settings)
         driver = driver if driver is not None else cls._build_driver(settings)
 
-        from runic.rag.adapters import (
-            BlockChunker,
-            ChunkRetriever,
+        from runic.rag.documents.chunking import BlockChunker
+        from runic.rag.documents.figures import PydanticAIFigureDescriber
+        from runic.rag.extraction.extractor import PydanticAIExtractor
+        from runic.rag.extraction.ontology_extractor import OntologyExtractor
+        from runic.rag.extraction.resolution import TwoStageResolver
+        from runic.rag.retrieval.chunk_search import ChunkRetriever
+        from runic.rag.retrieval.questions import OntologyQuestions
+        from runic.rag.retrieval.reranking import RRFReranker
+        from runic.rag.retrieval.retrievers import (
             FulltextRetriever,
             HighLevelRetriever,
             LocalRetriever,
-            OntologyExtractor,
-            OntologyQuestions,
-            PydanticAIExtractor,
-            PydanticAIFigureDescriber,
-            PydanticAISynthesizer,
-            RRFReranker,
-            TwoStageResolver,
             VectorRetriever,
         )
+        from runic.rag.retrieval.synthesis import PydanticAISynthesizer
 
         spec = ontology.spec
         chunk_size = spec.content.chunk_size if spec else settings.chunking.size
@@ -327,11 +321,8 @@ class GraphRAG:
         :class:`~runic.rag.adapters.OpenAIEmbedder`, independently of the model
         provider.
         """
-        from runic.rag.adapters import (
-            OllamaEmbedder,
-            OpenAIEmbedder,
-            SentenceTransformerEmbedder,
-        )
+        from runic.rag.ingestion.embedding import OllamaEmbedder, OpenAIEmbedder
+        from runic.rag.ingestion.local_embedding import SentenceTransformerEmbedder
 
         if settings.embedding.provider == "sentence-transformers":
             return SentenceTransformerEmbedder(settings)
@@ -391,7 +382,7 @@ class GraphRAG:
 
         *relations* says what this document is for others, e.g. an annex of a contract.
         They take the place of the relations of the same kinds that an earlier call has
-        stated. See :class:`~runic.rag.domain.DocumentRelation` for the kinds, and
+        stated. See :class:`~runic.rag.core.domain.DocumentRelation` for the kinds, and
         :meth:`relate_documents` for a relation without a new ingestion.
 
         *replaces* is short for the relation to the old version of this document. The old
@@ -436,7 +427,7 @@ class GraphRAG:
         """Ingest the tables of a CSV file or a spreadsheet without a model.
 
         *mapping* is a YAML file that says what the columns mean, see
-        :mod:`runic.rag.tables`. Its entries for the file name of *path* are used. See
+        :mod:`runic.rag.extraction.tables`. Its entries for the file name of *path* are used. See
         :meth:`ingest_document` for the other arguments.
         """
         spec = self._ontology.spec
@@ -467,7 +458,7 @@ class GraphRAG:
         """Apply the corrections by hand from the file at *path*.
 
         Call this after each ingestion, because a new reading writes a removed fact
-        again. See :mod:`runic.rag.corrections` for the file.
+        again. See :mod:`runic.rag.corrections.schema` for the file.
         """
         if self._corrections is None:
             raise ConfigError("Corrections need an ontology file.")
@@ -478,7 +469,7 @@ class GraphRAG:
     def find_gaps(self) -> dict[str, int]:
         """Return how often a thing has no text or a chunk no place; empty if never.
 
-        See :mod:`runic.rag.gaps` for the kinds of gaps.
+        See :mod:`runic.rag.graph.gaps` for the kinds of gaps.
         """
         return self._store.find_gaps()
 
@@ -560,7 +551,7 @@ class GraphRAG:
 
         ``relate_documents("annex-c.pdf", "annex_of", "contract-a.pdf")`` says that the
         first document is an annex of the second one. See
-        :class:`~runic.rag.domain.DocumentRelation` for the kinds. This also confirms a
+        :class:`~runic.rag.core.domain.DocumentRelation` for the kinds. This also confirms a
         relation that was only suggested.
 
         *source* must be in the graph. *target* can arrive later, and then this returns
