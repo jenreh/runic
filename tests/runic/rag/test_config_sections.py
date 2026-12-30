@@ -221,6 +221,37 @@ def test_a_neo4j_host_on_another_computer_needs_tls(
     assert connection["encrypted"] is encrypted
 
 
+@pytest.mark.parametrize(
+    ("backend", "uri"),
+    [
+        ("arcadedb", "bolt+s://db.example.com:7687"),
+        ("arcadedb", "NEO4J+SSC://db.example.com"),
+        ("falkordb", "rediss://db.example.com:6379"),
+        ("falkordb", "falkors://db.example.com:6379"),
+        ("age", "postgresql://db.example.com/postgres?sslmode=require"),
+    ],
+)
+def test_an_address_never_loses_its_tls_in_silence(backend: Any, uri: str) -> None:
+    settings = DatabaseSettings(backend=backend, uri=uri, password="pw-1")
+    with pytest.raises(ConfigError, match="TLS") as error:
+        settings.connection()
+    assert "pw-1" not in str(error.value)
+
+
+@pytest.mark.parametrize(
+    ("backend", "uri"),
+    [
+        ("arcadedb", "bolt://db"),
+        ("falkordb", "redis://db"),
+        ("falkordb", "db"),
+        ("age", "postgresql://db/postgres"),
+    ],
+)
+def test_an_address_without_tls_is_accepted(backend: Any, uri: str) -> None:
+    connection = DatabaseSettings(backend=backend, uri=uri).connection()
+    assert connection["host"] == "db"
+
+
 def test_a_host_of_memgraph_connects_without_tls() -> None:
     connection = DatabaseSettings(backend="memgraph", host="db.internal").connection()
 

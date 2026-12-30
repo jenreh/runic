@@ -106,7 +106,7 @@ default of the backend.
 | Variable | Meaning | Default |
 | --- | --- | --- |
 | `RUNIC_RAG_DATABASE__BACKEND` | `falkordb`, `neo4j`, `memgraph`, `arcadedb`, `age`, `neptune`, `neptune_analytics` or `relatedb` | `falkordb` |
-| `RUNIC_RAG_DATABASE__URI` | Address as a URI. `bolt://` and `neo4j://` connect without TLS, `bolt+s://` and `neo4j+s://` with TLS. It wins over host and port | `None` |
+| `RUNIC_RAG_DATABASE__URI` | Address as a URI. `bolt://` and `neo4j://` connect without TLS, `bolt+s://` and `neo4j+s://` with TLS. FalkorDB, ArcadeDB and AGE refuse an address that asks for TLS. It wins over host and port | `None` |
 | `RUNIC_RAG_DATABASE__HOST` | Host, for Neptune the endpoint. Neo4j connects with TLS, except to this computer | `localhost` |
 | `RUNIC_RAG_DATABASE__PORT` | Port, also for a URI without one | FalkorDB `6379`, ArcadeDB `2424`, AGE `5432`, Neptune `8182`, Bolt `7687` |
 | `RUNIC_RAG_DATABASE__DATABASE` | Database of the server | `neo4j`, `memgraph`, `runic_rag` (ArcadeDB) or `postgres` (AGE) |
@@ -118,7 +118,10 @@ default of the backend.
 
 A Neo4j address without a scheme connects with TLS, and one of Memgraph or RelateDB
 without. If a Neo4j server on another computer has no TLS, give its address as `bolt://`.
-FalkorDB sends the password without TLS, so only use it in a network that you trust.
+FalkorDB and ArcadeDB send the password without TLS with these settings, so only use them
+in a network that you trust. If the address asks for TLS, e.g. `rediss://` or `bolt+s://`,
+runic raises a `ConfigError` for them and for AGE. To connect with TLS, create the driver
+yourself and pass it to `GraphRAG.with_defaults()`.
 
 ### Ontology
 
@@ -513,7 +516,7 @@ app:
 ## Security notes
 
 - **Secrets are `SecretStr`.** `llm.api_key`, `embedding.api_key` and `database.password` are masked in `repr()` and `model_dump()`. Read one with `settings.llm.api_key.get_secret_value()`, or `reveal_secret(settings.database.password)` from `runic.rag.config`, which returns `""` when it is unset. Keep real values in `.env` or your secret store, never in code.
-- **Use TLS outside local development.** For Neo4j, Memgraph and RelateDB, the address decides, so use `bolt+s://`. ArcadeDB always connects without TLS with these settings. runic logs a warning for any cleartext `bolt://` connection to a non-loopback host. With these settings, `bolt+ssc://` is the same as `bolt+s://`, so runic checks the certificate. To skip the check, create the `BoltDriver` yourself.
+- **Use TLS outside local development.** For Neo4j, Memgraph and RelateDB, the address decides, so use `bolt+s://`. FalkorDB and ArcadeDB always connect without TLS with these settings, and an address that asks for it is an error. runic logs a warning for any cleartext `bolt://` connection to a non-loopback host. With these settings, `bolt+ssc://` is the same as `bolt+s://`, so runic checks the certificate. To skip the check, create the `BoltDriver` yourself.
 - **Ingested documents are untrusted input.** The prompts for extraction, list answers and answers put document text into tags, e.g. `<chunk>` or `<context>`, and tell the model to treat it as data. This lowers the risk, but a poisoned document can still skew what is extracted or answered. Ingest only sources you trust, and review answers that drive actions.
 - **The content cache trusts its directory.** `cache_dir` holds cached LLM results as JSON. Keep it writable only by the account that runs ingestion.
 

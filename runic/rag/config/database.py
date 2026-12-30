@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, Literal
 
 from pydantic import SecretStr
 
 from runic.rag._dialects import parse_bolt_uri, uses_tls
 from runic.rag.config._base import SettingsSection, reveal_secret, section_config
+from runic.rag.exceptions import ConfigError
 
 __all__ = ["DatabaseSettings"]
 
@@ -43,6 +45,13 @@ _DEFAULTS: dict[str, dict[str, Any]] = {
 # A connection to these hosts never leaves the computer, so it needs no TLS.
 _LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 
+# How an address asks for TLS.
+_TLS_ADDRESS = re.compile(
+    r"(?:(?:bolt|neo4j)\+s(?:sc)?|rediss|falkors|https)://"
+    r"|.*[?&]sslmode=(?:require|verify-)",
+    re.IGNORECASE,
+)
+
 
 class DatabaseSettings(SettingsSection):
     """The graph database (``RUNIC_RAG_DATABASE__*``).
@@ -50,7 +59,8 @@ class DatabaseSettings(SettingsSection):
     ``backend`` chooses the database, and a field that is not set takes the default of
     that backend. Give the address as ``uri`` (``bolt+s://host:port`` decides about
     TLS) or as ``host`` and ``port``, where Neo4j uses TLS if the host is another
-    computer. ``database`` is the database of the server, and
+    computer. FalkorDB, ArcadeDB and AGE refuse an address that asks for TLS, because
+    these settings cannot ensure it. ``database`` is the database of the server, and
     ``graph`` the graph in it, for Neptune Analytics the graph id. ``region`` and
     ``use_iam_auth`` are for Neptune.
 
@@ -97,6 +107,8 @@ class DatabaseSettings(SettingsSection):
                 "region": self.region,
             }
         address = {"host": host, "port": port}
+        if self.backend in {"falkordb", "arcadedb", "age"}:
+            self._refuse_tls()
         if self.backend == "falkordb":
             return {**address, "graph": self.value("graph"), **self._given_login()}
         login = {
@@ -109,6 +121,19 @@ class DatabaseSettings(SettingsSection):
         if self.backend == "age":
             return {**address, **login, "graph": self.value("graph")}
         return {**address, **login, "encrypted": self._is_encrypted(host)}
+
+    def _refuse_tls(self) -> None:
+        """Raise an error if the address asks for TLS, which the driver does not get.
+
+        Otherwise the password could go through the network as plain text.
+        """
+        if self.uri and _TLS_ADDRESS.match(self.uri):
+            raise ConfigError(
+                "database.uri asks for TLS, but these settings cannot ensure it for "
+                f"{self.backend}. Create the driver yourself and pass it to "
+                "GraphRAG.with_defaults(), or give an address without TLS if you trust "
+                "the network."
+            )
 
     def _is_encrypted(self, host: str) -> bool:
         """Return whether a Bolt server is reached with TLS.
