@@ -28,6 +28,8 @@ __all__ = ["Converter", "LocalConverter", "ServerConverter", "make_converter"]
 
 _CONVERT_PATH = "/v1/convert/file"
 _SUCCESS = "success"
+# Twice the size on the page, so that a model can read the labels in a drawing.
+_PICTURE_SCALE = 2.0
 # A key for these hosts never leaves the machine, so plain HTTP is fine.
 _LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 
@@ -57,16 +59,17 @@ class LocalConverter:
         """Convert the file at *path*."""
         pages = self._settings.page_range
         options: dict[str, Any] = {"page_range": pages} if pages else {}
-        result = _local_converter(ocr=self._settings.ocr).convert(
-            path, raises_on_error=False, **options
+        converter = _local_converter(
+            ocr=self._settings.ocr, pictures=self._settings.pictures
         )
+        result = converter.convert(path, raises_on_error=False, **options)
         reasons = [error.error_message for error in result.errors]
         _require_success(path, result.status.value, reasons)
         return result.document
 
 
 @cache
-def _local_converter(*, ocr: bool) -> DocumentConverter:
+def _local_converter(*, ocr: bool, pictures: bool) -> DocumentConverter:
     """Build a converter once, because it loads its models for the first PDF."""
     from docling.datamodel.base_models import InputFormat
     from docling.datamodel.pipeline_options import (
@@ -79,9 +82,12 @@ def _local_converter(*, ocr: bool) -> DocumentConverter:
         PdfFormatOption,
     )
 
-    log.debug("Building the Docling converter (ocr=%s)", ocr)
+    log.debug("Building the Docling converter (ocr=%s, pictures=%s)", ocr, pictures)
     options = PdfPipelineOptions(
-        do_ocr=ocr, heading_hierarchy_options=HeadingHierarchyOptions(enabled=True)
+        do_ocr=ocr,
+        generate_picture_images=pictures,
+        images_scale=_PICTURE_SCALE,
+        heading_hierarchy_options=HeadingHierarchyOptions(enabled=True),
     )
     return DocumentConverter(
         format_options={
@@ -129,7 +135,9 @@ class ServerConverter:
             "to_formats": ["json"],
             "do_ocr": self._settings.ocr,
             "do_pdf_heading_hierarchy": True,
-            "include_images": False,
+            "include_images": self._settings.pictures,
+            "image_export_mode": "embedded",
+            "images_scale": _PICTURE_SCALE,
         }
         if self._settings.page_range:
             options["page_range"] = list(self._settings.page_range)

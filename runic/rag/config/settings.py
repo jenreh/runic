@@ -19,6 +19,7 @@ from runic.rag.config.models import EmbeddingSettings, LLMSettings
 from runic.rag.config.pipeline import (
     ChunkingSettings,
     ExtractionSettings,
+    FigureSettings,
     LimitSettings,
     ResolutionSettings,
     RetrievalSettings,
@@ -63,6 +64,7 @@ class RagSettings(BaseConfig):
 
     chunking: ChunkingSettings = Field(default_factory=ChunkingSettings)
     extractor: ExtractionSettings = Field(default_factory=ExtractionSettings)
+    figures: FigureSettings = Field(default_factory=FigureSettings)
     resolution: ResolutionSettings = Field(default_factory=ResolutionSettings)
     limits: LimitSettings = Field(default_factory=LimitSettings)
     retrieval: RetrievalSettings = Field(default_factory=RetrievalSettings)

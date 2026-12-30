@@ -26,7 +26,7 @@ __all__ = ["DoclingReader"]
 
 # Change it when the mapping in ``_docling_layout`` finds something else, so that
 # stored layouts are read again.
-_MAPPING_VERSION = "1"
+_MAPPING_VERSION = "2"
 _MARKDOWN = (".md", ".markdown")
 _SUFFIXES = (
     *_MARKDOWN,
@@ -72,7 +72,7 @@ class DoclingReader:
     def fingerprint(self) -> str:
         """Name the versions and the options that decide what is found."""
         used = self._settings.model_dump_json(
-            include={"mode", "server_url", "ocr", "page_range"}
+            include={"mode", "server_url", "ocr", "pictures", "page_range"}
         )
         versions = [version(name) for name in ("docling", "docling-core")]
         return "|".join(["docling", _MAPPING_VERSION, *versions, used])
@@ -88,7 +88,11 @@ class DoclingReader:
         try:
             from runic.rag.adapters.readers._docling_layout import document_layout
 
-            return document_layout(converter.convert(path), alt_texts=_alt_texts(path))
+            return document_layout(
+                converter.convert(path),
+                alt_texts=_alt_texts(path),
+                pictures=self._settings.pictures,
+            )
         except RagError:
             raise
         except Exception as exc:

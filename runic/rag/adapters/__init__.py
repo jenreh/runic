@@ -13,6 +13,7 @@ from runic.rag.adapters._llm import build_agent, build_chat_model
 from runic.rag.adapters.chunking import BlockChunker, ParagraphChunker
 from runic.rag.adapters.embedding import OllamaEmbedder, OpenAIEmbedder
 from runic.rag.adapters.extraction import PydanticAIExtractor
+from runic.rag.adapters.figures import PydanticAIFigureDescriber
 from runic.rag.adapters.local_embedding import SentenceTransformerEmbedder
 from runic.rag.adapters.ontology_extraction import OntologyExtractor
 from runic.rag.adapters.chunks import ChunkRetriever
@@ -49,6 +50,7 @@ __all__ = [
     "OpenAIEmbedder",
     "ParagraphChunker",
     "PydanticAIExtractor",
+    "PydanticAIFigureDescriber",
     "PydanticAISynthesizer",
     "RRFReranker",
     "SentenceTransformerEmbedder",

@@ -75,6 +75,7 @@ _RUNIC_FIELDS = frozenset(
         "model",
         "name",
         "ontology_version",
+        "own_text",
         "page",
         "pages",
         "passages",

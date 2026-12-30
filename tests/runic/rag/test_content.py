@@ -349,6 +349,8 @@ def test_paragraphs_tables_and_figures_are_elements_in_reading_order() -> None:
             "number": "1" if caption else None,
             "page": page,
             "bbox": bbox,
+            "description": "",
+            "described_by": None,
             "seq": n,
             "source": source,
         }

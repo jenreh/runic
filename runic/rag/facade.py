@@ -57,6 +57,7 @@ if TYPE_CHECKING:
         Embedder,
         EntityResolver,
         Extractor,
+        FigureDescriber,
         QuestionReader,
         Reranker,
         Retriever,
@@ -109,6 +110,8 @@ class GraphRAG:
     questions:
         The model that plans a question and reads complete lists. It needs an
         ontology file.
+    describer:
+        Describes the pictures of a document. Without one no picture is read.
     """
 
     def __init__(
@@ -129,6 +132,7 @@ class GraphRAG:
         subject_of: Callable[[ParsedDocument], Subject] | None = None,
         questions: QuestionReader | None = None,
         reader: DocumentReader | None = None,
+        describer: FigureDescriber | None = None,
     ) -> None:
         self._settings = settings
         self._ontology = ontology
@@ -144,6 +148,7 @@ class GraphRAG:
             ontology=ontology,
             subject_of=subject_of,
             reader=reader,
+            describer=describer,
         )
         spec = ontology.spec
         self._documents = DocumentService(self._store, spec)
@@ -208,6 +213,7 @@ class GraphRAG:
         subject_of: Callable[[ParsedDocument], Subject] | None = None,
         questions: QuestionReader | None = None,
         reader: DocumentReader | None = None,
+        describer: FigureDescriber | None = None,
     ) -> GraphRAG:
         """Build a fully-wired :class:`GraphRAG` with the production adapters.
 
@@ -222,6 +228,9 @@ class GraphRAG:
         replace the default adapter of that name. With an ontology file the defaults
         are the extractor for the types of the file and a model that plans the
         questions, and *subject_of* says what a document is about.
+
+        No model reads the pictures of a document by default. It does with
+        ``settings.figures.describe`` or with a *describer* of your own.
         """
         settings = settings or load_settings()
         ontology = ontology or cls._load_ontology(settings)
@@ -236,6 +245,7 @@ class GraphRAG:
             OntologyExtractor,
             OntologyQuestions,
             PydanticAIExtractor,
+            PydanticAIFigureDescriber,
             PydanticAISynthesizer,
             RRFReranker,
             TwoStageResolver,
@@ -246,6 +256,8 @@ class GraphRAG:
         chunk_size = spec.content.chunk_size if spec else settings.chunking.size
         store = cls.build_store(driver, ontology, settings)
         embedder = embedder or cls._build_embedder(settings)
+        if describer is None and settings.figures.describe:
+            describer = PydanticAIFigureDescriber(settings)
         # One shared budget spans ingestion AND the query path (extraction,
         # high-level keyword extraction, synthesis) so max_llm_calls/max_tokens
         # cap the whole run rather than each component in isolation.
@@ -277,6 +289,7 @@ class GraphRAG:
             settings=settings,
             budget=budget,
             reader=reader,
+            describer=describer,
             subject_of=subject_of,
             questions=questions
             or (OntologyQuestions(settings, spec, budget=budget) if spec else None),

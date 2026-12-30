@@ -8,7 +8,7 @@ sources:
 # Roadmap: automatic document structure
 
 > [!IMPORTANT]
-> Phases 1 to 7 are on the branch but not released. Phases 8 to 12 are planned and **do not exist in the code**. The plan file holds the current state.
+> Phases 1 to 8 are on the branch but not released. Phases 9 to 12 are planned and **do not exist in the code**. The plan file holds the current state.
 
 The concept was approved on 2026-12-29 (`spec/14-rag-document-structure-concept.md`). The goal is that the graph holds what the author wrote: sections, paragraphs, tables, figures and the relations between documents.
 
@@ -21,9 +21,9 @@ The concept was approved on 2026-12-29 (`spec/14-rag-document-structure-concept.
 | 3 | Blocks, elements, next links and table headers | Committed, not released |
 | 4 | Extraction that survives failed chunks | Committed, not released |
 | 5 | Embedding text, metadata and versions | Committed, not released |
-| 6 | Annexes and document relations | On the branch, not released |
-| 7 | References inside and between documents, widening a hit | On the branch, not released |
-| 8 | Figures | Open |
+| 6 | Annexes and document relations | Committed, not released |
+| 7 | References inside and between documents, widening a hit | Committed, not released |
+| 8 | Figures and their descriptions | On the branch, not released |
 | 9 | Graphs for the prompt | Open |
 | 10 | Communities and a `global` retrieval mode | Open |
 | 11 | Evaluation and release, removal of the add-on package | Open |

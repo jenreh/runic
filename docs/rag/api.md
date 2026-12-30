@@ -42,6 +42,7 @@ def with_defaults(
     subject_of: Callable[[ParsedDocument], Subject] | None = None,
     questions: QuestionReader | None = None,
     reader: DocumentReader | None = None,
+    describer: FigureDescriber | None = None,
 ) -> GraphRAG: ...
 ```
 
@@ -57,6 +58,9 @@ optional — the driverless form is the documented default:
   adapter of that name.
 - `reader` — reads the files in `ingest_document`. `None` uses `settings.reader`, which
   is [Docling](./docling.md). Docling also reads the files that `reader` does not support.
+- `describer` — describes the pictures of a document. `None` uses the chat model if
+  `settings.figures.describe` is on. Otherwise
+  [no picture is described](./docling.md#descriptions-of-pictures).
 - `subject_of` — says what a document is about, for documents that are ingested
   without `subject`. It is only used with an [ontology file](./ontology-file.md).
 
@@ -89,6 +93,7 @@ def __init__(
     settings: RagSettings,
     budget: BudgetGuard | None = None,
     reader: DocumentReader | None = None,
+    describer: FigureDescriber | None = None,
 ) -> None: ...
 ```
 
@@ -97,7 +102,7 @@ unit-testable with fakes. `driver_or_store` may be an OGM driver (wrapped in a
 `GraphStore`) or an already-built store. `retrievers` maps a retriever name to a
 `Retriever`; the planner expects the keys `"vector"`, `"fulltext"`, `"local"`,
 and `"highlevel"`. `reader` reads the files in `ingest_document`
-and is Docling by default.
+and is Docling by default. Without a `describer` no picture is described.
 
 ### Verbs
 
@@ -230,6 +235,7 @@ A contiguous slice of source text produced by a chunker.
 | `source` | `str` | Origin tag (file path or caller-supplied source). |
 | `title`, `headings`, `page`, `kind`, `language` | | Where the chunk stands in its document. |
 | `blocks` | `tuple[int, ...]` | The positions of its blocks in `ParsedDocument.blocks`. If it is empty, runic looks for the text of the chunk in the blocks. |
+| `own_text` | `str \| None` | What the document itself says, if `text` also has words of a model, e.g. the description of a picture. Only this text gives facts. |
 
 #### `DocumentLayout` and `LayoutItem`
 
@@ -247,7 +253,7 @@ a field empty if the file does not provide the value.
 | `caption` | The caption of a table or figure |
 | `rows`, `header_rows` | The cells of a table, and how many of the first rows are its header |
 | `image`, `image_type` | The picture and its media type |
-| `description` | A text that a model wrote about the picture |
+| `description`, `described_by` | A text that a model wrote about the picture, and the name of the model |
 
 #### `ParsedDocument` and `Block`
 
@@ -266,8 +272,6 @@ a list of [`DocumentRelation`](#documentrelation). A `Block` is a part of the do
 | `bbox` | The place on the page, as in `LayoutItem` |
 | `description`, `described_by` | A text about a picture, and the model that wrote it |
 | `image`, `image_type` | The picture and its media type. runic never stores the picture. |
-
-runic does not write `description` to the graph yet.
 
 You can leave out the `heading` blocks. Blocks with the same `headings` then share one
 section.
@@ -325,7 +329,7 @@ was written this run.
 | `left_out` | `list[LeftOut]` | What was read but not written, each with `reason`, `item` and `chunk_id`. |
 | `facts` | `list[ReadFact]` | The values and relations that were written, only with an ontology file. |
 | `failed` | `list[FailedChunk]` | The chunks that the model could not read, each with `chunk_id`, `source` and `reason`. |
-| `old_version_kept` | `bool` | `True` if nothing was written, because a chunk failed and a complete old version is in the graph. |
+| `old_version_kept` | `bool` | `True` if nothing was written, because a chunk failed and a complete old version is in the graph, or because the new version has only pictures and none could be described. |
 | `missing_documents` | `list[str]` | The documents that this one names in a relation or in its text and that are not in the graph yet. |
 | `complete` | `bool` (property) | `True` if `failed` is empty. |
 
@@ -366,6 +370,9 @@ A source chunk returned by retrieval, with its relevance score.
 | `text` | `str` | Chunk text. |
 | `source` | `str` | Origin tag. |
 | `score` | `float` | Relevance score. |
+| `own_text` | `str \| None` | What the document itself says, if `text` also has words of a model, e.g. the description of a picture. |
+
+`document_text` returns the text without the words of a model.
 
 #### `RelationHit`
 
@@ -497,6 +504,7 @@ mentions.
 | `seq` | `Field(default=0)` | Ordinal position. |
 | `embedding` | `Field(default=None, index_type="VECTOR")` | `Vector \| None`; backs the vector index. |
 | `extraction_status` | `Field(default=None)` | `done`, `failed` or `off`, see [If the model fails](./ingestion.md#if-the-model-fails). |
+| `own_text` | `Field(default=None)` | The text without the description of a picture, only if there is one. |
 | `mentions` | `Relation(relationship="MENTIONS", direction="OUTGOING", target="Entity")` | Entities this chunk mentions. |
 
 ```python
@@ -555,6 +563,7 @@ contract each port must honour.
 |---|---|---|
 | `Chunker` | `split(text: str, *, source: str) -> list[Chunk]` | Split raw text into ordered domain chunks. |
 | `DocumentReader` | `supports(source: str) -> bool`; `read(path: str \| Path) -> DocumentLayout`; `fingerprint -> str` (property) | Find the headings, paragraphs, tables and figures in a file. |
+| `FigureDescriber` | `describe(image: bytes, media_type: str, caption: str, headings: tuple[str, ...]) -> str`; `model: str` (attribute); `fingerprint -> str` (property) | Say what a picture shows. It is only used if you [turn it on](./docling.md#descriptions-of-pictures). It raises the same errors as an `Extractor` and must be thread-safe. |
 | `Extractor` | `extract(chunk: Chunk, *, entity_types: list[str]) -> Extraction` | Extract entities and relations from one chunk. |
 | `Embedder` | `dimension -> int` (property); `embed(text: str) -> list[float]`; `embed_batch(texts: list[str]) -> list[list[float]]` | Turn text into dense vectors; batch order matches input. |
 | `EntityResolver` | `canonical_key(entity: ExtractedEntity) -> str`; `find_duplicate(entity, embedding, store) -> str \| None` | Decide canonical identity and detect existing duplicates. |
@@ -590,6 +599,7 @@ constructor to override any of them.
 | `Chunker` | `BlockChunker` |
 | `Extractor` | `PydanticAIExtractor` |
 | `DocumentReader` | `DoclingReader`, with `DoclingSettings` |
+| `FigureDescriber` | none, or `PydanticAIFigureDescriber` with `settings.figures.describe` |
 | `Embedder` | `OpenAIEmbedder` |
 | `EntityResolver` | `TwoStageResolver` |
 | `Retriever` (`"vector"`) | `VectorRetriever` |
@@ -621,7 +631,7 @@ and `OntologyQuestions` is the `QuestionReader`.
 | `RagError` | `Exception` | Base class for all `runic.rag` errors. |
 | `BudgetExceededError` | `RagError` | A cost budget (LLM calls or tokens) or the quota of a provider is used up. |
 | `ConfigError` | `RagError` | Configuration is missing or invalid, e.g. a wrong key or an unknown model. |
-| `ExtractionError` | `RagError` | An extractor cannot read one chunk. An ingestion catches it and lists the chunk in `failed`. |
+| `ExtractionError` | `RagError` | An extractor cannot read one chunk, or a describer cannot read one picture. An ingestion catches it and lists the chunk in `failed` or the picture in `left_out`. |
 | `ReadingError` | `RagError` | A file cannot be read. The text names the file and the reason. |
 | `OntologyError` | `RagError` | An ontology file or a table mapping is wrong. The text names every problem. |
 | `CorrectionError` | `RagError` | A file with corrections is wrong. The text names the line. |

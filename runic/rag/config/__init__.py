@@ -11,6 +11,7 @@ from runic.rag.config.models import EmbeddingSettings, LLMSettings, ModelSetting
 from runic.rag.config.pipeline import (
     ChunkingSettings,
     ExtractionSettings,
+    FigureSettings,
     LimitSettings,
     ResolutionSettings,
     RetrievalSettings,
@@ -22,6 +23,7 @@ __all__ = [
     "DatabaseSettings",
     "EmbeddingSettings",
     "ExtractionSettings",
+    "FigureSettings",
     "LLMSettings",
     "LimitSettings",
     "ModelSettings",

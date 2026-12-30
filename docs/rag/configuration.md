@@ -40,6 +40,7 @@ A mapping is completed from the environment, so `database={"graph": "my_app"}` k
 | `database` | `DatabaseSettings` | `backend`, `uri`, `host`, `port`, `database`, `graph`, `username`, `password`, `region`, `use_iam_auth` |
 | `chunking` | `ChunkingSettings` | `size`, `overlap` |
 | `extractor` | `ExtractionSettings` | `enabled`, `retries`, `gleaning_passes` |
+| `figures` | `FigureSettings` | `describe` |
 | `resolution` | `ResolutionSettings` | `threshold`, `tiebreak_low`, `tiebreak_high`, `llm_tiebreak` |
 | `limits` | `LimitSettings` | `concurrency`, `requests_per_minute`, `max_llm_calls`, `max_tokens` |
 | `retrieval` | `RetrievalSettings` | `top_k`, `max_hops`, `top_chunks` and the other settings of a question |
@@ -147,6 +148,12 @@ To use the `ParagraphChunker`, pass `chunker=ParagraphChunker(settings)` to `wit
 | --- | --- | --- |
 | `RUNIC_RAG_EXTRACTOR__ENABLED` | Let the model read the entities and relations of every chunk. With `false`, runic only stores the structure and the embeddings, see [Without entities](./ingestion.md#without-entities). | `true` |
 | `RUNIC_RAG_EXTRACTOR__RETRIES` | How often a request is sent again after a temporary error, e.g. a rate limit. The waits grow. | `5` |
+
+### Figures
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `RUNIC_RAG_FIGURES__DESCRIBE` | Let the chat model describe the pictures of a document, see [Descriptions of pictures](./docling.md#descriptions-of-pictures). This costs money and sends the pictures to the provider. | `false` |
 
 ### Resolution
 

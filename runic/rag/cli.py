@@ -16,7 +16,8 @@ so ``python -m runic.rag ...`` works with a local ``.env``, and
 ``RUNIC_RAG_ONTOLOGY_FILE`` names the ontology file of a project. The CLI owns no
 pipeline logic; it only parses arguments and forwards to the facade.
 
-``ingest`` and ``extract`` end with the code 1 if the model could not read a chunk.
+``ingest`` and ``extract`` end with the code 1 if the model could not read a chunk, or if
+the old version of the document stays for another reason.
 """
 
 from __future__ import annotations
@@ -127,7 +128,7 @@ def extract() -> None:
 
 
 def _show(done: str, report: IngestionReport) -> None:
-    """Print the counts, and fail if a chunk was not read."""
+    """Print the counts, and fail if a chunk was not read or nothing was written."""
     typer.echo(
         f"{done}: {report.chunks} chunks, {report.entities} entities, "
         f"{report.relations} relations, {report.mentions} mentions."
@@ -135,7 +136,7 @@ def _show(done: str, report: IngestionReport) -> None:
     if report.missing_documents:
         names = ", ".join(report.missing_documents)
         typer.echo(f"Not in the graph yet: {names}", err=True)
-    if report.complete:
+    if report.complete and not report.old_version_kept:
         return
     for chunk in report.failed:
         typer.echo(

@@ -127,6 +127,8 @@ class _Blocks:
                 header_lines=max(1, item.header_rows),
                 bbox=item.bbox,
                 description=item.description,
+                described_by=item.described_by
+                or ("reader" if item.description else None),
                 image=item.image,
                 image_type=item.image_type,
             )

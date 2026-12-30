@@ -67,17 +67,19 @@ def read_document(
     source: str | None = None,
     reader: DocumentReader | None = None,
     cache: ContentCache | None = None,
+    pictures: bool = False,
 ) -> ParsedDocument:
     """Read the file at *path* with its headings, tables and pages.
 
     *source* names the document in the graph, by default with its path.
     Docling reads the files that *reader* does not support.  A ``.txt`` file, and one
     that no reader supports, is plain text.  With *cache* an unchanged file is read
-    only once.  Every failure is a :class:`~runic.rag.exceptions.ReadingError`.
+    only once.  With *pictures* Docling returns the pictures too, and another *reader*
+    decides that itself.  Every failure is a :class:`~runic.rag.exceptions.ReadingError`.
     """
     source = source or str(path)
     try:
-        if (chosen := _reader_for(str(path), reader)) is None:
+        if (chosen := _reader_for(str(path), reader, pictures)) is None:
             return parse_text(load_text(path), source=source)
         layout = _read_layout(Path(path), chosen, cache)
     except (OSError, UnicodeDecodeError) as exc:
@@ -85,12 +87,14 @@ def read_document(
     return parsed_document(layout, source=source)
 
 
-def _reader_for(path: str, chosen: DocumentReader | None) -> DocumentReader | None:
+def _reader_for(
+    path: str, chosen: DocumentReader | None, pictures: bool
+) -> DocumentReader | None:
     if path.lower().endswith(".txt"):
         return None
     if chosen is not None and chosen.supports(path):
         return chosen
-    docling = make_reader()
+    docling = make_reader(pictures=pictures)
     return docling if docling.supports(path) else None
 
 

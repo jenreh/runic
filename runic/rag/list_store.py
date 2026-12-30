@@ -185,7 +185,8 @@ class ListReads:
         """
         where, params = chunk_filter("c", only, without)
         result = self._driver.execute(
-            f"MATCH (c:Chunk){where} RETURN c.source AS source, c.text AS text "
+            f"MATCH (c:Chunk){where} RETURN c.source AS source, "
+            "coalesce(c.own_text, c.text) AS text "
             "ORDER BY source, c.seq",
             params,
         )

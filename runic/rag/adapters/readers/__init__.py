@@ -15,13 +15,22 @@ from runic.rag.ports import DocumentReader
 
 __all__ = ["DoclingReader", "DoclingSettings", "make_reader"]
 
-_READERS: dict[str, Callable[[], DocumentReader]] = {"docling": DoclingReader}
+
+def _docling(pictures: bool) -> DocumentReader:
+    # Without them the variable RUNIC_DOCLING_PICTURES decides.
+    return DoclingReader(DoclingSettings(pictures=True) if pictures else None)
 
 
-def make_reader(name: str = "docling") -> DocumentReader:
-    """Return the reader called *name*, with its settings from the environment."""
+_READERS: dict[str, Callable[[bool], DocumentReader]] = {"docling": _docling}
+
+
+def make_reader(name: str = "docling", *, pictures: bool = False) -> DocumentReader:
+    """Return the reader called *name*, with its settings from the environment.
+
+    With *pictures* it also returns the pictures of a file.
+    """
     try:
-        return _READERS[name]()
+        return _READERS[name](pictures)
     except KeyError:
         known = ", ".join(_READERS)
         raise ConfigError(

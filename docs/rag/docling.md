@@ -32,7 +32,7 @@ Docling loads when you read the first file. This takes several seconds. `import 
 
 Reading has two steps. First the reader says what it found, as a list of neutral items such as a heading or a table. Then runic applies the same rules to the items of every reader:
 
-- Running heads, page numbers and the table of contents are left out.
+- Running heads, page numbers and the table of contents are left out, also the tables and pictures in a page header or footer, e.g. a logo.
 - A signal word such as "WARNING" is not a heading. In a file with pages, a whole sentence in bold is not a heading either.
 - If a heading has no level, its number shows the level, e.g. "4.2" is below "4".
 - The caption of a table or figure is searchable text. If the reader found no caption, runic uses a line beside it that begins with a word such as "Table 1:".
@@ -50,7 +50,7 @@ for block in document.blocks:
     print(block.page, block.kind, block.headings, block.caption or block.text[:60])
 ```
 
-Text inside a picture, such as the labels in a drawing, is not read. runic does not load pictures that a file only links to.
+Text inside a picture, such as the labels in a drawing, is not read. A model can [describe the pictures](#descriptions-of-pictures). runic does not load pictures that a file only links to.
 
 ## Settings
 
@@ -60,6 +60,7 @@ The settings of Docling have the prefix `RUNIC_DOCLING_` in the environment or i
 | --- | --- | --- |
 | `RUNIC_DOCLING_MODE` | `local` runs Docling in your process. `server` sends the files to `docling-serve`. | `local` |
 | `RUNIC_DOCLING_OCR` | Recognize text in scans and pictures. | `false` |
+| `RUNIC_DOCLING_PICTURES` | Return the pictures of a file. runic turns it on itself if it [describes pictures](#descriptions-of-pictures). | `false` |
 | `RUNIC_DOCLING_PAGE_RANGE` | The first and the last page to read as a JSON list, e.g. `[1, 8]`. | all pages |
 | `RUNIC_DOCLING_SERVER_URL` | The address of `docling-serve`, e.g. `http://localhost:5001`. | none |
 | `RUNIC_DOCLING_API_KEY` | The key for the server. It is sent in the header `X-Api-Key`. | none |
@@ -79,6 +80,32 @@ rag = GraphRAG.with_defaults(settings=RagSettings(), reader=reader)
 ### Scans and pictures
 
 Text recognition is slow, so it is off by default. Turn it on with `RUNIC_DOCLING_OCR=true` if your files are scans or pictures. Without it, a scanned page has no text.
+
+### Descriptions of pictures
+
+A search finds a figure by its caption. A chat model can also describe what the picture shows. This is off by default, because it costs money and sends the pictures to the provider of the model. Turn it on with a variable or in code:
+
+```bash
+export RUNIC_RAG_FIGURES__DESCRIBE=true
+```
+
+```python
+from runic.rag import GraphRAG, RagSettings
+
+rag = GraphRAG.with_defaults(settings=RagSettings(figures={"describe": True}))
+```
+
+- The model in `RUNIC_RAG_LLM__MODEL` must be able to read pictures. To use another one, pass `describer=PydanticAIFigureDescriber(other_settings)` to `with_defaults()`.
+- The model gets the picture, its caption and the headings above it. Each picture is one request, which counts for the [limits](./configuration.md#cost-budget). Equal pictures with the same caption and headings are described once, and the cache keeps the descriptions.
+- If the reader already returns a description, e.g. from a model of Docling, runic uses that text and asks no model.
+- The description stands in the chunk of the figure behind the words `[Description by a model]`. The `ContentElement` has it in `description`, and `described_by` names the model.
+- No entity and no relation comes from a description. The model that reads the facts only gets the caption, so a mistake in a description never looks like a fact from the document. A [complete list](./retrieval.md#auto-and-list-with-an-ontology-file) takes no entry from a description either.
+- If a picture cannot be described, the ingestion goes on, and `report.left_out` names the picture and the reason. If the document has no other text and is already in the graph, the stored version stays and `report.old_version_kept` is `True`. A wrong key or an unknown model stops it with a `ConfigError`.
+- The pictures are never stored in the graph. The [cache](#files-are-read-once) holds them as a part of what the reader found.
+
+With descriptions turned on, the Docling reader that runic creates returns the pictures. If you pass a reader of your own settings, turn it on there too with `DoclingSettings(pictures=True)`. Another service can describe the pictures through the port [`FigureDescriber`](./api.md#ports).
+
+A figure without a caption and without a description has no text that a search could find. It is stored as an element without a chunk, and `report.left_out` lists it with the reason `figure without a searchable text`.
 
 ## Models for PDF files
 
@@ -109,7 +136,7 @@ export RUNIC_DOCLING_MODE=server
 export RUNIC_DOCLING_SERVER_URL=http://localhost:5001
 ```
 
-runic sends the file to `/v1/convert/file` and gets the whole document as JSON. The options `ocr` and `page_range` work as in the mode `local`. runic refuses to send an API key over plain HTTP to another machine, so use an `https` address there.
+runic sends the file to `/v1/convert/file` and gets the whole document as JSON. The options `ocr`, `pictures` and `page_range` work as in the mode `local`. runic refuses to send an API key over plain HTTP to another machine, so use an `https` address there.
 
 ## Files are read once
 

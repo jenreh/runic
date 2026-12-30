@@ -23,7 +23,8 @@ class IngestionReport(BaseModel):
 
     ``failed`` lists the chunks that the model could not read.  The document is stored
     without their facts, except if a complete version of it is in the graph.  Then that
-    one stays, ``old_version_kept`` is true and all numbers are 0.
+    one stays, ``old_version_kept`` is true and all numbers are 0.  The stored version
+    also stays if the new one has nothing but pictures that could not be described.
 
     ``missing_documents`` lists the documents that this one names and that are not in the
     graph: the sources in its relations, and the titles in its text, e.g. "Contract B".

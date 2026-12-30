@@ -165,6 +165,16 @@ def test_ingest_says_that_the_old_version_stays(
     assert "runic.rag extract" not in result.stderr
 
 
+def test_ingest_fails_if_the_old_version_stays_because_of_its_pictures(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    project = _Project(IngestionReport(old_version_kept=True))
+    monkeypatch.setattr(cli, "_build", lambda: project)
+    result = CliRunner().invoke(cli.app, ["ingest", "scan.png"])
+    assert result.exit_code == 1
+    assert "old version" in result.stderr
+
+
 def test_extract_reads_the_missing_chunks(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(cli, "_build", _Project)
     result = CliRunner().invoke(cli.app, ["extract"])

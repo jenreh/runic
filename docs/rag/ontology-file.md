@@ -177,13 +177,14 @@ without an ontology file.
 | --- | --- | --- |
 | `ContentDocument` | Source, title, language, a hash of the text and the metadata. | `HAS_SECTION`, `HAS_ELEMENT`, `HAS_PAGE`, `HAS_CHUNK`, `RELATED_DOCUMENT` |
 | `ContentSection` | A heading with its level, its number, e.g. `4.2`, and its chapter. | `HAS_SECTION`, `HAS_ELEMENT`, `HAS_CHUNK`, `NEXT_SECTION` |
-| `ContentElement` | What the author wrote. `kind` is `text` for a paragraph or a list, `table` or `figure`. It has the text, the caption with its number, the page and the place on the page. | `HAS_CHUNK`, `NEXT_ELEMENT` |
+| `ContentElement` | What the author wrote. `kind` is `text` for a paragraph or a list, `table` or `figure`. It has the text, the caption with its number, the page and the place on the page. A figure can have a `description`, and `described_by` names the model that wrote it. | `HAS_CHUNK`, `NEXT_ELEMENT` |
 | `ContentPage` | A page, if the document has pages. | `HAS_CHUNK` |
 | `Chunk` | The text that a search finds, with its embedding, section and page. | `NEXT_CHUNK`, `CROSS_REFERENCES`, `MENTIONS` |
 
 An element and a chunk are not the same. Short paragraphs share a chunk, and a long table
-has several chunks. A figure without a caption is an element without a chunk, because it
-has no text that a search could find.
+has several chunks. A figure without a caption and without a
+[description](./docling.md#descriptions-of-pictures) is an element without a chunk, because
+it has no text that a search could find. `report.left_out` lists it.
 
 `NEXT_SECTION` connects the sections under the same heading. `NEXT_ELEMENT` and
 `NEXT_CHUNK` go through the whole document in reading order. An element that stands before

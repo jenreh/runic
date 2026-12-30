@@ -51,8 +51,8 @@ sources:
 | --- | --- |
 | `facade.py` | `GraphRAG`, the only place that chooses adapters |
 | `ports.py`, `domain.py` | Protocols and value objects |
-| `services/` | `IngestionService` with the reading of the chunks (`extraction.py`) and the writing of what was found (`fact_writing.py`), `RetrievalService`, the documents that a question may use (`scope.py`), the relations between documents (`documents.py`), the text around a hit (`widening.py`), list answers, corrections ([0003](09-decisions/0003-separate-ingestion-and-retrieval.md)) |
-| `adapters/` | Chunking, extraction, embedding, resolution, retrieval, reranking, synthesis, question planning |
+| `services/` | `IngestionService` with the descriptions of pictures (`figures.py`), the reading of the chunks (`extraction.py`) and the writing of what was found (`fact_writing.py`), `RetrievalService`, the documents that a question may use (`scope.py`), the relations between documents (`documents.py`), the text around a hit (`widening.py`), list answers, corrections ([0003](09-decisions/0003-separate-ingestion-and-retrieval.md)) |
+| `adapters/` | Chunking, descriptions of pictures, extraction, embedding, resolution, retrieval, reranking, synthesis, question planning |
 | `adapters/readers/` | The Docling reader, the only code that imports Docling |
 | `store.py`, `content_store.py`, `document_store.py`, `extraction_store.py`, `list_store.py`, `correction_store.py`, `_dialects.py` | `GraphStore` on top of the mapper, with the differences per backend |
 | `models.py` | Node and edge classes of the knowledge graph |

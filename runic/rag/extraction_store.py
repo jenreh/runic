@@ -64,7 +64,7 @@ class ExtractionReads:
         """Return the chunks of a document that have no entities yet."""
         rows = self._driver.execute(
             "MATCH (c:Chunk {source: $source}) WHERE c.extraction_status IN $unread "
-            "RETURN c.id AS id, c.text AS text, c.seq AS seq, c.title AS title, "
+            "RETURN c.id AS id, coalesce(c.own_text, c.text) AS text, c.seq AS seq, c.title AS title, "
             "c.section_path AS section, c.page AS page, c.kind AS kind, "
             "c.language AS language ORDER BY seq",
             {"source": source, "unread": _UNREAD},

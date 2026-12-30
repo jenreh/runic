@@ -63,6 +63,9 @@ nodes and edges.
 If a text refers to another part of its document, e.g. "see section 4.2", the chunk leads to this
 part through `CROSS_REFERENCES`.
 
+A figure is found by its caption. A chat model can also
+[describe the pictures](./docling.md#descriptions-of-pictures), which is off by default.
+
 ![A document has sections and pages, a section has elements, elements have chunks, chunks mention entities and entities relate to each other](../public/diagrams/rag-graph-model.svg)
 
 The `MENTIONS` edge is the provenance backbone: it records which chunk (and
@@ -176,7 +179,7 @@ written this run:
 | `facts` | the values and relations that were written, only with an ontology file |
 | `complete` | `True` if the model has read every chunk |
 | `failed` | the chunks that the model could not read, with the reason |
-| `old_version_kept` | `True` if nothing was written, because a complete old version is in the graph |
+| `old_version_kept` | `True` if nothing was written, because a chunk or all pictures failed and an old version is in the graph |
 | `missing_documents` | documents that this one names in a [relation](./versions.md#state-other-relations) or in its [text](./versions.md#references-that-runic-finds-in-the-text) and that are not in the graph yet |
 
 Because every write is a `MERGE`, the report counts *distinct* graph elements,
@@ -240,7 +243,8 @@ report = rag.extract_missing()
 runic never replaces a complete document with an incomplete one. If a chunk of a changed
 document fails, the old version stays and `report.old_version_kept` is `True`. Ingest the
 file again in this case. The cache holds the chunks that were read, so the model only
-gets the failed ones.
+gets the failed ones. The same happens if the new version has only pictures and
+[none could be described](./docling.md#descriptions-of-pictures).
 
 Each chunk in the graph has the field `extraction_status`, which is `done`, `failed` or
 `off`. `rag.find_gaps()` counts the failed ones.
@@ -251,7 +255,8 @@ cannot answer in the format that the extraction needs.
 ### Without entities
 
 Set `RUNIC_RAG_EXTRACTOR__ENABLED=false` to store only the structure and the embeddings. runic then
-calls no chat model during an ingestion, and the mode `auto` only searches the chunks.
+calls no chat model during an ingestion, except for the
+[descriptions of pictures](./docling.md#descriptions-of-pictures) if you turned them on, and the mode `auto` only searches the chunks.
 
 You can add the entities at any time with `rag.extract_missing()`. It also works while the
 setting is `false`. Set it back to `true` afterwards, so that questions use the entities.

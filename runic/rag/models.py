@@ -158,8 +158,9 @@ class Chunk(Node, labels=["Chunk"], primary_label="Chunk"):
     ``title`` is what the document is about, because a chunk alone often says
     only "the device".  ``section_path`` holds the headings above the chunk and
     ``page`` is empty for a document without pages.  ``extraction_status`` says whether
-    its entities are in the graph: ``done``, ``failed`` or ``off``.  The metadata from
-    ``product`` on is that of the document.
+    its entities are in the graph: ``done``, ``failed`` or ``off``.  ``own_text`` is what
+    the document itself says, if ``text`` also has the description of a picture by a
+    model.  The metadata from ``product`` on is that of the document.
     """
 
     id: str = Field(primary_key=True, index=True)
@@ -174,6 +175,7 @@ class Chunk(Node, labels=["Chunk"], primary_label="Chunk"):
     language: str | None = None
     embedding_model: str | None = None
     extraction_status: str | None = None
+    own_text: str | None = None
     product: str | None = Field(default=None, index=True)
     version: str | None = Field(default=None, index=True)
     valid_from: str | None = Field(default=None, index=True)
@@ -298,7 +300,8 @@ class ContentElement(Node, labels=["ContentElement"], primary_label="ContentElem
     ``kind`` is ``text``, ``table`` or ``figure``, and ``number`` is the one in the
     caption of a table or a figure.  ``bbox`` holds the left, top, right
     and bottom edge as shares of the page.  Short paragraphs share a chunk, and a long
-    table has several.  A figure without a text has none.
+    table has several.  A figure without a text has none.  ``description`` is what a model
+    saw in a figure, and ``described_by`` names the model.
     """
 
     id: str = Field(primary_key=True, index=True)
@@ -308,6 +311,8 @@ class ContentElement(Node, labels=["ContentElement"], primary_label="ContentElem
     number: str | None = None
     page: int | None = None
     bbox: list[float] | None = None
+    description: str = Field(default="")
+    described_by: str | None = None
     seq: int
     source: str = Field(index=True)
 

@@ -106,6 +106,7 @@ class _Reader:
         self.seen: list[list[str]] = []
         self.forgets: Callable[[str], bool] = lambda _: False
         self.more: list[str] = []
+        self.chunks: list[str] = []
         self.joined: list[ItemGroup] | None = None
 
     def plan(
@@ -144,9 +145,10 @@ class _Reader:
         self,
         question: str,  # noqa: ARG002
         found: Sequence[str],
-        chunks: Sequence[str],  # noqa: ARG002
+        chunks: Sequence[str],
     ) -> list[str]:
         self.first_list = list(found)
+        self.chunks = list(chunks)
         return self.more
 
 
@@ -324,6 +326,25 @@ def test_the_chunks_alone_can_make_the_list(ask: Any) -> None:
     reader.more = ["lid"]
     assert _names(ask(reader, "Which parts are painted?")) == ["lid"]
     assert reader.first_list == []
+
+
+@pytest.mark.integration
+def test_a_list_takes_nothing_from_the_description_of_a_picture(ask: Any) -> None:
+    """A model wrote it, so it is no proof that the thing exists."""
+    reader = _Reader(QuestionPlan(kind="list", types=["Room"]), wanted="nothing")
+    reader.more = ["lid", "valve V9"]
+    seen = "[Description by a model] A valve V9."
+    add = [
+        f"MATCH (c:Chunk) WHERE c.text CONTAINS 'lid' SET c.own_text = c.text, "
+        f"c.text = 'The lid of P-3 is painted. {seen}'",
+        f"MATCH (c:Chunk) WHERE c.text CONTAINS 'fan' SET c.own_text = '', "
+        f"c.text = '{seen}'",
+    ]
+    answer = ask(reader, "Which parts are painted?", change=add)
+    assert _names(answer) == ["lid"]
+    assert answer.items[0].quote == "The lid of P-3 is painted."
+    assert reader.chunks
+    assert not [chunk for chunk in reader.chunks if "V9" in chunk]
 
 
 @pytest.mark.integration

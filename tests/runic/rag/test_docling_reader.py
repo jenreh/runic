@@ -7,6 +7,7 @@ without them, because a unit test must not download them.
 from __future__ import annotations
 
 import json
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
@@ -19,17 +20,22 @@ from docling_core.types.doc import (
     DescriptionMetaField,
     DocItemLabel,
     DoclingDocument,
+    ImageRef,
     PictureMeta,
     ProvenanceItem,
     Size,
     TableCell,
     TableData,
 )
+from docx.shared import Cm
+from PIL import Image
 from pydantic import SecretStr, ValidationError
 from pytest_httpserver import HTTPServer
 from werkzeug import Request, Response
 
+from runic.rag.adapters.documents import read_document
 from runic.rag.adapters.readers import DoclingReader, DoclingSettings
+from runic.rag.concurrency import ContentCache
 from runic.rag.domain import LayoutItem
 from runic.rag.exceptions import ConfigError, ReadingError
 from runic.rag.layout import parsed_document
@@ -121,6 +127,33 @@ def test_running_heads_and_notes_are_no_text() -> None:
     ]
 
 
+def test_a_letterhead_is_no_content(tmp_path: Path) -> None:
+    Image.new("RGB", (60, 40), "blue").save(tmp_path / "logo.png")
+    file = docx.Document()
+    file.add_heading("Setup", 1)
+    file.add_paragraph("Close the valve.")
+    for part in (file.sections[0].header, file.sections[0].footer):
+        part.paragraphs[0].add_run().add_picture(str(tmp_path / "logo.png"))
+        table = part.add_table(1, 2, Cm(10))
+        table.cell(0, 0).text, table.cell(0, 1).text = "ACME Ltd", "Confidential"
+    file.save(str(tmp_path / "a.docx"))
+    layout = DoclingReader(_settings(pictures=True)).read(tmp_path / "a.docx")
+    blocks = parsed_document(layout, source="a.docx").blocks
+    assert [(b.kind, b.text) for b in blocks] == [
+        ("heading", "Setup"),
+        ("text", "Close the valve."),
+    ]
+
+
+@pytest.mark.parametrize("layer", [ContentLayer.FURNITURE, ContentLayer.INVISIBLE])
+def test_a_picture_or_table_outside_the_text_is_left_out(layer: ContentLayer) -> None:
+    document = DoclingDocument(name="x")
+    document.add_picture(content_layer=layer)
+    document.add_table(TableData(num_rows=0, num_cols=0), content_layer=layer)
+    document.add_text(DocItemLabel.TEXT, "Text")
+    assert [(i.role, i.text) for i in _items(document)] == [("paragraph", "Text")]
+
+
 # ── Pictures ─────────────────────────────────────────────────────────────────
 
 
@@ -168,9 +201,79 @@ def test_a_caption_that_docling_could_not_assign_keeps_its_role() -> None:
 def test_a_description_by_a_model_is_kept_apart() -> None:
     document = DoclingDocument(name="x")
     picture = document.add_picture()
-    picture.meta = PictureMeta(description=DescriptionMetaField(text="A blue pump"))
+    description = DescriptionMetaField(text="A blue pump")
+    picture.meta = PictureMeta(description=description)
     (item,) = _items(document)
     assert (item.role, item.caption, item.description) == ("figure", "", "A blue pump")
+    assert item.described_by is None
+    description.created_by = "vlm-1"
+    picture.meta = PictureMeta(description=description)
+    assert _items(document)[0].described_by == "vlm-1"
+
+
+def _with_picture(size: tuple[int, int] = (40, 30), mode: str = "RGB") -> Any:
+    document = DoclingDocument(name="x")
+    image = ImageRef.from_pil(Image.new("RGB", size, "red"), dpi=72)
+    if mode != "RGB":
+        image._pil = Image.new(mode, size)  # noqa: SLF001 - as a backend can set it
+    document.add_picture(image=image)
+    return document
+
+
+def _picture(document: DoclingDocument, **changes: Any) -> LayoutItem:
+    reader = DoclingReader(_settings(**changes), converter=_Converter(document))
+    (item,) = reader.read("made-by-hand.pdf").items
+    return item
+
+
+def test_pictures_are_only_returned_when_asked_for() -> None:
+    document = _with_picture()
+    assert _picture(document).image is None
+    item = _picture(document, pictures=True)
+    assert item.image_type == "image/png"
+    assert item.image is not None
+    assert Image.open(BytesIO(item.image)).size == (40, 30)
+
+
+@pytest.mark.parametrize("mode", ["CMYK", "P", "RGBA"])
+def test_a_large_picture_gets_smaller_in_every_color_mode(mode: str) -> None:
+    item = _picture(_with_picture((4096, 1024), mode), pictures=True)
+    assert item.image is not None
+    assert Image.open(BytesIO(item.image)).size == (2048, 512)
+
+
+def test_a_picture_that_cannot_be_loaded_does_not_stop_the_reading() -> None:
+    document = DoclingDocument(name="x")
+    size = Size(width=1, height=1)
+    for uri in ("file:///etc/hosts", "data:image/png;base64,AAAA"):
+        ref = ImageRef(mimetype="image/png", dpi=72, size=size, uri=uri)
+        document.add_picture(image=ref)
+    document.add_picture()
+    reader = DoclingReader(_settings(pictures=True), converter=_Converter(document))
+    assert [i.image for i in reader.read("a.pdf").items] == [None, None, None]
+
+
+def test_a_word_document_returns_its_pictures(tmp_path: Path) -> None:
+    Image.new("RGB", (60, 40), "blue").save(tmp_path / "blue.png")
+    file = docx.Document()
+    file.add_picture(str(tmp_path / "blue.png"))
+    file.save(str(tmp_path / "a.docx"))
+    for pictures in (False, True):
+        reader = DoclingReader(_settings(pictures=pictures))
+        (item,) = reader.read(tmp_path / "a.docx").items
+        assert item.role == "figure"
+        assert bool(item.image) == pictures
+
+
+def test_a_picture_survives_the_cache(tmp_path: Path) -> None:
+    path = tmp_path / "a.pdf"
+    path.write_bytes(b"%PDF fake")
+    converter = _Converter(_with_picture())
+    reader = DoclingReader(_settings(pictures=True), converter=converter)
+    cache = ContentCache(tmp_path / "cache")
+    first, second = (read_document(path, reader=reader, cache=cache) for _ in range(2))
+    assert first.blocks[0].image
+    assert second.blocks[0].image == first.blocks[0].image
 
 
 # ── Tables ───────────────────────────────────────────────────────────────────
@@ -276,9 +379,9 @@ def test_pages_are_counted_from_one() -> None:
 def test_the_fingerprint_names_what_changes_the_result() -> None:
     plain = DoclingReader(_settings()).fingerprint
     server = {"mode": "server", "server_url": "http://localhost:5001"}
-    others = [{"ocr": True}, {"page_range": (1, 2)}, server]
+    others = [{"ocr": True}, {"page_range": (1, 2)}, {"pictures": True}, server]
     prints = {DoclingReader(_settings(**other)).fingerprint for other in others}
-    assert len(prints | {plain}) == 4
+    assert len(prints | {plain}) == 5
     key = DoclingReader(_settings(**server, api_key=SecretStr("k-123"))).fingerprint
     assert "k-123" not in key
 
@@ -349,7 +452,18 @@ def test_the_service_reads_the_file(httpserver: HTTPServer, report: Path) -> Non
     assert service.form["do_ocr"] == ["false"]
     assert service.form["do_pdf_heading_hierarchy"] == ["true"]
     assert service.form["page_range"] == ["2", "3"]
+    assert service.form["include_images"] == ["false"]
     assert service.api_key is None
+
+
+def test_the_service_returns_pictures_in_its_answer(
+    httpserver: HTTPServer, report: Path
+) -> None:
+    service = _Service()
+    _served(httpserver, service, pictures=True).read(report)
+    assert service.form["include_images"] == ["true"]
+    # Without it the answer only says where a picture was.
+    assert service.form["image_export_mode"] == ["embedded"]
 
 
 def test_the_service_gets_the_api_key(httpserver: HTTPServer, report: Path) -> None:
@@ -397,3 +511,15 @@ def test_a_pdf_keeps_its_pages(tmp_path: Path) -> None:
     ]
     second = DoclingReader(_settings(page_range=(2, 2))).read(path)
     assert [item.page for item in second.items] == [2]
+
+
+@pytest.mark.docling_models
+def test_a_pdf_returns_its_pictures(tmp_path: Path) -> None:
+    image = Image.effect_mandelbrot((400, 300), (-2, -1.5, 1, 1.5), 60)
+    page = Image.new("RGB", (800, 1000), "white")
+    page.paste(image, (200, 300))
+    page.save(tmp_path / "a.pdf")
+    layout = DoclingReader(_settings(pictures=True)).read(tmp_path / "a.pdf")
+    images = [item.image for item in layout.items if item.role == "figure"]
+    assert images
+    assert all(images)

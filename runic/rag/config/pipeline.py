@@ -10,6 +10,7 @@ from runic.rag.domain import Widen
 __all__ = [
     "ChunkingSettings",
     "ExtractionSettings",
+    "FigureSettings",
     "LimitSettings",
     "ResolutionSettings",
     "RetrievalSettings",
@@ -40,6 +41,16 @@ class ExtractionSettings(SettingsSection):
     # Further readings of a chunk for what was missed; None → 1 with an ontology
     # file, else 0.
     gleaning_passes: int | None = None
+
+
+class FigureSettings(SettingsSection):
+    """What happens with the pictures of a document."""
+
+    model_config = section_config("FIGURES")
+
+    # True → the chat model describes each picture.  This costs money, and a provider in
+    # the cloud gets the pictures.
+    describe: bool = False
 
 
 class ResolutionSettings(SettingsSection):

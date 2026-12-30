@@ -42,6 +42,7 @@ def test_the_models_and_the_database_are_generic() -> None:
         ("RUNIC_RAG_DATABASE__GRAPH", "g", lambda s: s.database.graph),
         ("RUNIC_RAG_CHUNKING__SIZE", "9", lambda s: s.chunking.size),
         ("RUNIC_RAG_EXTRACTOR__ENABLED", "no", lambda s: s.extractor.enabled),
+        ("RUNIC_RAG_FIGURES__DESCRIBE", "True", lambda s: s.figures.describe),
         ("RUNIC_RAG_RESOLUTION__THRESHOLD", "0.5", lambda s: s.resolution.threshold),
         ("RUNIC_RAG_LIMITS__MAX_TOKENS", "4", lambda s: s.limits.max_tokens),
         ("RUNIC_RAG_RETRIEVAL__TOP_K", "6", lambda s: s.retrieval.top_k),

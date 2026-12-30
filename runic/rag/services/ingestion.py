@@ -58,10 +58,12 @@ from runic.rag.content import (
     embedding_text,
     locate_chunks,
     section_path,
+    silent_figures,
 )
 from runic.rag.domain import (
     DocumentRelation,
     FailedChunk,
+    LeftOut,
     ParsedDocument,
     Subject,
 )
@@ -79,6 +81,7 @@ from runic.rag.services.compat import StoredModelCheck
 from runic.rag.services.documents import DocumentService
 from runic.rag.services.extraction import ChunkExtraction, ExtractedChunks
 from runic.rag.services.fact_writing import EntityFacts, TypedFacts
+from runic.rag.services.figures import FigureDescriptions, has_pictures
 from runic.rag.services.report import IngestionReport
 from runic.rag.tables import read_table
 from runic.rag.validity import REPLACES
@@ -94,6 +97,7 @@ if TYPE_CHECKING:
         Embedder,
         EntityResolver,
         Extractor,
+        FigureDescriber,
         GraphStore,
         Writer,
     )
@@ -131,6 +135,8 @@ class IngestionService:
     reader:
         Finds the structure of a file. The default is the reader that
         ``settings.reader`` names.
+    describer:
+        Describes the pictures. Without one they are neither read nor sent anywhere.
     """
 
     def __init__(
@@ -146,6 +152,7 @@ class IngestionService:
         ontology: Ontology | None = None,
         subject_of: Callable[[ParsedDocument], Subject] | None = None,
         reader: DocumentReader | None = None,
+        describer: FigureDescriber | None = None,
     ) -> None:
         self._subject_of = subject_of or _title_as_subject
         self._ontology = ontology or Ontology.default()
@@ -155,7 +162,9 @@ class IngestionService:
         self._embedder = embedder
         self._resolver = resolver
         self._settings = settings
-        self._reader = reader or make_reader(settings.reader)
+        self._reader = reader or make_reader(
+            settings.reader, pictures=describer is not None
+        )
         self._budget = budget_guard or BudgetGuard(
             max_llm_calls=settings.limits.max_llm_calls,
             max_tokens=settings.limits.max_tokens,
@@ -170,6 +179,17 @@ class IngestionService:
             budget=self._budget,
             rate_limiter=self._rate_limiter,
             cache=self._cache,
+        )
+        self._figures = (
+            FigureDescriptions(
+                describer,
+                settings=settings,
+                budget=self._budget,
+                rate_limiter=self._rate_limiter,
+                cache=self._cache,
+            )
+            if describer is not None
+            else None
         )
         spec = self._ontology.spec
         self._facts = FactBuilder(spec) if spec is not None else None
@@ -212,7 +232,11 @@ class IngestionService:
         :meth:`ingest_parsed` for the other arguments.
         """
         document = read_document(
-            path, source=source, reader=self._reader, cache=self._cache
+            path,
+            source=source,
+            reader=self._reader,
+            cache=self._cache,
+            pictures=self._figures is not None,
         )
         document = _with_metadata(document, metadata)
         return self.ingest_parsed(
@@ -243,7 +267,17 @@ class IngestionService:
         """
         document = _with_relations(document, relations, replaces)
         document, subject = self._named(document, subject)
-        return self._ingest_chunks(document, self._split(document), subject)
+        document, missed = self._with_descriptions(document)
+        chunks = self._split(document)
+        if missed and not chunks and self._is_stored(document.source):
+            log.warning(
+                "%s keeps its old version, because no picture of the new one was "
+                "described and it has no other text",
+                document.source,
+            )
+            return IngestionReport(left_out=missed, old_version_kept=True)
+        report = self._ingest_chunks(document, chunks, subject)
+        return report.model_copy(update={"left_out": [*missed, *report.left_out]})
 
     def ingest_table(
         self,
@@ -361,6 +395,17 @@ class IngestionService:
         subject = subject or self._subject_of(document)
         return document.model_copy(update={"title": subject.name}), subject
 
+    def _with_descriptions(
+        self, document: ParsedDocument
+    ) -> tuple[ParsedDocument, list[LeftOut]]:
+        """Let the describer read the pictures, if there is one."""
+        if self._figures is None or not has_pictures(document):
+            return document, []
+        # Stop before anything is paid for.
+        self._documents.check(document.source, document.relations)
+        self._model_check.run()
+        return self._figures.add_to(document)
+
     # ── Stage 1: chunks with their place in the document ───────────────────────
 
     def _split(self, document: ParsedDocument) -> list[Chunk]:
@@ -405,7 +450,7 @@ class IngestionService:
         if not chunks:
             log.debug("No chunks produced for source %s", source)
             self._remove_emptied(source)
-            return IngestionReport()
+            return IngestionReport(left_out=silent_figures(document, chunks))
         # Stop before anything is paid for.
         self._documents.check(source, document.relations)
 
@@ -457,6 +502,13 @@ class IngestionService:
             log.info("Left out of %s: %s", source, count_reasons(report.left_out))
         return report
 
+    def _is_stored(self, source: str) -> bool:
+        with self._store.writer() as writer:
+            return (
+                isinstance(writer, ContentWriter)
+                and writer.document_hash(source) is not None
+            )
+
     def _has_complete_version(self, source: str) -> bool:
         store = self._store
         return isinstance(store, ExtractionStore) and store.has_complete_document(
@@ -474,9 +526,14 @@ class IngestionService:
     def _extract(
         self, source: str, chunks: list[Chunk], subject: Subject, *, whole: bool
     ) -> ExtractedChunks:
-        """Let the model read *chunks*, which can be the *whole* document."""
+        """Let the model read *chunks*, which can be the *whole* document.
+
+        It never gets what a model wrote about a picture, because that proves nothing.
+        """
+        chunks = [c.model_copy(update={"text": c.document_text}) for c in chunks]
         extracted = self._extraction.read(chunks, subject)
         nothing = not any(found.entities for _, found in extracted.found)
+        nothing = nothing and any(chunk.text for chunk in chunks)
         if whole and nothing and not extracted.failed:
             log.warning(
                 "The model found nothing in %s. Check whether it can answer in the "
@@ -667,6 +724,7 @@ class IngestionService:
                 language=chunk.language,
                 embedding_model=self._settings.embedding.model,
                 extraction_status=status,
+                own_text=chunk.own_text,
                 embedding=Vector(vector),
             )
         )

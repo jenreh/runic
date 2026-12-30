@@ -54,6 +54,7 @@ __all__ = [
     "EntityResolver",
     "ExtractionStore",
     "Extractor",
+    "FigureDescriber",
     "GraphStore",
     "QuestionReader",
     "Reranker",
@@ -98,6 +99,32 @@ class DocumentReader(Protocol):
         A service with jobs waits for the result in here.  Every failure is a
         :class:`~runic.rag.exceptions.ReadingError`, also if a page is missing.
         """
+        ...
+
+
+@runtime_checkable
+class FigureDescriber(Protocol):
+    """Says what a picture shows, so that a search finds it.
+
+    ``model`` is stored as the author of the description.  ``fingerprint`` changes with
+    everything that changes the answers, e.g. the model or the prompt, because it is a
+    part of the cache key.
+
+    The errors have the same meaning as those of an :class:`Extractor`.  After an
+    :class:`~runic.rag.exceptions.ExtractionError` only this description is missing.
+    """
+
+    model: str
+
+    @property
+    def fingerprint(self) -> str:
+        """Name the model and the prompt."""
+        ...
+
+    def describe(
+        self, image: bytes, media_type: str, caption: str, headings: tuple[str, ...]
+    ) -> str:
+        """Return what *image* shows.  *headings* are those above it."""
         ...
 
 

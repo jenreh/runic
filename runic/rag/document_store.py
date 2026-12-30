@@ -208,11 +208,14 @@ class DocumentWrites:
         # Not every backend knows the small letter of "Ü", so it is left out.
         parts = sorted(set(re.findall(r"[a-z0-9]+", title.lower())), key=len)
         params = {f"part_{n}": part for n, part in enumerate(parts[-_TITLE_PARTS:])}
-        tests = [f"toLower(c.text) CONTAINS ${name}" for name in params]
+        tests = [
+            f"toLower(coalesce(c.own_text, c.text)) CONTAINS ${name}" for name in params
+        ]
         where = f" WHERE {' AND '.join(tests)}" if tests else ""
         rows = self._session.execute(
             f"MATCH (c:Chunk){where} "
-            "RETURN c.source AS source, c.id AS id, c.text AS text",
+            "RETURN c.source AS source, c.id AS id, "
+            "coalesce(c.own_text, c.text) AS text",
             params,
         ).rows
         found: dict[str, dict[str, str]] = defaultdict(dict)

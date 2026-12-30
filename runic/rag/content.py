@@ -18,17 +18,17 @@ from itertools import accumulate
 from typing import TYPE_CHECKING, Any, Literal
 
 from runic.rag.cross_references import add_cross_references
+from runic.rag.domain import LeftOut
 from runic.rag.references import caption_number, heading_number
 from runic.rag.text import flat
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Iterable, Sequence
 
     from runic.rag.domain import (
         Block,
         Chunk,
         DocumentName,
-        LeftOut,
         ParsedDocument,
         Subject,
     )
@@ -266,14 +266,34 @@ def build_content(
     outline = _Outline(layer)
     places = _add_elements(layer, outline, document.blocks)
     _add_chunks(layer, outline, document.blocks, places)
+    layer.left_out += silent_figures(document, chunks)
     _add_chapters(layer)
     add_cross_references(layer)
     return layer
 
 
+def silent_figures(document: ParsedDocument, chunks: Iterable[Chunk]) -> list[LeftOut]:
+    """Return the figures that no chunk holds, so that no search can find them."""
+    held = {position for chunk in chunks for position in chunk.blocks}
+    return [
+        LeftOut(reason="figure without a searchable text", item=figure_name(block))
+        for position, block in enumerate(document.blocks)
+        if block.kind == "figure" and position not in held
+    ]
+
+
+def figure_name(block: Block) -> str:
+    """Return how a report names a figure: by its caption or else its section."""
+    page = f"page {block.page}" if block.page is not None else ""
+    name = block.caption or section_path(block.headings)
+    return ", ".join(filter(None, [name, page])) or "figure"
+
+
 def _block_mark(block: Block) -> str:
     """Return everything of *block* that decides which nodes it leads to."""
-    parts = (block.kind, block.text, block.caption, block.page, block.headings)
+    parts = [block.kind, block.text, block.caption, block.page, block.headings]
+    if block.description:
+        parts += [block.description, block.described_by]
     return "\x1e".join(map(str, parts))
 
 
@@ -372,6 +392,8 @@ def _add_elements(
                 "number": caption_number(block.kind, block.caption),
                 "page": block.page,
                 "bbox": list(block.bbox) if block.bbox else None,
+                "description": block.description,
+                "described_by": block.described_by,
                 "seq": number,
                 "source": layer.document["source"],
             }

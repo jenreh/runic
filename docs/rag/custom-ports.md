@@ -41,7 +41,8 @@ check (it tests for method *presence*, not signatures).
 | `DocumentReader` | `supports(source)`; `read(path) -> DocumentLayout`; `fingerprint` | another library or service that reads files in `ingest_document` |
 
 The full method signatures and the value objects they exchange are in the
-[API reference](./api.md#ports). It also lists the smaller ports, e.g. `ChunkSearch`.
+[API reference](./api.md#ports). It also lists the smaller ports, e.g. `ChunkSearch`, or
+`FigureDescriber` for [descriptions of pictures](./docling.md#descriptions-of-pictures).
 
 The `DocumentReader` works only for files, so `ingest_text(text, *, source)` never uses it.
 If your reader does not support a file type, Docling reads the file. If Docling does not know
@@ -170,7 +171,10 @@ class BlockByBlock(HeadingChunker):
         ]
 ```
 
-`full_text` is the text of a block with its caption above it. The default `BlockChunker`
+`full_text` is the text of a block with its caption above it. It does not contain
+`block.description`, which a model wrote about a picture. If you add this text to a chunk, set
+`own_text` to the text without it. runic then takes no facts from the words of the model. A
+chunker with only the method `split` never gets the descriptions. The default `BlockChunker`
 works the same way. It joins short paragraphs of the same
 section and page, and repeats the header of a long table.
 

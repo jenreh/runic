@@ -21,23 +21,21 @@ import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from pydantic_ai.capabilities import RetryOnModelErrors
 from pydantic_ai.exceptions import (
-    AgentRunError,
-    ModelAuthenticationError,
     ModelContextWindowExceededError,
-    ModelFeatureUnsupportedError,
-    ModelNotFoundError,
-    ModelQuotaExceededError,
-    ModelSchemaTooComplexError,
     OutputTokenLimitExceeded,
 )
 from pydantic_ai.usage import RunUsage
 
 from runic.rag.adapters._llm import output_form
+from runic.rag.adapters._model_errors import (
+    reason_of,
+    retry_later,
+    translated_errors,
+)
 from runic.rag.content import section_path
 from runic.rag.domain import Extraction
-from runic.rag.exceptions import BudgetExceededError, ConfigError, ExtractionError
+from runic.rag.exceptions import ExtractionError
 from runic.rag.quotes import SECTION_LABEL
 from runic.rag.text import DATA_RULE, fenced, plain_name
 
@@ -62,13 +60,10 @@ ENDS_PROMPT = (
 
 # How often the model may correct an answer in the wrong format.
 _CORRECTIONS = 3
-# Seconds.  A provider often asks for a minute, and a longer wait is not tried again.
-_LONGEST_WAIT = 90.0
 # A text with fewer characters is not cut, because its answer cannot be too long.
 _SHORTEST_CUT = 200
 # Where a text may be cut, the best place first.
 _BORDERS = (r"\n\n", r"\n", r"(?<=[.!?]) ", r" ")
-_LONGEST_REASON = 300
 
 
 class _TooLongError(Exception):
@@ -151,49 +146,21 @@ class ChunkReader:
         self, prompt: str, history: list[Any], usage: RunUsage
     ) -> tuple[Extraction, list[Any]]:
         """Ask once and return the answer with the conversation so far."""
-        model = self.settings.llm.model
-        try:
-            run = self.agent.run_sync(
-                prompt,
-                output_type=output_form(self.settings, self.output_type),
-                instructions=self.instructions,
-                message_history=history or None,
-                usage=usage,
-                retries={"output": _CORRECTIONS},
-                capabilities=[
-                    RetryOnModelErrors(
-                        max_attempts=self.settings.extractor.retries + 1,
-                        max_delay=_LONGEST_WAIT,
-                    )
-                ],
-            )
-        except (OutputTokenLimitExceeded, ModelContextWindowExceededError) as exc:
-            raise _TooLongError(_reason(exc)) from exc
-        except ModelAuthenticationError:
-            # The answer of the provider can contain a part of the key.
-            raise ConfigError(
-                f"The provider refused the key for the chat model {model!r}. Check "
-                f"the key of llm.provider={self.settings.llm.provider!r}."
-            ) from None
-        except ModelNotFoundError as exc:
-            raise ConfigError(
-                f"The provider has no chat model {model!r}. Check RUNIC_RAG_LLM__MODEL."
-            ) from exc
-        except (ModelFeatureUnsupportedError, ModelSchemaTooComplexError) as exc:
-            raise ConfigError(
-                f"The chat model {model!r} cannot answer in the format of the "
-                "extraction. Choose another one with RUNIC_RAG_LLM__MODEL."
-            ) from exc
-        except ModelQuotaExceededError as exc:
-            raise BudgetExceededError("The quota of the provider is used up") from exc
-        except AgentRunError as exc:
-            raise ExtractionError(_reason(exc)) from exc
+        task = "answer in the format of the extraction"
+        with translated_errors(self.settings, task=task):
+            try:
+                run = self.agent.run_sync(
+                    prompt,
+                    output_type=output_form(self.settings, self.output_type),
+                    instructions=self.instructions,
+                    message_history=history or None,
+                    usage=usage,
+                    retries={"output": _CORRECTIONS},
+                    capabilities=[retry_later(self.settings)],
+                )
+            except (OutputTokenLimitExceeded, ModelContextWindowExceededError) as exc:
+                raise _TooLongError(reason_of(exc)) from exc
         return self.convert(run.output), run.all_messages()
-
-
-def _reason(exc: AgentRunError) -> str:
-    """Return the message of *exc* in one short line."""
-    return " ".join(exc.message.split())[:_LONGEST_REASON]
 
 
 def _joined(*parts: Extraction) -> Extraction:

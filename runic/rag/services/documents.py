@@ -155,7 +155,7 @@ class DocumentService:
         titles = {d.source: d.title for d in writer.documents([])}
         index = TitleIndex(titles.values())
         source, title = layer.document["source"], layer.document["title"]
-        texts = {chunk.id: chunk.text for chunk in layer.chunks}
+        texts = {chunk.id: chunk.document_text for chunk in layer.chunks}
         writer.set_document_names(
             source, with_titles(layer.names, texts, index, own=title)
         )

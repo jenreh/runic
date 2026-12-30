@@ -114,6 +114,9 @@ class ChunkExtraction:
         The key holds the fingerprint of the extractor and all that it is shown,
         so another model or another ontology never gets an old answer.
         """
+        if not chunk.text.strip():
+            # A picture without a caption.  The document itself says nothing here.
+            return Extraction()
         extractor = self._extractor
         parts = ["extract", *self.rules(), chunk.text, section_path(chunk.headings)]
         if isinstance(extractor, SubjectExtractor):

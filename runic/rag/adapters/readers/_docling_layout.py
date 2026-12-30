@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+from io import BytesIO
 from itertools import takewhile
 from typing import TYPE_CHECKING, TypedDict
 
@@ -18,6 +20,7 @@ from docling_core.types.doc import (
     TextItem,
     TitleItem,
 )
+from PIL import Image
 
 from runic.rag.domain import DocumentLayout, LayoutItem
 
@@ -28,7 +31,13 @@ if TYPE_CHECKING:
 
     from runic.rag.domain import LayoutRole
 
+log = logging.getLogger(__name__)
+
 __all__ = ["document_layout"]
+
+# The longest side of a picture in pixels.  Models make larger ones smaller anyway, and
+# some refuse them.
+_LONGEST_SIDE = 2048
 
 
 class _Place(TypedDict, total=False):
@@ -37,22 +46,29 @@ class _Place(TypedDict, total=False):
 
 
 def document_layout(
-    document: DoclingDocument, *, alt_texts: Collection[str] = ()
+    document: DoclingDocument,
+    *,
+    alt_texts: Collection[str] = (),
+    pictures: bool = False,
 ) -> DocumentLayout:
     """Return the items of *document* in reading order.
 
     *alt_texts* are the texts of the pictures in a Markdown file.  Docling returns
-    them as loose text after the picture.
+    them as loose text after the picture.  With *pictures* a figure has its picture.
     """
+    mapper = _Mapper(document, alt_texts, pictures=pictures)
     return DocumentLayout(
-        items=list(_Mapper(document, alt_texts).items_below(document.body)),
+        items=list(mapper.items_below(document.body)),
         media_type=document.origin.mimetype if document.origin else None,
     )
 
 
 class _Mapper:
-    def __init__(self, document: DoclingDocument, alt_texts: Collection[str]) -> None:
+    def __init__(
+        self, document: DoclingDocument, alt_texts: Collection[str], *, pictures: bool
+    ) -> None:
         self._document = document
+        self._pictures = pictures
         self._alt_texts = alt_texts
         # Captions belong to their table or picture and must not appear twice.
         self._captions = {
@@ -66,11 +82,12 @@ class _Mapper:
         return self._items(self._resolve(node.children), depth)
 
     def _resolve(self, refs: Iterable[RefItem]) -> list[NodeItem]:
-        return [
+        nodes = (
             ref.resolve(self._document)
             for ref in refs
             if ref.cref not in self._captions
-        ]
+        )
+        return [node for node in nodes if _is_shown(node)]
 
     def _items(self, nodes: list[NodeItem], depth: int) -> Iterator[LayoutItem]:
         picture: PictureItem | None = None
@@ -90,8 +107,6 @@ class _Mapper:
 
     def _item(self, node: NodeItem, depth: int) -> Iterator[LayoutItem]:
         """Yield *node* and what is below it."""
-        if node.content_layer not in {ContentLayer.BODY, ContentLayer.FURNITURE}:
-            return
         if isinstance(node, PictureItem):
             yield self._figure(node)
             yield from self._items(self._resolve(node.footnotes), 0)
@@ -141,13 +156,26 @@ class _Mapper:
 
     def _figure(self, picture: PictureItem, alt_text: str = "") -> LayoutItem:
         meta = picture.meta
-        description = meta.description.text if meta and meta.description else ""
+        description = meta.description if meta else None
+        image = self._image(picture) if self._pictures else None
         return LayoutItem(
             role="figure",
             caption=self._caption(picture) or alt_text,
-            description=description,
+            description=description.text if description else "",
+            described_by=description.created_by if description else None,
+            image=image,
+            image_type="image/png" if image else None,
             **self._place(picture),
         )
+
+    def _image(self, picture: PictureItem) -> bytes | None:
+        """Return the picture as PNG, or None if it is missing or broken."""
+        try:
+            image = picture.get_image(self._document)
+            return _png(image) if image is not None else None
+        except (OSError, ValueError, Image.DecompressionBombError) as exc:
+            log.warning("A picture cannot be loaded: %s", exc)
+            return None
 
     def _table(self, table: TableItem) -> LayoutItem:
         grid = table.data.grid
@@ -182,6 +210,17 @@ def _joined(nodes: Iterable[NodeItem]) -> str:
     return "".join(node.text for node in nodes if isinstance(node, TextItem))
 
 
+def _is_shown(node: NodeItem) -> bool:
+    """Return whether *node* is a part of the text or a running head.
+
+    The words of a page header get a role of their own.  Its tables and pictures, e.g. a
+    logo, have none, so they would look like a part of the section.
+    """
+    if isinstance(node, (PictureItem, TableItem)):
+        return node.content_layer == ContentLayer.BODY
+    return node.content_layer in {ContentLayer.BODY, ContentLayer.FURNITURE}
+
+
 def _is_blank(node: NodeItem) -> bool:
     return isinstance(node, TextItem) and not node.text.strip()
 
@@ -198,3 +237,12 @@ def _role(node: NodeItem) -> LayoutRole:
         return "list"
     is_caption = getattr(node, "label", None) == DocItemLabel.CAPTION
     return "caption" if is_caption else "paragraph"
+
+
+def _png(image: Image.Image) -> bytes:
+    # PNG has no CMYK, and a palette cannot be scaled well.
+    small = image.convert("RGBA" if image.has_transparency_data else "RGB")
+    small.thumbnail((_LONGEST_SIDE, _LONGEST_SIDE))
+    file = BytesIO()
+    small.save(file, format="PNG")
+    return file.getvalue()

@@ -105,7 +105,8 @@ class CorrectionWrites(ValueWrites):
         }
         found = self._rows(
             "MATCH (c:Chunk) WHERE c.source IN $sources RETURN c.id AS id, "
-            "coalesce(c.section_path, '') AS section, c.text AS text, "
+            "coalesce(c.section_path, '') AS section, "
+            "coalesce(c.own_text, c.text) AS text, "
             "c.source AS source ORDER BY source, c.seq",
             sources=list(read),
         )

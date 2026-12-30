@@ -22,7 +22,7 @@ Tick a box when the code and its tests are finished. The docs have boxes of thei
 | 5 | Embedding text, metadata, versions, outdated documents | 42 to 44, 55 to 57, 62, 63, 66 to 68, 70, the part of 58 to 60 that `replaces` needs | Done, committed |
 | 6 | Annexes, own relations, suggestions from an ontology | 58 to 61, 64, 65, 69 | Done, committed |
 | 7 | References inside and between documents, widening | 49 to 54, 71 to 73 | Done, committed |
-| 8 | Figures | 45 to 48 | Open |
+| 8 | Figures | 45 to 48 | Done, not committed |
 | 9 | The two graphs for a prompt | 74, 75 | Open |
 | 10 | Communities | 77 to 89 | Open |
 | 11 | Evaluation, release of runic, last release of the add-on | success criterion 17 | Open |
@@ -273,6 +273,34 @@ Each of these was a bug with a test that failed first:
 - [x] The integration tests of `runic.rag` on 2026-12-30: Neo4j (372 passed), Memgraph (372), ArcadeDB (372), RelateDB (373) and AGE (369, 4 skipped)
 - [x] All checks on 2026-12-30: `task test` (6,419 passed, coverage 94%), ruff, ty, the docs build, the new examples, the audit and the secret scan
 
+## Phase 8: figures
+
+### Pictures from the reader
+
+- [x] `DoclingSettings.pictures`, off by default, also for the server mode (45)
+- [x] Pictures as PNG with at most 2,048 pixels on the longest side (45)
+- [x] `described_by` on `LayoutItem`, and a description of the reader is used (46)
+
+### Descriptions
+
+- [x] The port `FigureDescriber` and the adapter `PydanticAIFigureDescriber` (45)
+- [x] `services/figures.py` with the cache, the budget and the rate limit (45)
+- [x] The setting `figures.describe` and the argument `describer=` (45)
+
+### Graph and chunks
+
+- [x] `description` and `described_by` on the element, and the mark in the text of the chunk (47)
+- [x] `own_text` on the chunk, so that facts, quotes, references and names of documents only come from the document (47)
+- [x] A figure without any text is listed in `left_out` (48)
+
+### Tests, docs and checks
+
+- [x] Docs: `docling.md`, `configuration.md`, `api.md`, `custom-ports.md`, `ingestion.md`, `ontology-file.md` and `upgrading.md`
+- [x] `spec/docs/`
+- [x] Simplify the code
+- [x] The integration tests of `runic.rag` on 2026-12-30: Neo4j (385 passed), Memgraph (385), ArcadeDB (385), RelateDB (386) and AGE (382, 4 skipped)
+- [x] All checks on 2026-12-30: `task test` (6,533 passed, coverage 94%), ruff, ty, the docs build, the audit and the secret scan
+
 ## Decisions made during the work
 
 - **Phase 2 keeps the blocks as they are today.** `layout.py` joins neighbouring text of the same section and page into one block that begins with its heading. One block for each paragraph follows in phase 3, together with the chunker that joins them again (12, 23, 26). Otherwise every short paragraph would be a chunk of its own until then.
@@ -349,20 +377,32 @@ Each of these was a bug with a test that failed first:
 - **The steps of `widen` are read one after the other**, and texts in groups of 50, so a long document is not read beyond the limit (71).
 - **With `only=`, a reference does not lead to another document**, because the question has chosen its documents (73).
 - **A section without a text of its own stands for the sections in it**, up to two levels deep, if a reference leads to it (73).
+- **A chunk has `text` and `own_text`.** The search uses `text`, which has the description behind its mark. Everything that needs a proof uses `own_text`, which is what the document says. A mark alone would not be safe, because a chunk can be cut or joined (47).
+- **The extractor gets a chunk whose text is already without the description.** So an extractor of an application is safe too, and `extract_missing()` reads the same text from the graph (47).
+- **A chunk without a text of the document counts as `done`** without a call of the model (47).
+- **A chunker that only sees text gets no descriptions**, because it could cut the mark off. They are on the element then (47).
+- **A picture that cannot be described is listed in `left_out`, not in `failed`.** The document keeps all its text, so the new version replaces the old one (45). Only if the new version has no other text, the stored one stays, because a failed request must not remove a document (35).
+- **A list takes no entry from a description.** `ChunkHit` has `own_text` too, and the check for missing entries reads only this text (47).
+- **Tables and pictures in a page header or footer are left out.** Docling marks them like the running text there, and only the text had a role for it (8).
+- **FalkorDB, ArcadeDB and AGE refuse an address that asks for TLS.** The settings cannot ensure it there, and the password would go through the network as plain text.
+- **Equal pictures with the same caption and headings are described once**, because a logo can be on every page (45).
+- **One picture counts as 1,000 tokens for the budget.** This is an estimate, because each provider counts in another way (45).
+- **An argument `describer=` turns the descriptions on**, also without the setting (45).
+- **The adapters share the meaning of the errors of a model** in `adapters/_model_errors.py`.
 - **Runewright is changed only in a git worktree**, because another chat works in its main checkout.
 
 ## Todos for later phases
 
 - Phase 10: add one example that ingests a document, completes failed chunks with `extract_missing()` and builds communities.
-- Phase 8: write the description of a figure to its element and its chunk, and list a figure without any text in `left_out` (46 to 48).
 - `spec/docs/` was brought up to date after the commit of phase 3 (2026-12-29).
-- Phase 12: Runewright needs the new reserved names, including `elements`, `many_things`, `related_documents`, `document_names`, `referenced_elements` and `referenced_sections`.
+- Phase 12: Runewright needs the new reserved names, including `elements`, `many_things`, `related_documents`, `document_names`, `referenced_elements`, `referenced_sections` and `own_text`.
 - Phase 12: Runewright needs the grouped settings, e.g. `settings.retrieval.top_k`. A prototype there imports `services.ingestion._embedded`, which is a method now. The ports have new arguments, which are `without` for `ChunkSearch` and `source` for `Writer`.
 - Phase 12: Runewright needs the field `document_relation` in its own checks before it can propose it (65).
 - Phase 11: raise the lower bound `runic-py[graphrag]>=0.11.0` in `packages/runic-rag-docling/pyproject.toml` to the new version of runic before the last release of the add-on.
 
 ## Not checked yet
 
+- No real model has described a picture yet. The tests use a scripted one, because a call costs money. The quality of the descriptions belongs to the evaluation in phase 11.
 - The two Neptune backends need an AWS account and are not tested.
 - Phase 1 changed the words in the prompts for the model. The effect on the quality of the answers is not measured. This belongs to the evaluation in phase 11.
 - The server mode was only tested against a server in the tests, never against a real `docling-serve`.

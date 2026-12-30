@@ -82,7 +82,8 @@ class LayoutItem(_Layout):
     ``bbox`` holds the left, top, right and bottom edge as shares of the page,
     counted from its top left corner.  An item of a list includes its sign or
     number in ``text``.  The first ``header_rows`` of the ``rows`` of a table are
-    its header.  ``description`` is a text that a model wrote about a picture.
+    its header.  ``description`` is a text that a model wrote about a picture, and
+    ``described_by`` names the model.
     """
 
     role: LayoutRole
@@ -96,6 +97,7 @@ class LayoutItem(_Layout):
     image: bytes | None = None
     image_type: str | None = None
     description: str = ""
+    described_by: str | None = None
 
 
 class DocumentLayout(_Layout):
@@ -252,6 +254,9 @@ class Chunk(_Frozen):
 
     The fields after ``source`` say where the chunk stands in its document.
     ``blocks`` holds the positions of its blocks in ``ParsedDocument.blocks``.
+
+    ``own_text`` is what the document itself says, if ``text`` also has words of a model,
+    e.g. the description of a picture.  Without such words it is ``None``.
     """
 
     id: str
@@ -264,6 +269,12 @@ class Chunk(_Frozen):
     kind: str = "text"
     language: str | None = None
     blocks: tuple[int, ...] = ()
+    own_text: str | None = None
+
+    @property
+    def document_text(self) -> str:
+        """The text without the words of a model, which prove nothing."""
+        return self.text if self.own_text is None else self.own_text
 
 
 class ExtractedEntity(_Frozen):
@@ -448,7 +459,9 @@ class ChunkHit(_Frozen):
     """A source chunk returned by retrieval, with its relevance score.
 
     ``title`` is what the document is about, ``section`` holds the headings above
-    the chunk, and ``page`` is ``None`` for a document without pages.
+    the chunk, and ``page`` is ``None`` for a document without pages.  ``own_text`` is what
+    the document itself says, if ``text`` also has words of a model, e.g. the description
+    of a picture.
     """
 
     id: str
@@ -459,6 +472,12 @@ class ChunkHit(_Frozen):
     title: str = ""
     section: str = ""
     page: int | None = None
+    own_text: str | None = None
+
+    @property
+    def document_text(self) -> str:
+        """The text without the words of a model. Only this text proves something."""
+        return self.text if self.own_text is None else self.own_text
 
 
 class RelationHit(_Frozen):

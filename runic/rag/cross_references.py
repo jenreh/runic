@@ -37,13 +37,13 @@ def add_cross_references(layer: ContentLayer) -> None:
     parts = _parts_of(layer)
     own = _parts_of_chunks(layer)
     layer.names = names_in(
-        {chunk.id: chunk.text for chunk in layer.chunks},
+        {chunk.id: chunk.document_text for chunk in layer.chunks},
         without={part for part in parts if part[0] == "annex"},
     )
     for chunk in layer.chunks:
         # A chunk does not lead to its own place, and only once to another one.
         known = own[chunk.id]
-        for reference in _references_in(chunk.text, parts):
+        for reference in _references_in(chunk.document_text, parts):
             part = (reference.kind, reference.number)
             if part in known and not reference.elsewhere:
                 continue

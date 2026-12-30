@@ -67,6 +67,7 @@ _CHUNK_FIELDS = (
     "kind",
     "language",
     "embedding_model",
+    "own_text",
 )
 
 
@@ -800,7 +801,7 @@ class GraphStore(ChunkReads, DocumentReads, ExtractionReads, ListReads):
             "MATCH (c:Chunk)-[:MENTIONS]->(e:Entity) "
             "WHERE e.canonical_key IN $keys "
             "WITH DISTINCT c "
-            "RETURN c.id, c.text, c.source, c.seq "
+            "RETURN c.id, c.text, c.source, c.seq, c.own_text "
             "ORDER BY c.seq ASC "
             f"LIMIT {int(limit)}",
             {"keys": keys},
@@ -811,6 +812,7 @@ class GraphStore(ChunkReads, DocumentReads, ExtractionReads, ListReads):
                 text=str(row[1] or ""),
                 source=str(row[2] or ""),
                 score=1.0,
+                own_text=None if row[4] is None else str(row[4]),
             )
             for row in result.rows
             if row[0] is not None

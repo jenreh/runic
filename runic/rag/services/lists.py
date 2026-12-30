@@ -541,7 +541,10 @@ class ListService:
         scope: Scope,
         found: list[ListItem],
     ) -> tuple[list[ListItem], list[ChunkHit]]:
-        """Return what only the chunks have. A name that none of them has is wrong."""
+        """Return what only the chunks have. A name that none of them has is wrong.
+
+        What a model wrote about a picture does not count, because it proves nothing.
+        """
         if self._chunk_search is None:
             return [], []
         hits = self._chunk_search.retrieve(
@@ -549,22 +552,30 @@ class ListService:
         )
         documents = {c.id: scope.names.get(c.source, c.source) for c in hits.chunks}
         chunks = [
-            c for c in hits.chunks if not plan.about or documents[c.id] in plan.about
+            c
+            for c in hits.chunks
+            if c.document_text and (not plan.about or documents[c.id] in plan.about)
         ]
         names = self._reader.missing(
             question,
             [item.name for item in found],
-            [f"{documents[c.id]}, {c.section}: {c.text}" for c in chunks],
+            [f"{documents[c.id]}, {c.section}: {c.document_text}" for c in chunks],
         )
         known = {flat(item.name) for item in found}
         items: list[ListItem] = []
         shown: list[ChunkHit] = []
         for name in names:
-            holders = [c for c in chunks if flat(name) and flat(name) in flat(c.text)]
+            holders = [
+                c for c in chunks if flat(name) and flat(name) in flat(c.document_text)
+            ]
             if holders and flat(name) not in known:
                 known.add(flat(name))
                 quote = next(
-                    (t for t in holders[0].text.splitlines() if flat(name) in flat(t)),
+                    (
+                        line
+                        for line in holders[0].document_text.splitlines()
+                        if flat(name) in flat(line)
+                    ),
                     "",
                 )
                 items.append(

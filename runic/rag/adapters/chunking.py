@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import re
+import textwrap
 from typing import TYPE_CHECKING, Protocol
 
 from runic.rag.content import document_id, heading_paths
@@ -29,7 +30,10 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-__all__ = ["BlockChunker", "ParagraphChunker"]
+__all__ = ["DESCRIPTION_MARK", "BlockChunker", "ParagraphChunker"]
+
+DESCRIPTION_MARK = "[Description by a model]"
+"""Stands before every text in a chunk that a model wrote about a picture."""
 
 # Average characters per token for the heuristic fallback (OpenAI rule of thumb).
 _CHARS_PER_TOKEN = 4
@@ -227,7 +231,8 @@ class BlockChunker:
     Paragraphs of the same section and page share a chunk.  A table and a figure
     have chunks of their own, and every part of a table begins with its caption and
     its header.  So a chunk belongs to exactly one section and one page.  Its text
-    has no heading, because ``Chunk.headings`` holds it.  Chunks do not overlap,
+    has no heading, because ``Chunk.headings`` holds it.  What a model wrote about a
+    picture stands behind :data:`DESCRIPTION_MARK`.  Chunks do not overlap,
     because a search can read the chunks before and after a hit from the graph.
 
     Parameters
@@ -249,7 +254,13 @@ class BlockChunker:
         chunks: list[Chunk] = []
         for run in _runs(document.blocks, paths):
             first = document.blocks[run[0]]
-            for blocks, text in self._join(run, document.blocks):
+            if _is_described(first):
+                parts = [(tuple(run), *part) for part in self._described(first)]
+            else:
+                parts = [
+                    (b, text, None) for b, text in self._join(run, document.blocks)
+                ]
+            for blocks, text, own_text in parts:
                 chunks.append(
                     Chunk(
                         id=f"{root}-c{len(chunks)}",
@@ -262,6 +273,7 @@ class BlockChunker:
                         kind=first.kind,
                         language=document.language,
                         blocks=blocks,
+                        own_text=own_text,
                     )
                 )
         return chunks
@@ -289,6 +301,27 @@ class BlockChunker:
                 else:
                     joined.append(((position,), part))
         return joined
+
+    def _described(self, figure: Block) -> list[tuple[str, str]]:
+        """Return the texts of *figure*, each with what the document says in it.
+
+        Every part of a description has the mark of its own, and shows the text of the
+        document again if that is short.  Only the first part counts it.
+        """
+        own = figure.full_text.strip()
+        words = " ".join(figure.description.split())
+        whole = "\n".join(filter(None, [own, f"{DESCRIPTION_MARK} {words}"]))
+        if self._fits(whole):
+            return [(whole, own)]
+        texts: list[tuple[str, str]] = []
+        head = f"{own}\n{DESCRIPTION_MARK} " if own else f"{DESCRIPTION_MARK} "
+        if len(head) > self._size // 2:
+            texts = [(part, part) for part in self._cut(figure)]
+            head = f"{DESCRIPTION_MARK} "
+        size = max(1, self._size - len(head))
+        for part in textwrap.wrap(words, size, break_on_hyphens=False):
+            texts.append((head + part, "" if texts else own))
+        return texts
 
     def _cut(self, block: Block) -> list[str]:
         """Cut the text of *block* at the ends of its lines."""
@@ -327,6 +360,10 @@ class BlockChunker:
         return re.findall(rf".{{1,{self._size}}}(?:\s|$)|\S+", line)
 
 
+def _is_described(block: Block) -> bool:
+    return block.kind == "figure" and bool(block.description.strip())
+
+
 def _runs(blocks: Sequence[Block], paths: Sequence[tuple[str, ...]]) -> list[list[int]]:
     """Return the positions of the blocks, grouped by the text that may be joined."""
     runs: list[list[int]] = []
@@ -334,7 +371,7 @@ def _runs(blocks: Sequence[Block], paths: Sequence[tuple[str, ...]]) -> list[lis
     for position, block in enumerate(blocks):
         if block.kind == "heading":
             place = None
-        elif block.full_text.strip():
+        elif block.full_text.strip() or _is_described(block):
             here = (paths[position], block.page) if block.kind == "text" else None
             if here is None or here != place:
                 runs.append([])

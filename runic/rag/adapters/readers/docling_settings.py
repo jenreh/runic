@@ -18,7 +18,8 @@ class DoclingSettings(BaseConfig):
 
     ``local`` runs Docling in this process, and ``server`` sends the files to a
     ``docling-serve`` instance at ``server_url``.  ``ocr`` also reads text in
-    pictures and scans.  ``page_range`` holds the first and the last page to read,
+    pictures and scans.  ``pictures`` also returns the pictures, which a model can then
+    describe.  ``page_range`` holds the first and the last page to read,
     counted from 1.  ``timeout`` is the longest wait for the server in seconds.
     """
 
@@ -31,5 +32,6 @@ class DoclingSettings(BaseConfig):
     server_url: str | None = None
     api_key: SecretStr | None = None
     ocr: bool = False
+    pictures: bool = False
     page_range: tuple[_Page, _Page] | None = None
     timeout: float = 120.0

@@ -163,7 +163,7 @@ What you have to do:
   These names are new on the list: the type `ContentElement`, the relations `HAS_ELEMENT`,
   `NEXT_ELEMENT`, `NEXT_SECTION`, `CROSS_REFERENCES` and `RELATED_DOCUMENT`, and the
   attributes `elements`, `described_by`, `document_relations`, `extraction_status`,
-  `extraction_subject` and `many_things`.
+  `extraction_subject`, `many_things` and `own_text`.
 
 What is different:
 
@@ -181,6 +181,10 @@ What is different:
   `elements without a chunk`.
 - A chunker of your own still works. If it has the method `split_document()`, it should set
   [`Chunk.blocks`](./rag/custom-ports.md#a-chunker-that-uses-the-structure).
+
+- `report.left_out` lists every figure without a caption, because no search can find it. A chat
+  model can [describe the pictures](./rag/docling.md#descriptions-of-pictures). This is off by
+  default.
 
 ## After 0.11.0: the address decides about TLS
 

@@ -276,7 +276,8 @@ class ChunkReads:
         result = self._driver.execute(
             "MATCH (c:Chunk) WHERE c.id IN $ids "
             "RETURN c.id AS id, c.text AS text, c.source AS source, c.seq AS seq, "
-            "c.title AS title, c.section_path AS section, c.page AS page",
+            "c.title AS title, c.section_path AS section, c.page AS page, "
+            "c.own_text AS own_text",
             {"ids": list(ids)},
         )
         found = {
@@ -289,6 +290,7 @@ class ChunkReads:
                 title=str(row[4] or ""),
                 section=str(row[5] or ""),
                 page=None if row[6] is None else int(row[6]),
+                own_text=None if row[7] is None else str(row[7]),
             )
             for row in result.rows
         }
