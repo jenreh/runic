@@ -187,7 +187,7 @@ def test_another_model_does_not_get_the_cached_extraction(built: Any) -> None:
             return Extraction()
 
     extractor = Extractor()
-    service._extractor = extractor  # noqa: SLF001
+    service._extraction._extractor = extractor  # noqa: SLF001
     service.ingest("Alice", source="a")
     service.ingest("Alice", source="a")
     extractor.fingerprint = "model-2"
@@ -234,7 +234,7 @@ def test_a_new_version_does_not_use_the_key_of_a_removed_thing(built: Any) -> No
             return old[0]
 
     service._resolver = Resolver(service._settings)  # noqa: SLF001
-    service._extractor = FakeExtractor(  # noqa: SLF001
+    service._extraction._extractor = FakeExtractor(  # noqa: SLF001
         lambda _: Extraction(entities=[ExtractedEntity(name="Bob", type="Person")])
     )
     service.ingest("Bob lives here.", source="doc1")

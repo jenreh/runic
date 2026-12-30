@@ -55,7 +55,7 @@ The mode decides which entities and relations are added to that.
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `top_chunks` | Chunks for the model. | `top_k`, or `20` with an ontology file |
+| `top_chunks` | Chunks for the model. | `20` |
 | `chunks_per_document` | Chunks that every document gets first if the question names none. `0` turns it off. | `1` |
 | `context_hits` | How many of the best hits are shown with the text around them. | `3` |
 | `context_before`, `context_after` | Chunks before and after such a hit. | `1`, `1` |
@@ -124,6 +124,9 @@ summarize, summary, relationship, relationships, everything
 So `"Who founded Helios Energy?"` (four tokens, no cue) routes to `local`, while
 `"Compare the SOLARK-9000 with the overall storage market."` routes to `hybrid`
 on the cue word `compare`.
+
+If you turn the extraction off with `RUNIC_RAG_EXTRACTION=false`, `auto` only searches the
+chunks and does not ask a model to plan the question.
 
 | Mode | Retrievers | Best for | Cost |
 | --- | --- | --- | --- |

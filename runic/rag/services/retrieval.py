@@ -155,7 +155,7 @@ class RetrievalService:
 
     def _plan(self, q: str, mode: str) -> QuestionPlan | None:
         """Let a model plan *q* in the modes that need it."""
-        if self._lists is None:
+        if self._lists is None or (mode == _AUTO and not self._settings.extraction):
             if mode == _LIST:
                 raise ConfigError("The mode 'list' needs an ontology file.")
             return None
@@ -221,7 +221,7 @@ class RetrievalService:
         words than the question, or another language.
         """
         q = found.query
-        limit = self._settings.top_chunks or self._settings.top_k
+        limit = self._settings.top_chunks
         searches = [q, " ".join(plan.words)] if plan.words else [q]
         results = [search.retrieve(text, top_k=limit, only=only) for text in searches]
         hits = self._fuse(q, results, top_k=limit).chunks
@@ -287,7 +287,10 @@ class RetrievalService:
 
         Short, entity-pointed questions favour the cheaper local neighbourhood
         walk; broader/thematic questions fan out across the hybrid strategies.
+        Without the extraction there are no entities, so only the chunks are searched.
         """
+        if not self._settings.extraction:
+            return self._plan_chunks(q)
         if self._is_local_query(q):
             return self._plan_local(q)
         return self._plan_hybrid(q)

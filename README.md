@@ -287,11 +287,11 @@ driver = create_driver(
 )
 
 # with_defaults() wires the full adapter stack from your environment:
-# paragraph chunker, extractor, embedder, resolver, retrievers, reranker, synthesizer.
+# block chunker, extractor, embedder, resolver, retrievers, reranker, synthesizer.
 rag = GraphRAG.with_defaults(driver, settings=settings, ontology=Ontology.default())
 rag.bootstrap_schema()  # create entity types + indexes (idempotent)
 
-# Ingest: chunk -> extract entities/relations -> embed -> resolve -> write the graph.
+# Ingest: chunk -> embed -> extract entities/relations -> resolve -> write the graph.
 rag.ingest_text(
     "Ada Lovelace worked with Charles Babbage on the Analytical Engine in London.",
     source="inline-demo",

@@ -25,6 +25,7 @@ from runic.rag.domain import (
     RetrievalContext,
     ScoredKey,
     Subject,
+    UnreadDocument,
 )
 
 if TYPE_CHECKING:
@@ -45,6 +46,7 @@ __all__ = [
     "DocumentReader",
     "Embedder",
     "EntityResolver",
+    "ExtractionStore",
     "Extractor",
     "GraphStore",
     "QuestionReader",
@@ -95,7 +97,17 @@ class DocumentReader(Protocol):
 
 @runtime_checkable
 class Extractor(Protocol):
-    """Extracts entities and relations from a single chunk."""
+    """Extracts entities and relations from a single chunk.
+
+    Three errors have a meaning, and every other one stops the ingestion:
+
+    * :class:`~runic.rag.exceptions.ExtractionError`: this chunk cannot be read.  The
+      other chunks go on, and the document is stored without its facts.
+    * :class:`~runic.rag.exceptions.BudgetExceededError`: no more calls are possible,
+      so the remaining chunks count as failed.
+    * :class:`~runic.rag.exceptions.ConfigError`: a person must change a setting, so
+      nothing is stored.
+    """
 
     def extract(self, chunk: Chunk, *, entity_types: list[str]) -> Extraction:
         """Return the :class:`~runic.rag.domain.Extraction` for *chunk*."""
@@ -105,6 +117,8 @@ class Extractor(Protocol):
 @runtime_checkable
 class SubjectExtractor(Protocol):
     """An extractor that knows what the document of a chunk is about.
+
+    It raises the same errors as an :class:`Extractor`.
 
     ``fingerprint`` changes with everything that changes its answers, e.g. the
     model, the prompt or the ontology.  It is a part of the cache key.
@@ -253,6 +267,23 @@ class BlockSplitter(Protocol):
 
     def split_document(self, document: ParsedDocument) -> list[Chunk]:
         """Return the chunks of *document* in reading order."""
+        ...
+
+
+@runtime_checkable
+class ExtractionStore(Protocol):
+    """Knows which chunks were read, so the missing ones can be read later."""
+
+    def has_complete_document(self, source: str) -> bool:
+        """Return whether a document is stored and all its chunks were read."""
+        ...
+
+    def unread_documents(self) -> list[UnreadDocument]:
+        """Return the documents with chunks that are ``failed`` or ``off``."""
+        ...
+
+    def unread_chunks(self, source: str) -> list[Chunk]:
+        """Return these chunks of one document in reading order."""
         ...
 
 

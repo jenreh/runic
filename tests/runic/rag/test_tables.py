@@ -108,6 +108,10 @@ def test_rows_become_things_with_values_and_relations(
         "RETURN a.name AS a, b.name AS b, r.method AS method ORDER BY a",
     ) == [["GB-7", "hall 7", "table"], ["GB-8", "hall 7", "table"]]
     assert rag.find_gaps() == {}
+    # A table needs no model, so no chunk is left for extract_missing().
+    status = "MATCH (c:Chunk) RETURN DISTINCT c.extraction_status AS status"
+    assert _rows(graph_driver, status) == [["done"]]
+    assert rag.extract_missing().chunks == 0
 
 
 @pytest.mark.integration

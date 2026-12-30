@@ -34,6 +34,9 @@ _GAPS = {
     "chunks without an embedding": (
         "MATCH (c:Chunk) WHERE c.embedding IS NULL RETURN count(c) AS n"
     ),
+    "chunks whose extraction failed": (
+        "MATCH (c:Chunk) WHERE c.extraction_status = 'failed' RETURN count(c) AS n"
+    ),
     "chunks without a document": (
         "MATCH (c:Chunk) OPTIONAL MATCH (c)<-[h:HAS_CHUNK]-() "
         "WITH c, count(h) AS places WHERE places = 0 RETURN count(c) AS n"

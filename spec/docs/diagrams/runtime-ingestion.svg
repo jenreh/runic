@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 580" width="920" height="580" role="img" aria-labelledby="title desc">
   <title id="title">What happens when a document is ingested</title>
-  <desc id="desc">The service reads and splits the document and gets facts and embeddings from the providers before anything is written. If a model call fails, nothing is written. Then one writer session removes the old version, writes the new one and commits. Without transactions a failing write leaves a partly written document.</desc>
+  <desc id="desc">The service reads and splits the document and gets facts and embeddings from the providers before anything is written. If a setting is wrong, or if a chunk failed and a complete old version is in the graph, nothing is written. Otherwise one writer session removes the old version, writes the new one and commits. Without transactions a failing write leaves a partly written document.</desc>
   <style>
     .bg { fill: url(#paper); stroke: #e3e6ee; }
     .pool { fill: #ffffff; fill-opacity: .55; stroke: #a9b1c4; }
@@ -61,8 +61,8 @@
   <text x="180" y="68.5" class="name" text-anchor="middle">Read and</text>
   <text x="180" y="83.5" class="name" text-anchor="middle">split</text>
   <rect class="task" x="252" y="156" width="104" height="56" rx="9"/>
-  <text x="304" y="180.5" class="name" text-anchor="middle">Extract and</text>
-  <text x="304" y="195.5" class="name" text-anchor="middle">embed</text>
+  <text x="304" y="180.5" class="name" text-anchor="middle">Embed and</text>
+  <text x="304" y="195.5" class="name" text-anchor="middle">extract</text>
   <rect class="task" x="376" y="44" width="104" height="56" rx="9"/>
   <text x="428" y="68.5" class="name" text-anchor="middle">Open writer</text>
   <text x="428" y="83.5" class="name" text-anchor="middle">session</text>
@@ -82,8 +82,9 @@
   <path class="bolt" transform="translate(304 212) scale(.75)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
   <circle class="shape end fail" cx="304" cy="270" r="12"/>
   <path class="bolt" transform="translate(304 270)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
-  <text x="304" y="299" text-anchor="middle">Nothing is</text>
-  <text x="304" y="314" text-anchor="middle">written</text>
+  <text x="328" y="259">Nothing is written if a setting is</text>
+  <text x="328" y="274">wrong, or if a chunk failed and a</text>
+  <text x="328" y="289">complete old version is stored</text>
   <path class="line bad" d="M676 434 V468" marker-end="url(#tip-bad)"/>
   <circle class="shape fail" cx="676" cy="424" r="10"/><circle class="shape fail" cx="676" cy="424" r="7.5"/>
   <path class="bolt" transform="translate(676 424) scale(.75)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>

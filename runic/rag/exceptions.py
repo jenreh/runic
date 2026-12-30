@@ -8,6 +8,7 @@ __all__ = [
     "BudgetExceededError",
     "ConfigError",
     "CorrectionError",
+    "ExtractionError",
     "OntologyError",
     "RagError",
     "ReadingError",
@@ -19,7 +20,7 @@ class RagError(Exception):
 
 
 class BudgetExceededError(RagError):
-    """Raised when a cost budget (LLM calls or tokens) is exceeded."""
+    """Raised when a cost budget or the quota of a provider is used up."""
 
 
 class ConfigError(RagError):
@@ -28,6 +29,18 @@ class ConfigError(RagError):
 
 class CorrectionError(RagError):
     """Raised when a file with corrections has a wrong entry."""
+
+
+class ExtractionError(RagError):
+    """Raised by an extractor that cannot read one chunk, with the reason.
+
+    runic stores the document without the facts of this chunk then.  *requests* is how
+    often the model has answered, because a wrong answer costs money too.
+    """
+
+    def __init__(self, reason: str, *, requests: int = 0) -> None:
+        super().__init__(reason)
+        self.requests = requests
 
 
 class OntologyError(RagError):

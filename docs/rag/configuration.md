@@ -73,16 +73,24 @@ Every field below maps to a `RUNIC_RAG_<FIELD>` variable (the two credential exc
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `RUNIC_RAG_CHUNK_SIZE` | Target chunk size (characters) | `1200` |
-| `RUNIC_RAG_CHUNK_OVERLAP` | Overlap between adjacent chunks | `200` |
+| `RUNIC_RAG_CHUNK_SIZE` | The size of a chunk. The default `BlockChunker` counts characters, and the `ParagraphChunker` counts tokens. | `1200` |
+| `RUNIC_RAG_CHUNK_OVERLAP` | How many tokens two neighbouring chunks share. Only the `ParagraphChunker` uses it. | `200` |
 
-With an ontology file, its field `content.chunk_size` is used, and chunks do not overlap.
+With an ontology file, its field `content.chunk_size` is used in place of the first setting.
+To use the `ParagraphChunker`, pass `chunker=ParagraphChunker(settings)` to `with_defaults()`.
 
 ### Documents
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
 | `RUNIC_RAG_READER` | The adapter that reads the files. Docling is the only one that comes with runic, and it has [settings of its own](./docling.md#settings). | `docling` |
+
+### Extraction
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `RUNIC_RAG_EXTRACTION` | Let the model read the entities and relations of every chunk. With `false`, runic only stores the structure and the embeddings, see [Without entities](./ingestion.md#without-entities). | `true` |
+| `RUNIC_RAG_EXTRACTION_RETRIES` | How often a request is sent again after a temporary error, e.g. a rate limit. The waits grow. | `5` |
 
 ### Resolution
 
@@ -115,7 +123,7 @@ With an ontology file, its field `content.chunk_size` is used, and chunks do not
 | --- | --- | --- |
 | `RUNIC_RAG_MAX_HOPS` | Graph-expansion depth for the local walk | `2` |
 | `RUNIC_RAG_TOP_K` | Retrieval breadth (candidates fetched per source) | `10` |
-| `RUNIC_RAG_TOP_CHUNKS` | Chunks for the model | `RUNIC_RAG_TOP_K`, or `20` with an ontology file |
+| `RUNIC_RAG_TOP_CHUNKS` | Chunks for the model | `20` |
 | `RUNIC_RAG_CHUNKS_PER_DOCUMENT` | Chunks that every document gets first if the question names none | `1` |
 | `RUNIC_RAG_CONTEXT_HITS` | How many of the best hits are shown with the text around them | `3` |
 | `RUNIC_RAG_CONTEXT_BEFORE`, `RUNIC_RAG_CONTEXT_AFTER` | Chunks before and after such a hit | `1`, `1` |
@@ -124,7 +132,7 @@ With an ontology file, its field `content.chunk_size` is used, and chunks do not
 | `RUNIC_RAG_PLAN_QUESTIONS` | Let the model plan each question in the mode `auto` (needs an ontology file) | `true` |
 | `RUNIC_RAG_MAX_LISTED` | Things or documents that the model reads at most for a complete list | `400` |
 
-The budget caps span the whole run — ingestion *and* the query path (extraction, high-level keyword extraction, synthesis) draw from the same `max_llm_calls` / `max_tokens` budget. Exceeding it raises `BudgetExceededError`.
+The budget caps span the whole run — ingestion *and* the query path (extraction, high-level keyword extraction, synthesis) draw from the same `max_llm_calls` / `max_tokens` budget. If it is used up while the model reads the chunks, the remaining chunks [count as failed](./ingestion.md#if-the-model-fails). Every other call raises `BudgetExceededError`.
 
 ::: tip
 Set `RUNIC_RAG_CACHE_DIR` to make re-ingestion cheap: re-running an unchanged document reuses cached LLM and embedding results instead of paying for them again.
@@ -277,7 +285,7 @@ There is one gotcha to fix in the generated baseline. `SchemaManager.sync_schema
 
 ## CLI
 
-`python -m runic.rag` is a thin wrapper over the facade verbs. It reads settings from the environment (including a local `.env`), wires the default adapter stack via `GraphRAG.with_defaults(settings=load_settings())`, and forwards to `bootstrap_schema()`, `ingest_document()` / `ingest_text()`, and `query()`.
+`python -m runic.rag` is a thin wrapper over the facade verbs. It reads settings from the environment (including a local `.env`), wires the default adapter stack via `GraphRAG.with_defaults(settings=load_settings())`, and forwards to `bootstrap_schema()`, `ingest_document()`, `extract_missing()`, and `query()`.
 
 ```bash
 python -m runic.rag bootstrap
@@ -285,6 +293,9 @@ python -m runic.rag bootstrap
 
 python -m runic.rag ingest docs/whitepaper.pdf
 # Ingested docs/whitepaper.pdf: 42 chunks, 88 entities, 61 relations, 130 mentions.
+
+python -m runic.rag extract
+# Read the missing chunks: 2 chunks, 5 entities, 3 relations, 6 mentions.
 
 python -m runic.rag query "Who founded the company and when?" --mode hybrid
 # <synthesized answer text>
@@ -294,6 +305,10 @@ python -m runic.rag query "Who founded the company and when?" --mode hybrid
 ```
 
 `ingest` reads all [file types](./docling.md#file-types) of `ingest_document()`. `--mode` is one of `auto` (default), `local`, `hybrid`, `chunks`, or `list` — any other value raises `ValueError`.
+
+`extract` reads the chunks in the graph that have no entities yet, see [If the model fails](./ingestion.md#if-the-model-fails). It does not need the files.
+
+`ingest` and `extract` end with the code 1 if the model could not read a chunk. They print each of these chunks with the reason to the error output.
 
 `generate` turns an [ontology file](./ontology-file.md) into a Python package. It needs no database and no settings:
 

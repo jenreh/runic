@@ -52,7 +52,7 @@ rag = GraphRAG.with_defaults(
 )
 ```
 
-`with_defaults()` wires the full production adapter stack — paragraph chunker,
+`with_defaults()` wires the full production adapter stack — block chunker,
 pydantic-ai extractor, OpenAI embedder, two-stage resolver, the retrievers, RRF
 reranker, and synthesizer — from your settings. Because you did not pass a
 driver, it builds the FalkorDB driver itself from `settings.backend`.
@@ -97,9 +97,10 @@ print(
 )
 ```
 
-Ingestion runs the pipeline chunk -> extract entities/relations -> embed ->
+Ingestion runs the pipeline chunk -> embed -> extract entities/relations ->
 resolve duplicates -> write the graph, and returns an `IngestionReport` with the
-write counts (`chunks`, `entities`, `relations`, `mentions`). See
+write counts (`chunks`, `entities`, `relations`, `mentions`). If the model could not read
+a chunk, `report.complete` is `False`. See
 [ingesting documents](./ingestion.md) for how each stage works and how to ingest
 files with `ingest_document()`.
 

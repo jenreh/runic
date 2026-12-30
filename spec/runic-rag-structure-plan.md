@@ -18,7 +18,7 @@ Tick a box when the code and its tests are finished. The docs have boxes of thei
 | 1 | Rename "passage" to "chunk" | 1 to 5 | Done, committed |
 | 2 | Port for readers and the Docling adapter | 6 to 20 | Done, committed |
 | 3 | Blocks, elements, next links, table headers | 21 to 28, 76 | Done, committed |
-| 4 | Reliable extraction, with and without an ontology | 29 to 41 | Open |
+| 4 | Reliable extraction, with and without an ontology | 29 to 41, rest of 76 | Done, committed |
 | 5 | Embedding text, metadata, versions, outdated documents | 42 to 44, 55 to 57, 62, 63, 66 to 68, 70 | Open |
 | 6 | Annexes, own relations, suggestions from an ontology | 58 to 61, 64, 65, 69 | Open |
 | 7 | References inside and between documents, widening | 49 to 54, 71 to 73 | Open |
@@ -112,6 +112,43 @@ Tick a box when the code and its tests are finished. The docs have boxes of thei
 - [x] Simplify the code, then all checks with the embedded FalkorDB (3,463 passed, coverage 92%), the docs build, the links and the secret scan
 - [x] All integration tests with Neo4j, Memgraph, ArcadeDB, AGE and RelateDB on 2026-12-29. They pass.
 
+## Phase 4: reliable extraction
+
+### Reading one chunk
+
+- [x] `adapters/_read_chunk.py`: both extractors ask the model the same way, and each kind of error has its own answer (33)
+- [x] Settings `extraction` and `extraction_retries` (30, 33)
+- [x] The generic extractor gets the headings, also in its cache key (32)
+- [x] Ask once more for an entity that only a relation names (38)
+- [x] `ExtractionError` for a chunk that cannot be read, `ConfigError` for a wrong setting (33)
+
+### Storing a document
+
+- [x] `services/extraction.py`: a failed chunk does not stop the others, a used up budget stops all further calls, and a failed answer never gets into the cache (33, 34, 39)
+- [x] `services/fact_writing.py`: writes what was found, with and without an ontology file. A relation without its entity goes to `left_out` (38)
+- [x] `extraction_status` on each chunk, `extraction_subject` on the document (34, 37)
+- [x] An incomplete version never replaces a complete one (35)
+- [x] `IngestionReport`: `failed`, `complete`, `old_version_kept` (36)
+- [x] Warning if the model finds nothing in a whole document (39)
+- [x] `gaps.py`: chunks whose extraction failed (76)
+- [x] Chunks from `ingest_table` are `done` (41)
+
+### Off, defaults and later reading
+
+- [x] `RUNIC_RAG_EXTRACTION=false`: no chat model during an ingestion, and `auto` only searches the chunks (30)
+- [x] `BlockChunker` and `top_chunks` = 20 for everyone, `chunker=` in `with_defaults` (31)
+- [x] `extract_missing()` and the command `extract` (37)
+- [x] `ingest` and `extract` end with the code 1 if a chunk failed (36)
+- [x] Test for an ontology that is added later (40)
+
+### Tests, docs and checks
+
+- [x] Success criterion 12, success criterion 1 with the extraction turned off, and success criterion 5 with the pump station
+- [x] `docs/upgrading.md`, `ingestion.md`, `configuration.md`, `retrieval.md`, `api.md`, `custom-ports.md`, `ontology-file.md`, `quickstart.md`, `README.md`, `.env.example`
+- [x] `spec/docs/` and the diagrams `ports-architecture.svg` and `runtime-ingestion.svg`
+- [x] Simplify the code, then all checks with the embedded FalkorDB on 2026-12-30 (3,607 passed, coverage 92%), the docs build, the links and the secret scan
+- [x] The integration tests of `runic.rag` with Neo4j (232), Memgraph (232), ArcadeDB (232), AGE (229) and RelateDB (233) on 2026-12-30. They pass.
+
 ## Decisions made during the work
 
 - **Phase 2 keeps the blocks as they are today.** `layout.py` joins neighbouring text of the same section and page into one block that begins with its heading. One block for each paragraph follows in phase 3, together with the chunker that joins them again (12, 23, 26). Otherwise every short paragraph would be a chunk of its own until then.
@@ -143,11 +180,21 @@ Tick a box when the code and its tests are finished. The docs have boxes of thei
 - **The word search without an index leaves out signs and common words**, as the search for chunks does. Before this, `PS-7?` found nothing on Memgraph, ArcadeDB and AGE.
 - **`all` is no reserved name for RelateDB any more.** Version 1.7.0 accepts it.
 - **The address of Neo4j and Memgraph decides about TLS**, as the user decided on 2026-12-29. `bolt://`, `neo4j://` and no address mean no TLS. An address without a scheme changes nothing, so Neo4j keeps TLS and Memgraph stays without it. `docs/upgrading.md` has the note. The commit needs a `BREAKING CHANGE:` footer for this.
+- **The chunks are embedded before the model reads them.** If the budget is used up or the key for the embeddings is wrong, nothing was paid for the extraction (33).
+- **The budget counts every answer, also a wrong one**, because it costs money too. The names of the entities that were already found are embedded even if the budget is used up by then. Otherwise paid answers would be lost (33).
+- **If the provider asks for a wait of more than 90 seconds, the chunk fails.** An ingestion should not stand still for minutes, and `extract_missing()` can read the chunk later (33).
+- **A text below 200 characters is not cut into halves**, because its answer cannot be too long. Both halves of a table get its caption and header (33).
+- **A chunk that is `done` stays `done`** if the same text fails in a later ingestion, because its entities are still in the graph (34).
+- **`extract_missing()` works even if the extraction is turned off.** The setting is about the ingestion. The questions still follow the setting (30, 37).
+- **`extract_missing()` never mixes two versions of an ontology.** If some chunks of a document were read with another version, it leaves the document out and says so in the report. A document without any entities takes the new version (37, 40).
+- **The report of `extract_missing()` lists every chunk that is still missing**, also those of documents that were not tried because the budget is used up (36, 37).
+- **An ingestion with the extraction turned off can replace a document with entities**, if its text, model or ontology has changed. The rule about incomplete versions is only about failed chunks. The docs have a warning (30, 35).
+- **`with_defaults` has the new argument `chunker=`**, so an application can keep the `ParagraphChunker` (31).
 - **Runewright is changed only in a git worktree**, because another chat works in its main checkout.
 
 ## Todos for later phases
 
-- Phase 4: add the check for chunks whose extraction has `failed` to `gaps.py` (76).
+- Phase 10: add one example that ingests a document, completes failed chunks with `extract_missing()` and builds communities.
 - Phase 8: write the description of a figure to its element and its chunk, and list a figure without any text in `left_out` (46 to 48).
 - `spec/docs/` was brought up to date after the commit of phase 3 (2026-12-29).
 - Phase 12: Runewright needs the new reserved names, including `elements` and `many_things`.
@@ -159,6 +206,7 @@ Tick a box when the code and its tests are finished. The docs have boxes of thei
 - Phase 1 changed the words in the prompts for the model. The effect on the quality of the answers is not measured. This belongs to the evaluation in phase 11.
 - The server mode was only tested against a server in the tests, never against a real `docling-serve`.
 - Docling has only converted two small PDF files in this work. Try real manuals before the release.
+- The handling of model errors was only tested with a scripted model, never with a real provider.
 - The functions of `graspologic-native` are not tried yet (80).
 
 ## Rules that are easy to forget

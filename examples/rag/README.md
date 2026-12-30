@@ -50,6 +50,7 @@ Configuration is driven by `RUNIC_RAG_*` environment variables (see
 | `RUNIC_RAG_EMBEDDING_DIM` | Embedding dimension (must match the model) | `1536` |
 | `RUNIC_RAG_EMBED_BATCH_SIZE` | Texts per `embed_batch` request at ingest | `128` |
 | `RUNIC_RAG_MAX_LLM_CALLS` | Hard cap on LLM calls per ingest (`0` = ∞) | `0` |
+| `RUNIC_RAG_EXTRACTION` | Read entities and relations; `false` stores only the structure and the embeddings | `true` |
 | `RUNIC_RAG_TOP_K` | Retrieval breadth | `10` |
 | `RUNIC_RAG_MAX_HOPS` | Graph-expansion depth | `2` |
 

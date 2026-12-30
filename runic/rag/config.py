@@ -153,8 +153,17 @@ class RagSettings(BaseSettings):
     reader: Literal["docling"] = "docling"
 
     # ── Chunking ────────────────────────────────────────────────────────────
+    # Characters with the default BlockChunker, tokens with the ParagraphChunker.
+    # Only the ParagraphChunker uses the overlap.
     chunk_size: int = 1200
     chunk_overlap: int = 200
+
+    # ── Extraction ──────────────────────────────────────────────────────────
+    # False → only the structure and the embeddings, without a chat model.  The mode
+    # ``auto`` then only searches the chunks.
+    extraction: bool = True
+    # Further tries after a temporary error of the model, with growing waits.
+    extraction_retries: int = Field(default=5, ge=0)
 
     # ── Entity resolution ───────────────────────────────────────────────────
     resolve_threshold: float = 0.92
@@ -177,8 +186,9 @@ class RagSettings(BaseSettings):
     # ── Retrieval ───────────────────────────────────────────────────────────
     max_hops: int = 2
     top_k: int = 10
-    # Chunks given to the model; None → 20 with an ontology file, else top_k.
-    top_chunks: int | None = None
+    # Chunks given to the model.  In the tests with three document sets, 20 chunks held
+    # the answer of 169 of 181 questions, and 10 of 139.
+    top_chunks: int = Field(default=20, ge=1)
     # Hits that every document gets first when the question names none of them.
     chunks_per_document: int = 1
     # The best hits that are shown together with their neighbours.

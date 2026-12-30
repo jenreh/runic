@@ -156,6 +156,15 @@ def test_budget_guard_token_limit() -> None:
         guard.record(tokens=1)
 
 
+def test_budget_guard_counts_what_was_spent_past_a_limit() -> None:
+    """A request that was made is paid for, so it counts and stops the next one."""
+    guard = BudgetGuard(max_llm_calls=2)
+    guard.spend(llm_calls=3, tokens=10)
+    assert (guard.llm_calls, guard.tokens) == (3, 10)
+    with pytest.raises(BudgetExceededError):
+        guard.check()
+
+
 def test_budget_guard_rejected_usage_not_counted() -> None:
     guard = BudgetGuard(max_llm_calls=1)
     guard.record(llm_calls=1)

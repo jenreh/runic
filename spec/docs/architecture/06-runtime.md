@@ -42,7 +42,10 @@ All model calls happen before anything is written. The stages are described in [
 ![Ingestion: read, chunk, extract and embed first, then one writer session replaces the old version](../diagrams/runtime-ingestion.svg)
 
 - `source` identifies a document. If its text, model or rules have changed, the old version is removed inside the same writer session that writes the new one.
-- If a model call fails, nothing has been written yet and the old version stays. Today one failed chunk stops the whole document ([0028](09-decisions/0028-extraction-reports-failed-chunks.md) would change this).
+- The chunks are embedded first. If this fails, nothing is written and nothing was paid for the extraction.
+- A chunk that the model cannot read does not stop the others. A new document is written with `extraction_status` `failed` on this chunk. If a complete version is in the graph, nothing is written and that one stays ([0028](09-decisions/0028-extraction-reports-failed-chunks.md)).
+- `extract_missing()` reads the chunks that are not `done` from the graph and writes one session for each document. What an application has to do is in [ingestion](https://runic.rehpoehler.de/en/latest/rag/ingestion.html#if-the-model-fails).
+- A wrong key or an unknown model stops the ingestion at once, and nothing is written.
 - `store.writer()` is one `Session`. On a backend **with** transactions it commits as a whole (see the [feature matrix](https://runic.rehpoehler.de/en/latest/ogm/drivers.html)).
 - On a backend **without** transactions (FalkorDB, the default, and Neptune Analytics) every statement is applied at once. A failure during the write leaves a mix of the old and the new version. Running the ingestion again completes the new version, but can leave parts of the old one behind.
 

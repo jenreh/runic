@@ -388,10 +388,10 @@ def test_another_model_replaces_the_facts_of_the_first_one(service: Any) -> None
         )
 
     ingestion, store = service(read)
-    ingestion._extractor.fingerprint = "small model"  # noqa: SLF001
+    ingestion._extraction._extractor.fingerprint = "small model"  # noqa: SLF001
     ingestion.ingest_parsed(_document("GB-7 stands in hall 7."))
     rooms[:] = ["hall seven"]
-    ingestion._extractor.fingerprint = "large model"  # noqa: SLF001
+    ingestion._extraction._extractor.fingerprint = "large model"  # noqa: SLF001
     ingestion.ingest_parsed(_document("GB-7 stands in hall 7."))
     assert _rows(store, "MATCH (e:Entity {type: 'Room'}) RETURN e.name") == [
         ["hall seven"]

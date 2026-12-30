@@ -3,12 +3,11 @@
 :class:`IngestionService` orchestrates the write pipeline (concept ADR-003):
 
 1. **Chunk** the source text via the injected :class:`~runic.rag.ports.Chunker`.
-2. **Extract** entities/relations from each chunk *in parallel* (ADR-016) with
-   :func:`runic.rag.concurrency.parallel_map` (bounded by ``settings.concurrency``),
-   then **embed** all chunk texts in a single batched
-   :meth:`~runic.rag.ports.Embedder.embed_batch` pass (``settings.embed_batch_size``
-   texts per request) rather than one request per chunk — the resolved entity texts
-   in stage 3 are batched the same way. Every LLM/embedder request is rate-limited
+2. **Embed** all chunk texts in batched
+   :meth:`~runic.rag.ports.Embedder.embed_batch` passes (``settings.embed_batch_size``
+   texts per request), then **extract** entities/relations from each chunk *in
+   parallel* (ADR-016, see :mod:`runic.rag.services.extraction`). The entity texts in
+   stage 3 are batched the same way. Every LLM/embedder request is rate-limited
    (:class:`~runic.rag.concurrency.RateLimiter`), counted against an optional
    :class:`~runic.rag.concurrency.BudgetGuard`, and memoised in a
    :class:`~runic.rag.concurrency.ContentCache` keyed by content hash so
@@ -28,19 +27,19 @@ checks the extraction against the file, and each relation gets its own edge type
 ``source`` is the identity of a document.  A changed text with a known source
 replaces the old text, together with everything that only the old text supported.
 
+If the model fails for a chunk, the document is stored without the facts of this
+chunk.  Only a complete version in the graph is never replaced by an incomplete one.
+
 The service owns no backend knowledge; all collaborators are injected ports.
 """
 
 from __future__ import annotations
 
 import logging
-import random
-from dataclasses import dataclass
+from functools import partial
 from itertools import batched
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
-
-from pydantic import BaseModel, ConfigDict, Field
 
 from runic.ogm import Vector
 from runic.rag.adapters.documents import parse_text, read_document
@@ -50,32 +49,30 @@ from runic.rag.concurrency import (
     ContentCache,
     RateLimiter,
     estimate_tokens,
-    parallel_map,
 )
-from runic.rag.content import build_content, locate_chunks, section_path
-from runic.rag.domain import (
-    Chunk,
-    ExtractedEntity,
-    Extraction,
-    LeftOut,
-    ParsedDocument,
-    ReadFact,
-    Subject,
+from runic.rag.content import (
+    ContentLayer,
+    build_content,
+    locate_chunks,
+    section_path,
 )
+from runic.rag.domain import FailedChunk, LeftOut, ParsedDocument, Subject
 from runic.rag.exceptions import ConfigError
 from runic.rag.facts import FactBuilder, convert, count_reasons
 from runic.rag.models import Chunk as ChunkNode
 from runic.rag.ontology import Ontology
-from runic.rag.ports import BlockSplitter, ContentWriter, SubjectExtractor
+from runic.rag.ports import BlockSplitter, ContentWriter, ExtractionStore
 from runic.rag.services.compat import StoredModelCheck
+from runic.rag.services.extraction import ChunkExtraction, ExtractedChunks
+from runic.rag.services.fact_writing import EntityFacts, TypedFacts
+from runic.rag.services.report import IngestionReport
 from runic.rag.tables import read_table
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
     from runic.rag.config import RagSettings
-    from runic.rag.content import ContentLayer
-    from runic.rag.facts import GraphFacts
+    from runic.rag.domain import Chunk, ExtractionStatus, UnreadDocument
     from runic.rag.ports import (
         Chunker,
         DocumentReader,
@@ -85,48 +82,17 @@ if TYPE_CHECKING:
         GraphStore,
         Writer,
     )
+    from runic.rag.services.fact_writing import FoundFacts
     from runic.rag.tables import TableMapping
 
 log = logging.getLogger(__name__)
 
 __all__ = ["IngestionReport", "IngestionService"]
 
-
-class IngestionReport(BaseModel):
-    """Counts of graph elements produced by one :meth:`IngestionService.ingest`.
-
-    The numbers reflect what was *written* this run: ``chunks`` persisted,
-    distinct ``entities`` upserted (after resolution), ``relations`` edges
-    created, and ``mentions`` provenance edges linking chunks to entities.
-    ``left_out`` lists what was read but not written, with the reason, and
-    ``facts`` lists the values and relations that were written.
-    """
-
-    model_config = ConfigDict(frozen=True)
-
-    chunks: int = 0
-    entities: int = 0
-    relations: int = 0
-    mentions: int = 0
-    left_out: list[LeftOut] = Field(default_factory=list)
-    facts: list[ReadFact] = Field(default_factory=list, repr=False)
-
-    def sample(self, count: int, *, seed: int | None = None) -> list[ReadFact]:
-        """Return up to *count* random facts, to compare them with the document.
-
-        Only an ingestion with an ontology file lists its facts.
-        """
-        chosen = random.Random(seed)  # noqa: S311 - not for security
-        return chosen.sample(self.facts, min(count, len(self.facts)))
-
-
-@dataclass(frozen=True)
-class _ChunkWork:
-    """The extraction + embedding outcome for a single chunk."""
-
-    chunk: Chunk
-    extraction: Extraction
-    embedding: list[float]
+_OTHER_VERSION = (
+    "Other chunks were read with another version of the ontology file. "
+    "Ingest the document again"
+)
 
 
 class IngestionService:
@@ -169,7 +135,6 @@ class IngestionService:
         self._subject_of = subject_of or _title_as_subject
         self._store = store
         self._chunker = chunker
-        self._extractor = extractor
         self._embedder = embedder
         self._resolver = resolver
         self._settings = settings
@@ -182,7 +147,14 @@ class IngestionService:
         self._rate_limiter = RateLimiter(settings.requests_per_minute)
         self._cache = ContentCache(settings.cache_dir)
         self._model_check = StoredModelCheck(store, settings.embedding_model)
-        self._entity_types = self._ontology.entity_types()
+        self._extraction = ChunkExtraction(
+            extractor,
+            entity_types=self._ontology.entity_types(),
+            settings=settings,
+            budget=self._budget,
+            rate_limiter=self._rate_limiter,
+            cache=self._cache,
+        )
         spec = self._ontology.spec
         self._facts = FactBuilder(spec) if spec is not None else None
 
@@ -242,10 +214,66 @@ class IngestionService:
         document = document.model_copy(update={"blocks": content.blocks})
         subject = subject.model_copy(update={"many": True})
         report = self._store_chunks(
-            document, content.chunks, content.found, subject, rules=repr(tables)
+            document,
+            content.chunks,
+            subject,
+            read=lambda: ExtractedChunks(found=content.found),
+            rules=repr(tables),
         )
         return report.model_copy(
             update={"left_out": [*content.left_out, *report.left_out]}
+        )
+
+    def extract_missing(self) -> IngestionReport:
+        """Read the stored chunks that have no entities yet; return the write counts.
+
+        These are the chunks that failed, and those of an ingestion with the
+        extraction turned off.  Everything comes from the graph, so the files are not
+        needed.  ``failed`` lists the chunks that are still not read.
+        """
+        store = self._store
+        if not isinstance(store, ExtractionStore):
+            raise ConfigError("This store does not know which chunks were not read.")
+        reports: list[IngestionReport] = []
+        halted = ""
+        for document in store.unread_documents():
+            chunks = store.unread_chunks(document.source)
+            mixed = document.started and document.ontology_version != self._version
+            if reason := _OTHER_VERSION if mixed else halted:
+                reports.append(_not_read(chunks, reason))
+                continue
+            extracted = self._extract(
+                document.source, chunks, document.subject, whole=not document.started
+            )
+            halted = extracted.halted
+            reports.append(self._complete(document, extracted))
+        report = IngestionReport.total(reports)
+        log.info(
+            "Read %d missing chunks of %d documents; %d are still missing",
+            report.chunks,
+            len(reports),
+            len(report.failed),
+        )
+        return report
+
+    def _complete(
+        self, document: UnreadDocument, extracted: ExtractedChunks
+    ) -> IngestionReport:
+        """Add what was found to a stored document, in one unit of work."""
+        facts = self._prepare(document.source, extracted, document.subject)
+        with self._store.writer() as writer:
+            if not isinstance(writer, ContentWriter):
+                raise ConfigError("This store cannot complete a document.")
+            report = facts.write(writer)
+            by_status: dict[ExtractionStatus, list[str]] = {}
+            for chunk_id, status in extracted.statuses().items():
+                by_status.setdefault(status, []).append(chunk_id)
+            for status, ids in by_status.items():
+                writer.set_chunk_fields(ids, {"extraction_status": status})
+            stamp = {"id": document.id, "ontology_version": self._version}
+            writer.write_content(ContentLayer(document=stamp, chunks=[]))
+        return report.model_copy(
+            update={"chunks": len(extracted.found), "failed": extracted.failed}
         )
 
     def remove_document(self, source: str) -> int:
@@ -281,29 +309,26 @@ class IngestionService:
         self, document: ParsedDocument, chunks: list[Chunk], subject: Subject
     ) -> IngestionReport:
         """Read already-split *chunks* with the model and store the result."""
-        # Extraction is the per-chunk LLM call → parallelise it; embedding is then
-        # done for ALL chunk texts in one batched pass (ADR-016) instead of one
-        # request per chunk.
-        extractions = parallel_map(
-            lambda chunk: self._extract_cached(chunk, subject),
-            chunks,
-            max_workers=self._settings.concurrency,
-        )
-        found = list(zip(chunks, extractions, strict=True))
         # Another model or another prompt finds other facts, like a changed text.
-        rules = "|".join([*self._reader_parts(), subject.model_dump_json()])
-        return self._store_chunks(document, chunks, found, subject, rules=rules)
+        rules = "|".join([*self._extraction.rules(), subject.model_dump_json()])
+        return self._store_chunks(
+            document,
+            chunks,
+            subject,
+            read=lambda: self._read(document.source, chunks, subject),
+            rules=rules,
+        )
 
     def _store_chunks(
         self,
         document: ParsedDocument,
         chunks: list[Chunk],
-        found: list[tuple[Chunk, Extraction]],
         subject: Subject,
         *,
-        rules: str = "",
+        read: Callable[[], ExtractedChunks],
+        rules: str,
     ) -> IngestionReport:
-        """Embed and write *chunks* with what was *found* in them.
+        """Embed *chunks*, *read* their facts and write everything.
 
         Shared tail of the public methods. Idempotent like :meth:`ingest`.
         Changed *rules* replace the stored document like a changed text.
@@ -314,32 +339,34 @@ class IngestionService:
             self._remove_emptied(source)
             return IngestionReport()
 
-        chunk_embeddings = self.embed_texts([_embedded(chunk) for chunk in chunks])
-        extractions = _by_chunk(found)
-        works = [
-            _ChunkWork(
-                chunk=chunk,
-                extraction=extractions[chunk.id],
-                embedding=chunk_embeddings[_embedded(chunk)],
+        # The embeddings come first.  If they fail, nothing was paid for the facts.
+        vectors = self.embed_texts([_embedded(chunk) for chunk in chunks])
+        extracted = read()
+        if extracted.failed and self._has_complete_version(source):
+            log.warning(
+                "%s keeps its old version, because %d of %d new chunks were not read",
+                source,
+                len(extracted.failed),
+                len(chunks),
             )
-            for chunk in chunks
-        ]
+            return IngestionReport(failed=extracted.failed, old_version_kept=True)
         metadata, unknown = self._checked_metadata(document)
-        spec = self._ontology.spec
         layer = build_content(
             document,
             chunks,
-            version=spec.version if spec else "",
+            version=self._version,
             metadata=metadata,
             rules=rules,
-            many=subject.many,
+            subject=subject,
         )
-        if self._facts is None:
-            report = self._write(works, layer)
-        else:
-            facts = self._facts.build(found, subject)
-            report = self._write_typed(works, layer, facts)
-        report = report.model_copy(update={"left_out": [*unknown, *report.left_out]})
+        report = self._write(layer, vectors, extracted, subject)
+        report = report.model_copy(
+            update={
+                "chunks": len(chunks),
+                "left_out": [*unknown, *report.left_out],
+                "failed": extracted.failed,
+            }
+        )
         log.info(
             "Ingested source %s: %d chunks, %d entities, %d relations, %d mentions",
             source,
@@ -351,6 +378,41 @@ class IngestionService:
         if report.left_out:
             log.info("Left out of %s: %s", source, count_reasons(report.left_out))
         return report
+
+    def _has_complete_version(self, source: str) -> bool:
+        store = self._store
+        return isinstance(store, ExtractionStore) and store.has_complete_document(
+            source
+        )
+
+    def _read(
+        self, source: str, chunks: list[Chunk], subject: Subject
+    ) -> ExtractedChunks:
+        """Let the model read *chunks*, if the extraction is turned on."""
+        if not self._settings.extraction:
+            return ExtractedChunks()
+        return self._extract(source, chunks, subject, whole=True)
+
+    def _extract(
+        self, source: str, chunks: list[Chunk], subject: Subject, *, whole: bool
+    ) -> ExtractedChunks:
+        """Let the model read *chunks*, which can be the *whole* document."""
+        extracted = self._extraction.read(chunks, subject)
+        nothing = not any(found.entities for _, found in extracted.found)
+        if whole and nothing and not extracted.failed:
+            log.warning(
+                "The model found nothing in %s. Check whether it can answer in the "
+                "format of the extraction, or choose another one with "
+                "RUNIC_RAG_LLM_MODEL.",
+                source,
+            )
+        return extracted
+
+    @property
+    def _version(self) -> str:
+        """The version of the ontology file, or an empty string without one."""
+        spec = self._ontology.spec
+        return spec.version if spec else ""
 
     def _checked_metadata(
         self, document: ParsedDocument
@@ -397,43 +459,11 @@ class IngestionService:
             log.info("Replacing %s: %d old chunks removed", source, removed)
         return removed
 
-    # ── Stage 2: parallel extract, then batched embed (cached/budgeted/limited) ─
+    # ── Stage 2: batched embed (cached/budgeted/limited) ───────────────────────
 
-    def _extract_cached(self, chunk: Chunk, subject: Subject) -> Extraction:
-        """Return the extraction for *chunk*, using the content cache.
-
-        The key holds the fingerprint of the extractor and all that it is shown,
-        so another model or another ontology never gets an old answer.
-        """
-        extractor = self._extractor
-        parts = ["extract", *self._reader_parts(), chunk.text]
-        if isinstance(extractor, SubjectExtractor):
-            parts += [section_path(chunk.headings), subject.model_dump_json()]
-        cache_content = "|".join(parts)
-        cached = self._cache.get(cache_content)
-        if cached is not None:
-            return Extraction.model_validate(cached)
-
-        self._rate_limiter.acquire()
-        self._budget.check()
-        if isinstance(extractor, SubjectExtractor):
-            extraction = extractor.extract_about(chunk, subject)
-        else:
-            extraction = extractor.extract(chunk, entity_types=self._entity_types)
-        # One model call per pass (initial + each gleaning pass); record real
-        # usage only after success so a failed call costs nothing (tokens are a
-        # tiktoken estimate of the per-pass input).
-        passes = self._settings.gleaning_passes or 0
-        calls = getattr(extractor, "readings", 1 + max(0, passes))
-        self._budget.record(llm_calls=calls, tokens=calls * estimate_tokens(chunk.text))
-        self._cache.set(cache_content, extraction.model_dump(mode="json"))
-        return extraction
-
-    def _reader_parts(self) -> list[str]:
-        """Return the model, its prompt and the types, which decide what is found."""
-        return [getattr(self._extractor, "fingerprint", ""), *self._entity_types]
-
-    def embed_texts(self, texts: list[str]) -> dict[str, list[float]]:
+    def embed_texts(
+        self, texts: list[str], *, within_budget: bool = True
+    ) -> dict[str, list[float]]:
         """Embed *texts* in batches; return a ``{text: vector}`` lookup.
 
         Distinct texts are resolved once. Cache hits are served from the
@@ -442,6 +472,10 @@ class IngestionService:
         sent as ONE :meth:`Embedder.embed_batch` request that counts as a single
         :class:`~runic.rag.concurrency.RateLimiter`/:class:`BudgetGuard` unit,
         then cached. An all-cached input issues no request at all.
+
+        A used up budget raises an error before a request.  With
+        ``within_budget=False`` the requests are only counted, because the facts
+        that need them are already paid for.
         """
         self._model_check.run()
         by_text: dict[str, list[float]] = {}
@@ -463,12 +497,12 @@ class IngestionService:
         # is not a multiple of the batch size.
         for group in batched(pending, max(1, step), strict=False):
             self._rate_limiter.acquire()
-            self._budget.check()
+            if within_budget:
+                self._budget.check()
             batch = list(group)
             vectors = self._embedder.embed_batch(batch)
-            self._budget.record(
-                llm_calls=1, tokens=sum(estimate_tokens(t) for t in batch)
-            )
+            tokens = sum(estimate_tokens(text) for text in batch)
+            self._budget.spend(llm_calls=1, tokens=tokens)
             for text, vector in zip(batch, vectors, strict=True):
                 self._cache.set(self._embed_cache_key(text), vector)
                 by_text[text] = vector
@@ -485,40 +519,48 @@ class IngestionService:
 
     # ── Stage 3+4: resolve canonical keys, then write one unit of work ──────────
 
-    def _write_typed(
-        self, works: list[_ChunkWork], layer: ContentLayer, facts: GraphFacts
-    ) -> IngestionReport:
-        """Persist checked facts, each relation with its own edge type."""
-        spec = self._ontology.spec
-        texts = {t.key: _thing_text(t.name, t.description) for t in facts.things}
-        by_text = self.embed_texts(list(texts.values()))
-        with self._store.writer() as writer:
-            if not isinstance(writer, ContentWriter):
-                raise ConfigError("This store cannot write typed facts.")
-            self._remove_old_version(writer, layer)
-            self._write_content(writer, works, layer)
-            writer.write_facts(
-                facts,
-                {key: by_text[text] for key, text in texts.items()},
-                source=layer.document["source"],
-                version=spec.version if spec else "",
-                model=self._settings.llm_model,
+    def _prepare(
+        self, source: str, extracted: ExtractedChunks, subject: Subject
+    ) -> FoundFacts:
+        """Return what was found, checked and with its embeddings."""
+        embed = partial(self.embed_texts, within_budget=False)
+        if self._facts is None:
+            return EntityFacts(
+                extracted.found,
+                embed=embed,
+                resolver=self._resolver,
+                store=self._store,
             )
-        return IngestionReport(
-            chunks=len(works),
-            entities=len(facts.things),
-            relations=len(facts.relations),
-            mentions=len(facts.mentions),
-            left_out=facts.left_out,
-            facts=facts.statements(work.chunk for work in works),
+        return TypedFacts(
+            self._facts.build(extracted.found, subject),
+            [chunk for chunk, _ in extracted.found],
+            embed=embed,
+            source=source,
+            version=self._version,
+            model=self._settings.llm_model,
         )
 
-    def _write_content(
-        self, writer: Writer, works: list[_ChunkWork], layer: ContentLayer
-    ) -> None:
-        """Write all chunks, then the document around them if it is supported."""
-        for work in works:
-            self._write_chunk(writer, work)
+    def _write(
+        self,
+        layer: ContentLayer,
+        vectors: dict[str, list[float]],
+        extracted: ExtractedChunks,
+        subject: Subject,
+    ) -> IngestionReport:
+        """Write the document, its chunks and their facts in one unit of work."""
+        facts = self._prepare(layer.document["source"], extracted, subject)
+        statuses = extracted.statuses()
+        with self._store.writer() as writer:
+            removed = self._remove_old_version(writer, layer)
+            for chunk in layer.chunks:
+                vector = vectors[_embedded(chunk)]
+                status = statuses.get(chunk.id, "off")
+                self._write_chunk(writer, chunk, vector, status)
+            self._write_content(writer, layer)
+            return facts.write(writer, replaced=bool(removed))
+
+    def _write_content(self, writer: Writer, layer: ContentLayer) -> None:
+        """Write the document around its chunks if the store supports it."""
         if not isinstance(writer, ContentWriter):
             return
         writer.write_content(layer)
@@ -526,208 +568,45 @@ class IngestionService:
         if spec is not None:
             shared = {f.name for f in spec.metadata_for("chunk")}
             fields = {n: v for n, v in layer.document.items() if n in shared}
-            writer.set_chunk_fields([work.chunk.id for work in works], fields)
+            writer.set_chunk_fields([chunk.id for chunk in layer.chunks], fields)
 
-    def _write(self, works: list[_ChunkWork], layer: ContentLayer) -> IngestionReport:
-        """Resolve entities and persist everything in one writer UoW."""
-        entities = self._collect_entities(works)
-        entity_embeddings = self._embed_entities(entities)
-        key_by_name = self._resolve_keys(entities, entity_embeddings)
-
-        # Track DISTINCT graph elements written so the report matches what the
-        # idempotent MERGEs actually create (re-ingest -> identical counts).
-        written_entities: set[str] = set()
-        written_relations: set[tuple[str, str, str]] = set()
-        written_mentions: set[tuple[str, str]] = set()
-
-        with self._store.writer() as writer:
-            if self._remove_old_version(writer, layer):
-                key_by_name = self._keys_still_known(entities, key_by_name)
-            self._write_content(writer, works, layer)
-            for work in works:
-                written_entities |= self._write_entities(
-                    writer, work, key_by_name, entity_embeddings
-                )
-                self._write_mentions(writer, work, key_by_name, written_mentions)
-                self._write_relations(writer, work, key_by_name, written_relations)
-
-        return IngestionReport(
-            chunks=len(works),
-            entities=len(written_entities),
-            relations=len(written_relations),
-            mentions=len(written_mentions),
+    def _write_chunk(
+        self,
+        writer: Writer,
+        chunk: Chunk,
+        vector: list[float],
+        status: ExtractionStatus,
+    ) -> None:
+        """MERGE the node of *chunk* with its embedding."""
+        writer.add_chunk(
+            ChunkNode(
+                id=chunk.id,
+                text=chunk.text,
+                source=chunk.source,
+                seq=chunk.seq,
+                title=chunk.title,
+                section_path=section_path(chunk.headings),
+                page=chunk.page,
+                kind=chunk.kind,
+                language=chunk.language,
+                embedding_model=self._settings.embedding_model,
+                extraction_status=status,
+                embedding=Vector(vector),
+            )
         )
 
-    @staticmethod
-    def _collect_entities(works: list[_ChunkWork]) -> dict[str, ExtractedEntity]:
-        """Deduplicate extracted entities across all chunks by surface name."""
-        entities: dict[str, ExtractedEntity] = {}
-        for work in works:
-            for entity in work.extraction.entities:
-                entities.setdefault(entity.name, entity)
-        return entities
 
-    def _resolve_keys(
-        self,
-        entities: dict[str, ExtractedEntity],
-        entity_embeddings: dict[str, list[float]],
-    ) -> dict[str, str]:
-        """Map each entity name to its canonical key (deterministic + dedup).
-
-        Uses the embeddings precomputed by :meth:`_embed_entities` (one batched
-        pass) for vector dedup, so this loop issues no per-entity embed call.
-        """
-        keys: dict[str, str] = {}
-        for name, entity in entities.items():
-            base_key = self._resolver.canonical_key(entity)
-            duplicate = self._resolver.find_duplicate(
-                entity, entity_embeddings[name], self._store
-            )
-            keys[name] = duplicate or base_key
-        return keys
-
-    def _keys_still_known(
-        self, entities: dict[str, ExtractedEntity], keys: dict[str, str]
-    ) -> dict[str, str]:
-        """Replace the key of a duplicate that went with the old version."""
-        hits = self._store.get_entities(list(set(keys.values())))
-        known = {hit.canonical_key for hit in hits}
-        return {
-            name: key if key in known else self._resolver.canonical_key(entities[name])
-            for name, key in keys.items()
-        }
-
-    def _embed_entities(
-        self, entities: dict[str, ExtractedEntity]
-    ) -> dict[str, list[float]]:
-        """Embed every entity's descriptive text in ONE batched pass, by name.
-
-        All entity texts for the document are embedded together (see
-        :meth:`embed_texts`) and distributed back to each entity name, so a
-        document with K distinct entities issues ``ceil(K / embed_batch_size)``
-        requests instead of K.
-        """
-        text_by_name = {
-            name: self._entity_text(entity) for name, entity in entities.items()
-        }
-        vector_by_text = self.embed_texts(list(text_by_name.values()))
-        return {name: vector_by_text[text] for name, text in text_by_name.items()}
-
-    @staticmethod
-    def _entity_text(entity: ExtractedEntity) -> str:
-        """Build the text embedded to represent *entity* for dedup/search."""
-        return _thing_text(entity.name, entity.description)
-
-    def _write_chunk(self, writer: Writer, work: _ChunkWork) -> None:
-        """MERGE the chunk node (with its embedding) for *work*."""
-        node = ChunkNode(
-            id=work.chunk.id,
-            text=work.chunk.text,
-            source=work.chunk.source,
-            seq=work.chunk.seq,
-            title=work.chunk.title,
-            section_path=section_path(work.chunk.headings),
-            page=work.chunk.page,
-            kind=work.chunk.kind,
-            language=work.chunk.language,
-            embedding_model=self._settings.embedding_model,
-            embedding=Vector(work.embedding),
-        )
-        writer.add_chunk(node)
-
-    def _write_entities(
-        self,
-        writer: Writer,
-        work: _ChunkWork,
-        key_by_name: dict[str, str],
-        entity_embeddings: dict[str, list[float]],
-    ) -> set[str]:
-        """Upsert this chunk's entities; return the set of canonical keys."""
-        written: set[str] = set()
-        for entity in work.extraction.entities:
-            key = key_by_name[entity.name]
-            writer.upsert_entity(
-                key,
-                entity.name,
-                entity.type,
-                entity.description,
-                entity_embeddings.get(entity.name),
-            )
-            written.add(key)
-        return written
-
-    def _write_mentions(
-        self,
-        writer: Writer,
-        work: _ChunkWork,
-        key_by_name: dict[str, str],
-        written: set[tuple[str, str]],
-    ) -> None:
-        """Link the chunk to each entity it mentions (idempotent MERGE).
-
-        Records each distinct ``(chunk_id, entity_key)`` in *written* so the run
-        report counts the provenance edges actually present in the graph.
-        """
-        for entity in work.extraction.entities:
-            edge = (work.chunk.id, key_by_name[entity.name])
-            if edge in written:
-                continue
-            writer.mention(edge[0], edge[1])
-            written.add(edge)
-
-    def _write_relations(
-        self,
-        writer: Writer,
-        work: _ChunkWork,
-        key_by_name: dict[str, str],
-        written: set[tuple[str, str, str]],
-    ) -> None:
-        """Create RELATES_TO edges for this chunk (idempotent MERGE).
-
-        Relations whose endpoints were not extracted as entities in this run are
-        skipped (their keys are unknown, so no valid edge can be merged). Each
-        distinct ``(src_key, rel_type, dst_key)`` is recorded in *written* so the
-        report counts the edges actually present in the graph.
-        """
-        for relation in work.extraction.relations:
-            src_key = key_by_name.get(relation.source)
-            dst_key = key_by_name.get(relation.target)
-            if src_key is None or dst_key is None:
-                log.debug(
-                    "Skipping relation %s -[%s]-> %s: endpoint not extracted",
-                    relation.source,
-                    relation.rel_type,
-                    relation.target,
-                )
-                continue
-            edge = (src_key, relation.rel_type, dst_key)
-            if edge in written:
-                continue
-            writer.relate(
-                src_key,
-                relation.rel_type,
-                dst_key,
-                relation.description,
-                relation.confidence,
-                source_chunk=work.chunk.id,
-            )
-            written.add(edge)
+def _not_read(chunks: list[Chunk], reason: str) -> IngestionReport:
+    return IngestionReport(
+        failed=[
+            FailedChunk(chunk_id=chunk.id, source=chunk.source, reason=reason)
+            for chunk in chunks
+        ]
+    )
 
 
 def _title_as_subject(document: ParsedDocument) -> Subject:
     return Subject(name=document.title or document.source)
-
-
-def _by_chunk(found: list[tuple[Chunk, Extraction]]) -> dict[str, Extraction]:
-    """Join what was found in the same chunk, e.g. in the rows of a table."""
-    joined: dict[str, Extraction] = {}
-    for chunk, new in found:
-        known = joined.get(chunk.id, Extraction())
-        joined[chunk.id] = Extraction(
-            entities=[*known.entities, *new.entities],
-            relations=[*known.relations, *new.relations],
-        )
-    return joined
 
 
 def _with_metadata(
@@ -744,7 +623,3 @@ def _embedded(chunk: Chunk) -> str:
     and would make them alike.
     """
     return "\n".join(filter(None, [section_path(chunk.headings), chunk.text]))
-
-
-def _thing_text(name: str, description: str) -> str:
-    return f"{name}: {description}" if description else name

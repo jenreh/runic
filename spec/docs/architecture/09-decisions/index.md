@@ -40,7 +40,7 @@ Status follows the code. A decision whose phase is not merged stays Proposed, an
 | [0025](0025-generator.md) | Generate classes, migration and pipeline from the ontology file | Accepted |
 | [0026](0026-docling-behind-document-reader.md) | Docling reads documents behind a `DocumentReader` port | Proposed, on branch |
 | [0027](0027-elements-as-nodes.md) | Paragraphs, tables and figures become nodes | Proposed, on branch |
-| [0028](0028-extraction-reports-failed-chunks.md) | Extraction always runs and reports failed chunks | Proposed, not implemented |
+| [0028](0028-extraction-reports-failed-chunks.md) | Extraction always runs and reports failed chunks | Proposed, on branch |
 | [0029](0029-title-and-headings-in-embedding.md) | Embed the title and the chapter path with each chunk | Proposed, not implemented |
 | [0030](0030-document-relations-and-versions.md) | Relations between documents and versions | Proposed, not implemented |
 | [0031](0031-ontology-only-suggests-document-relations.md) | An ontology only suggests document relations | Proposed, not implemented |

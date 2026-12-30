@@ -3,10 +3,17 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import math
+import threading
 from collections.abc import Callable
 from html.parser import HTMLParser
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from pydantic_ai import Agent
+from pydantic_ai.messages import ModelResponse, ToolCallPart
+from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from runic.rag.domain import (
     Chunk,
@@ -18,12 +25,22 @@ from runic.rag.domain import (
 )
 from runic.rag.exceptions import ReadingError
 
+if TYPE_CHECKING:
+    from pydantic_ai.messages import ModelMessage
+
 __all__ = [
+    "CUT_OFF",
     "CloudReader",
     "FakeEmbedder",
     "FakeExtractor",
     "FakeReranker",
+    "ScriptedModel",
 ]
+
+CUT_OFF = "cut off"
+"""An answer that ends in the middle, because it reached the limit of the model."""
+
+type Step = dict[str, Any] | str | Exception
 
 
 class FakeEmbedder:
@@ -109,6 +126,42 @@ class FakeReranker:
             chunks=list(first.chunks[:top_k]),
             relations=list(first.relations),
         )
+
+
+class ScriptedModel:
+    """A chat model that gives one step after the other, or lets a function choose.
+
+    A step is an answer, an error of the provider or :data:`CUT_OFF`.  A function gets
+    the first message, which holds the chunk, and the last one, e.g. a further
+    question.  ``asked`` keeps the last message of each request.
+    """
+
+    def __init__(self, *steps: Step, choose: Callable[[str, str], Step] | None = None):
+        self._steps = list(steps)
+        self._choose = choose
+        self._lock = threading.Lock()
+        self.asked: list[str] = []
+
+    def __call__(self, messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        """Return or raise the next step."""
+        first, last = (
+            str(getattr(m.parts[-1], "content", ""))
+            for m in (messages[0], messages[-1])
+        )
+        with self._lock:
+            self.asked.append(last)
+            step = self._choose(first, last) if self._choose else self._steps.pop(0)
+        if isinstance(step, Exception):
+            raise step
+        text = '{"entities": [{"na' if step == CUT_OFF else json.dumps(step)
+        return ModelResponse(
+            parts=[ToolCallPart(info.output_tools[0].name, text)],
+            finish_reason="length" if step == CUT_OFF else "stop",
+        )
+
+    def agent(self) -> Agent[None, Any]:
+        """Return an agent that asks this model."""
+        return Agent(FunctionModel(self))
 
 
 class CloudReader:

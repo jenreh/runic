@@ -1,11 +1,13 @@
-"""Paragraph-aware text chunking adapter for runic.rag.
+"""Text chunking adapters for runic.rag.
 
-:class:`ParagraphChunker` is the default :class:`~runic.rag.ports.Chunker`. It
-splits raw text into overlapping windows of roughly ``chunk_size`` tokens,
-preferring paragraph and then sentence boundaries so chunks stay semantically
-coherent. Token counting uses :mod:`tiktoken` when importable and falls back to
-a ``~4 chars/token`` heuristic otherwise; either way chunking is deterministic
-and never touches the network.
+:class:`BlockChunker` is the default :class:`~runic.rag.ports.Chunker`. It follows the
+sections, pages and tables of a document and counts characters.
+
+:class:`ParagraphChunker` only sees the text. It splits it into overlapping windows of
+roughly ``chunk_size`` tokens, preferring paragraph and then sentence boundaries so
+chunks stay semantically coherent. Token counting uses :mod:`tiktoken` when importable
+and falls back to a ``~4 chars/token`` heuristic otherwise; either way chunking is
+deterministic and never touches the network.
 """
 
 from __future__ import annotations
@@ -86,7 +88,7 @@ def _build_counter() -> _TokenCounter:
 
 
 class ParagraphChunker:
-    """Default chunker splitting text on paragraph/sentence boundaries.
+    """Chunker that splits plain text on paragraph and sentence boundaries.
 
     Greedily packs whole paragraphs into a window until adding the next would
     exceed ``chunk_size`` tokens; paragraphs larger than the budget are split on

@@ -168,7 +168,9 @@ So a search can start at a chunk and use the graph, or start at a thing and read
 the text.
 
 `rag.find_gaps()` checks this. It returns the number of things, relations, elements
-and chunks without their connection, and an empty dictionary if there are none.
+and chunks without their connection, and the number of chunks that the model
+[could not read](./ingestion.md#if-the-model-fails). The dictionary is empty if there are
+none.
 
 runic also sets these fields on things and relations:
 
@@ -191,8 +193,8 @@ changed:
 
 runic then removes the old chunks, and all facts and values that only this document
 supports. If another document states another value for the same attribute, that value
-comes back. The old version is only removed after all requests to the models have
-succeeded, so it stays in the graph if a request fails. If the document has no text any
+comes back. The old version is only removed after the model has read every new chunk. If a
+chunk fails, a complete old version stays in the graph. If the document has no text any
 more, runic removes it.
 
 ### Metadata

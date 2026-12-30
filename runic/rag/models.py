@@ -128,7 +128,8 @@ class Chunk(Node, labels=["Chunk"], primary_label="Chunk"):
 
     ``title`` is what the document is about, because a chunk alone often says
     only "the device".  ``section_path`` holds the headings above the chunk and
-    ``page`` is empty for a document without pages.
+    ``page`` is empty for a document without pages.  ``extraction_status`` says whether
+    its entities are in the graph: ``done``, ``failed`` or ``off``.
     """
 
     id: str = Field(primary_key=True, index=True)
@@ -142,6 +143,7 @@ class Chunk(Node, labels=["Chunk"], primary_label="Chunk"):
     kind: str = Field(default="text", index=True)
     language: str | None = None
     embedding_model: str | None = None
+    extraction_status: str | None = None
 
     mentions: list[Entity] = Relation(
         relationship="MENTIONS",
@@ -165,6 +167,7 @@ class ContentDocument(
     ``text_hash`` covers the text and the version of the ontology, so a changed
     document can be told from an unchanged one.  ``many_things`` is true if the
     document does not describe one certain thing, e.g. a table of all products.
+    ``extraction_subject`` is what the model was told about it, as JSON.
     """
 
     id: str = Field(primary_key=True, index=True)
@@ -175,6 +178,7 @@ class ContentDocument(
     text_hash: str = Field(default="")
     many_things: bool = Field(default=False)
     ontology_version: str | None = None
+    extraction_subject: str | None = None
     created_at: str | None = None
 
     sections: list[ContentSection] = Relation(

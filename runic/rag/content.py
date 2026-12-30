@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from runic.rag.domain import Block, Chunk, ParsedDocument
+    from runic.rag.domain import Block, Chunk, ParsedDocument, Subject
 
 __all__ = [
     "HEADING_NUMBER",
@@ -177,15 +177,17 @@ def build_content(
     version: str = "",
     metadata: Row | None = None,
     rules: str = "",
-    many: bool = False,
+    subject: Subject | None = None,
 ) -> ContentLayer:
     """Compute all content nodes of *document* and the edges between them.
 
     *version* is part of the hash of the document, so a changed ontology leads
     to a new ingestion.  So are the *rules* by which the facts were read, which are
     the model and its prompt, or the mapping of a table.  *metadata* are checked
-    fields of the project.  With *many* the document describes more than one thing.
+    fields of the project.  The *subject* is stored, so that chunks can be read again
+    without the file.
     """
+    many = subject.many if subject else False
     root = document_id(document.source)
     layer = ContentLayer(
         document={
@@ -205,6 +207,7 @@ def build_content(
             ),
             "many_things": many,
             "ontology_version": version,
+            "extraction_subject": subject.model_dump_json() if subject else None,
             "created_at": datetime.now(UTC).isoformat(),
             **(metadata or {}),
         },

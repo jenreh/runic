@@ -12,16 +12,13 @@ decides what is written.
 from __future__ import annotations
 
 import hashlib
-import logging
 from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, create_model
 
-from runic.rag.adapters._llm import output_form
-from runic.rag.content import section_path
+from runic.rag.adapters._read_chunk import ENDS_PROMPT, ChunkReader, listed
 from runic.rag.domain import ExtractedEntity, ExtractedRelation, Extraction, Subject
-from runic.rag.quotes import SECTION_LABEL
-from runic.rag.text import DATA_RULE, fenced, plain_name
+from runic.rag.text import DATA_RULE, plain_name
 
 if TYPE_CHECKING:
     from pydantic_ai import Agent
@@ -30,14 +27,11 @@ if TYPE_CHECKING:
     from runic.rag.domain import Chunk
     from runic.rag.ontology_file import OntologyFile
 
-log = logging.getLogger(__name__)
-
 __all__ = [
     "OTHER_TYPE",
     "OntologyExtractor",
     "ask_again",
     "attribute_names",
-    "chunk_prompt",
     "instructions",
     "list_of",
     "one_of",
@@ -48,7 +42,7 @@ OTHER_TYPE = "Other"
 """The answer of the model for a thing that no type fits."""
 
 # Part of the cache key.  Raise it when the texts below change.
-_PROMPT_VERSION = "4"
+_PROMPT_VERSION = "5"
 
 _TASK = """\
 Extract things and relations from a chunk of a document for a knowledge graph.
@@ -189,12 +183,6 @@ def _quotable(name: str) -> str:
     return " ".join(name.translate(_DOUBLE_QUOTES).split())
 
 
-def chunk_prompt(section: str, text: str) -> str:
-    """Return a chunk below its headings. Neither can close its frame."""
-    head = f"{fenced('section', SECTION_LABEL + section)}\n" if section else ""
-    return head + fenced("chunk", text)
-
-
 def ask_again(found: Any) -> str:
     """Return the question for what is missing in *found*.
 
@@ -210,9 +198,8 @@ def ask_again(found: Any) -> str:
     )
     if not names:
         return _MISSED.format(unrelated="")
-    listed = ", ".join(f'"{name}"' for name in names)
     asked = _MISSED.format(unrelated=_UNRELATED) + DATA_RULE
-    return f"{asked}\n{fenced('names', listed)}"
+    return f"{asked}\n{listed(names)}"
 
 
 class OntologyExtractor:
@@ -249,6 +236,7 @@ class OntologyExtractor:
         self.readings = 1 + (1 if further is None else max(0, further))
         parts = [
             _PROMPT_VERSION,
+            ENDS_PROMPT,
             settings.llm_provider,
             settings.llm_model,
             str(self.readings),
@@ -263,29 +251,17 @@ class OntologyExtractor:
 
     def extract_about(self, chunk: Chunk, subject: Subject) -> Extraction:
         """Extract from *chunk*, which belongs to a document about *subject*."""
-        found = Extraction()
-        prompt = self._prompt(chunk)
-        history: list[Any] | None = None
-        for _ in range(self.readings):
-            run = self._get_agent().run_sync(
-                prompt,
-                output_type=output_form(self._settings, self._output_type),
-                instructions=self._instructions(subject),
-                message_history=history,
-            )
-            new = _to_extraction(run.output)
-            found = Extraction(
-                entities=[*found.entities, *new.entities],
-                relations=[*found.relations, *new.relations],
-            )
-            history, prompt = run.all_messages(), ask_again(found)
-        log.debug(
-            "Read %d things and %d relations in chunk %s",
-            len(found.entities),
-            len(found.relations),
-            chunk.id,
+        reader = ChunkReader(
+            agent=self._get_agent(),
+            settings=self._settings,
+            output_type=self._output_type,
+            convert=_to_extraction,
+            ask_again=ask_again,
+            readings=self.readings,
+            known=(subject.name, *subject.aliases),
+            instructions=self._instructions(subject),
         )
-        return found
+        return reader.read(chunk)
 
     def _get_agent(self) -> Agent[None, Any]:
         if self._agent is None:
@@ -304,10 +280,6 @@ class OntologyExtractor:
             subject=subject,
             values="one" if self._spec.only_values() else values,
         )
-
-    @staticmethod
-    def _prompt(chunk: Chunk) -> str:
-        return chunk_prompt(section_path(chunk.headings), chunk.text)
 
 
 def _to_extraction(output: Any) -> Extraction:

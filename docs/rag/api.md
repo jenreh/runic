@@ -35,6 +35,7 @@ def with_defaults(
     *,
     settings: RagSettings | None = None,
     ontology: Ontology | None = None,
+    chunker: Chunker | None = None,
     extractor: Extractor | None = None,
     embedder: Embedder | None = None,
     synthesizer: Synthesizer | None = None,
@@ -52,8 +53,8 @@ optional — the driverless form is the documented default:
 - `settings` — `None` calls `load_settings()` (reads the environment + `.env`).
 - `ontology` — `None` uses the file in `settings.ontology_file`, or
   `Ontology.default()` without one.
-- `extractor`, `embedder`, `synthesizer`, `questions` — replace the default adapter
-  of that name.
+- `chunker`, `extractor`, `embedder`, `synthesizer`, `questions` — replace the default
+  adapter of that name.
 - `reader` — reads the files in `ingest_document`. `None` uses `settings.reader`, which
   is [Docling](./docling.md). Docling also reads the files that `reader` does not support.
 - `subject_of` — says what a document is about, for documents that are ingested
@@ -107,9 +108,10 @@ and is Docling by default.
 | `ingest_document` | `ingest_document(path: str \| Path, *, source: str \| None = None, subject: Subject \| None = None, metadata: dict \| None = None) -> IngestionReport` | Read a file with its structure and ingest it; return the report. `source` is the path by default. |
 | `ingest_parsed` | `ingest_parsed(document: ParsedDocument, *, subject: Subject \| None = None) -> IngestionReport` | Ingest a document that your own reader has already read. |
 | `ingest_rows` | `ingest_rows(path: str \| Path, *, mapping: str \| Path) -> IngestionReport` | Ingest the tables of a CSV file or a spreadsheet without a model. Needs an ontology file. |
+| `extract_missing` | `extract_missing() -> IngestionReport` | Read the stored chunks that [have no entities yet](./ingestion.md#if-the-model-fails). The files are not needed. |
 | `remove_document` | `remove_document(source: str) -> int` | Remove a document and everything that only it supports; return the number of removed chunks. |
 | `apply_corrections` | `apply_corrections(path: str \| Path) -> CorrectionReport` | Apply the [corrections](./ontology-file.md#corrections-by-hand) of a person. Needs an ontology file. |
-| `find_gaps` | `find_gaps() -> dict[str, int]` | Count things, relations, elements and chunks without their connection. |
+| `find_gaps` | `find_gaps() -> dict[str, int]` | Count things, relations, elements and chunks without their connection, and chunks whose extraction failed. |
 | `query` | `query(q: str, *, mode: str = "auto", only: Mapping \| None = None) -> Answer` | Answer `q` using the configured retrievers; return a cited `Answer`. |
 | `retrieve` | `retrieve(q: str, *, mode: str = "auto", only: Mapping \| None = None) -> RetrievalContext` | Return the context for `q` without an answer. |
 
@@ -286,13 +288,14 @@ The full set of entities and relations extracted from one chunk.
 |---|---|---|
 | `entities` | `list[ExtractedEntity]` | Extracted entities (default empty). |
 | `relations` | `list[ExtractedRelation]` | Extracted relations (default empty). |
+| `requests` | `int` | How often the model has answered for this chunk, for the budget. An extractor that does not count leaves it at `0`. |
 
 #### `IngestionReport`
 
 `runic.rag.services.ingestion.IngestionReport`
 
-Returned by `ingest_text()` and `ingest_document()` — frozen counts of what was
-written this run.
+Returned by every `ingest_*` method and by `extract_missing()` — frozen counts of what
+was written this run.
 
 | Field | Type | Description |
 |---|---|---|
@@ -302,6 +305,11 @@ written this run.
 | `mentions` | `int` | Chunk→entity mention links created. |
 | `left_out` | `list[LeftOut]` | What was read but not written, each with `reason`, `item` and `chunk_id`. |
 | `facts` | `list[ReadFact]` | The values and relations that were written, only with an ontology file. |
+| `failed` | `list[FailedChunk]` | The chunks that the model could not read, each with `chunk_id`, `source` and `reason`. |
+| `old_version_kept` | `bool` | `True` if nothing was written, because a chunk failed and a complete old version is in the graph. |
+| `complete` | `bool` (property) | `True` if `failed` is empty. |
+
+See [If the model fails](./ingestion.md#if-the-model-fails) for what to do with failed chunks.
 
 `report.sample(24)` returns random facts, so that you can compare them with the
 document.
@@ -431,6 +439,7 @@ mentions.
 | `source` | `Field(index=True)` | Indexed origin tag. |
 | `seq` | `Field(default=0)` | Ordinal position. |
 | `embedding` | `Field(default=None, index_type="VECTOR")` | `Vector \| None`; backs the vector index. |
+| `extraction_status` | `Field(default=None)` | `done`, `failed` or `off`, see [If the model fails](./ingestion.md#if-the-model-fails). |
 | `mentions` | `Relation(relationship="MENTIONS", direction="OUTGOING", target="Entity")` | Entities this chunk mentions. |
 
 ```python
@@ -516,7 +525,7 @@ constructor to override any of them.
 
 | Port | Default adapter |
 |---|---|
-| `Chunker` | `ParagraphChunker` |
+| `Chunker` | `BlockChunker` |
 | `Extractor` | `PydanticAIExtractor` |
 | `DocumentReader` | `DoclingReader`, with `DoclingSettings` |
 | `Embedder` | `OpenAIEmbedder` |
@@ -530,13 +539,12 @@ constructor to override any of them.
 | `ChunkSearch` | `ChunkRetriever` |
 | `GraphStore` | `store.GraphStore` (exported as `GraphStoreAdapter`) |
 
-With an [ontology file](./ontology-file.md), the default chunker is `BlockChunker`, the
-default extractor is `OntologyExtractor`, and `OntologyQuestions` is the
-`QuestionReader`.
+With an [ontology file](./ontology-file.md), the default extractor is `OntologyExtractor`,
+and `OntologyQuestions` is the `QuestionReader`.
 
 ::: info
-`CrossEncoderReranker`, `OllamaEmbedder` and `SentenceTransformerEmbedder` are
-exported alternatives. Pass them to the constructor, or choose the embedder with
+`ParagraphChunker`, `CrossEncoderReranker`, `OllamaEmbedder` and
+`SentenceTransformerEmbedder` are exported alternatives. Pass them to the constructor, or choose the embedder with
 `RUNIC_RAG_EMBEDDING_PROVIDER` (`ollama` or `sentence-transformers`).
 :::
 
@@ -549,8 +557,9 @@ exported alternatives. Pass them to the constructor, or choose the embedder with
 | Exception | Base | Raised when |
 |---|---|---|
 | `RagError` | `Exception` | Base class for all `runic.rag` errors. |
-| `BudgetExceededError` | `RagError` | A cost budget (LLM calls or tokens) is exceeded. |
-| `ConfigError` | `RagError` | Configuration is missing or invalid. |
+| `BudgetExceededError` | `RagError` | A cost budget (LLM calls or tokens) or the quota of a provider is used up. |
+| `ConfigError` | `RagError` | Configuration is missing or invalid, e.g. a wrong key or an unknown model. |
+| `ExtractionError` | `RagError` | An extractor cannot read one chunk. An ingestion catches it and lists the chunk in `failed`. |
 | `ReadingError` | `RagError` | A file cannot be read. The text names the file and the reason. |
 | `OntologyError` | `RagError` | An ontology file or a table mapping is wrong. The text names every problem. |
 | `CorrectionError` | `RagError` | A file with corrections is wrong. The text names the line. |

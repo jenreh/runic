@@ -14,19 +14,19 @@ The agent is built once from :class:`~runic.rag.config.RagSettings` via
 :func:`runic.rag.adapters._llm.build_agent`; a fresh per-call structured output
 type is supplied to :meth:`~pydantic_ai.Agent.run_sync` so a single agent can
 serve any ontology. ``gleaning_passes`` (default 0) triggers extra extraction
-rounds whose results are merged, improving recall on dense chunks.
+rounds whose results are merged, improving recall on dense chunks.  How the model is
+asked and what happens when it fails is in :mod:`._read_chunk`.
 """
 
 from __future__ import annotations
 
 import enum
-import logging
 from functools import lru_cache
 from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, Field
 
-from runic.rag.adapters._llm import output_form
+from runic.rag.adapters._read_chunk import ENDS_PROMPT, ChunkReader
 from runic.rag.config import RagSettings
 from runic.rag.domain import (
     Chunk,
@@ -34,12 +34,10 @@ from runic.rag.domain import (
     ExtractedRelation,
     Extraction,
 )
-from runic.rag.text import DATA_RULE, fenced
+from runic.rag.text import DATA_RULE
 
 if TYPE_CHECKING:
     from pydantic_ai import Agent
-
-log = logging.getLogger(__name__)
 
 __all__ = ["PydanticAIExtractor"]
 
@@ -182,6 +180,7 @@ class PydanticAIExtractor:
                 str(self.readings - 1),
                 _SYSTEM_PROMPT,
                 _GLEAN_PROMPT,
+                ENDS_PROMPT,
             ]
         )
 
@@ -207,96 +206,57 @@ class PydanticAIExtractor:
         vocab = tuple(dict.fromkeys(entity_types))  # dedupe, keep order
         output_type = _cached_output_type(vocab)
 
-        entities: dict[tuple[str, str], ExtractedEntity] = {}
-        relations: dict[tuple[str, str, str], ExtractedRelation] = {}
-
-        prompt = self._user_prompt(chunk)
-        history = self._run_pass(prompt, output_type, entities, relations)
-
-        passes = self.readings - 1
-        for index in range(passes):
-            log.debug("Gleaning pass %d/%d for chunk %s", index + 1, passes, chunk.id)
-            history = self._run_pass(
-                _GLEAN_PROMPT,
-                output_type,
-                entities,
-                relations,
-                message_history=history,
-            )
-
-        result = Extraction(
-            entities=list(entities.values()),
-            relations=list(relations.values()),
+        reader = ChunkReader(
+            agent=self.agent,
+            settings=self._settings,
+            output_type=output_type,
+            convert=_to_extraction,
+            ask_again=lambda _: _GLEAN_PROMPT,
+            readings=self.readings,
         )
-        log.debug(
-            "Extracted %d entities, %d relations from chunk %s",
-            len(result.entities),
-            len(result.relations),
-            chunk.id,
+        found = reader.read(chunk)
+        # A further reading and the other half of a chunk can repeat an answer.
+        entities = {(e.name, e.type): e for e in reversed(found.entities)}
+        relations = {
+            (r.source, r.target, r.rel_type): r for r in reversed(found.relations)
+        }
+        return found.model_copy(
+            update={
+                "entities": list(entities.values())[::-1],
+                "relations": list(relations.values())[::-1],
+            }
         )
-        return result
 
-    # ── Internals ───────────────────────────────────────────────────────────
 
-    def _run_pass(
-        self,
-        prompt: str,
-        output_type: type[BaseModel],
-        entities: dict[tuple[str, str], ExtractedEntity],
-        relations: dict[tuple[str, str, str], ExtractedRelation],
-        *,
-        message_history: list[Any] | None = None,
-    ) -> list[Any]:
-        """Run one agent pass, merge results in-place, return message history."""
-        run = self.agent.run_sync(
-            prompt,
-            output_type=output_form(self._settings, output_type),
-            message_history=message_history,
-        )
-        self._merge(run.output, entities, relations)
-        return run.all_messages()
+def _to_extraction(output: Any) -> Extraction:
+    """Turn the answer of the model into the domain objects.
 
-    @staticmethod
-    def _user_prompt(chunk: Chunk) -> str:
-        """Compose the user prompt: provenance and text, fenced as data."""
-        return fenced("chunk", f"Source: {chunk.source}\n\nText:\n{chunk.text}")
-
-    @staticmethod
-    def _merge(
-        output: Any,
-        entities: dict[tuple[str, str], ExtractedEntity],
-        relations: dict[tuple[str, str, str], ExtractedRelation],
-    ) -> None:
-        """Fold one structured output into the accumulators (dedup by identity).
-
-        Robust to model omissions: ``entities``/``relations`` default to empty
-        and per-item attribute access tolerates absent optional fields.
-        """
-        for raw in getattr(output, "entities", None) or []:
-            name = str(getattr(raw, "name", "")).strip()
-            if not name:
-                continue
-            type_name = _coerce_type(getattr(raw, "type", ""))
-            key = (name, type_name)
-            if key not in entities:
-                entities[key] = ExtractedEntity(
+    Robust to model omissions: ``entities``/``relations`` default to empty and
+    per-item attribute access tolerates absent optional fields.
+    """
+    entities: list[ExtractedEntity] = []
+    for raw in getattr(output, "entities", None) or []:
+        name = str(getattr(raw, "name", "")).strip()
+        if name:
+            entities.append(
+                ExtractedEntity(
                     name=name,
-                    type=type_name,
+                    type=_coerce_type(getattr(raw, "type", "")),
                     description=str(getattr(raw, "description", "") or ""),
                 )
-
-        for raw in getattr(output, "relations", None) or []:
-            source = str(getattr(raw, "source", "")).strip()
-            target = str(getattr(raw, "target", "")).strip()
-            if not source or not target:
-                continue
-            rel_type = str(getattr(raw, "rel_type", "") or _DEFAULT_REL_TYPE)
-            key = (source, target, rel_type)
-            if key not in relations:
-                relations[key] = ExtractedRelation(
+            )
+    relations: list[ExtractedRelation] = []
+    for raw in getattr(output, "relations", None) or []:
+        source = str(getattr(raw, "source", "")).strip()
+        target = str(getattr(raw, "target", "")).strip()
+        if source and target:
+            relations.append(
+                ExtractedRelation(
                     source=source,
                     target=target,
-                    rel_type=rel_type,
+                    rel_type=str(getattr(raw, "rel_type", "") or _DEFAULT_REL_TYPE),
                     description=str(getattr(raw, "description", "") or ""),
                     confidence=float(getattr(raw, "confidence", 1.0) or 1.0),
                 )
+            )
+    return Extraction(entities=entities, relations=relations)

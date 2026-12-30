@@ -9,7 +9,8 @@ onto one canonical node — even across documents.
 
 This page covers the pipeline, the two ingest verbs (`ingest_text()` vs
 `ingest_document()`), building one graph from many documents, loading bounded
-PDF page ranges, and the cost/performance knobs that keep large runs affordable.
+PDF page ranges, what happens if the model fails, and the cost/performance knobs that
+keep large runs affordable.
 
 ---
 
@@ -21,12 +22,12 @@ everything in a single writer session.
 
 ![Text is chunked, extracted, resolved and written to the knowledge graph](../public/diagrams/ingest.svg)
 
-1. **Chunk.** The text is split into overlapping paragraphs
-   (`chunk_size` / `chunk_overlap`). Each chunk keeps its `source` tag and a
-   sequence number.
-2. **Extract.** Every chunk is sent to the LLM in parallel to extract entities
-   and relations, constrained to the [ontology](./ontologies.md)'s entity types.
-   Chunk texts are then embedded in one batched pass.
+1. **Chunk.** Short paragraphs of the same section and page are joined into chunks of
+   about `chunk_size` characters. Tables get chunks of their own. Each chunk keeps its
+   `source` tag and a sequence number.
+2. **Extract.** The chunk texts are embedded in batches. Then every chunk is sent to the
+   LLM in parallel, together with its headings, to extract entities and relations. The
+   [ontology](./ontologies.md) says which entity types are allowed.
 3. **Resolve.** Each extracted entity is mapped to a canonical key — a
    deterministic key plus vector dedup against the store — so surface variants
    ("Ada Lovelace", "Lovelace") collapse onto one node.
@@ -145,7 +146,7 @@ report = rag.ingest_parsed(document)
 To read tables without a model, use `rag.ingest_rows()`. See
 [Tables without a model](./ontology-file.md#tables-without-a-model).
 
-Both verbs return an `IngestionReport` — a frozen value object with the counts
+Every verb returns an `IngestionReport` — a frozen value object with the counts
 written this run:
 
 | Field | Meaning |
@@ -156,20 +157,90 @@ written this run:
 | `mentions` | `Chunk-[:MENTIONS]->Entity` provenance edges |
 | `left_out` | what was read but not written, with the reason |
 | `facts` | the values and relations that were written, only with an ontology file |
+| `complete` | `True` if the model has read every chunk |
+| `failed` | the chunks that the model could not read, with the reason |
+| `old_version_kept` | `True` if nothing was written, because a complete old version is in the graph |
 
 Because every write is a `MERGE`, the report counts *distinct* graph elements,
 not raw operations. Re-ingesting identical text yields identical counts and adds
 nothing to the graph.
 
 If the text of a `source`, the model or the prompt has changed, runic replaces the old
-chunks and all entities and relations that only they support. The old version stays in
-the graph if a request to a model fails. If the text is empty now, runic removes the old
-version. `rag.remove_document(source)` does the same without a new ingestion.
+chunks and all entities and relations that only they support. If the text is empty now,
+runic removes the old version. `rag.remove_document(source)` does the same without a new
+ingestion.
+
+If you use an ontology file later, ingest the same files again. The typed entities then
+replace the generic ones.
 
 ::: info
 `with_defaults(settings=...)` is the driverless form: it builds a FalkorDB
 driver on `localhost:6379` from `settings.backend`. To target a different
 backend or an existing driver, see [configuration](./configuration.md).
+:::
+
+---
+
+## If the model fails
+
+runic treats an error of the model by its kind:
+
+| Error | What runic does |
+| --- | --- |
+| A temporary error, e.g. a rate limit or a timeout | It tries again with growing waits, up to `RUNIC_RAG_EXTRACTION_RETRIES` times. If the provider asks for a wait of more than 90 seconds, the chunk fails. |
+| An answer in the wrong format | It sends the error to the model, up to three times. |
+| A chunk or an answer that is too long | It reads the chunk in two halves. |
+| A relation that names an entity which is not in the answer | It asks once more. If the entity is still missing, the relation is listed in `left_out`. |
+| A wrong key or an unknown model | It raises a `ConfigError` and stores nothing. |
+| A used up budget or quota | It makes no more calls. The remaining chunks count as failed. |
+
+A chunk that fails in the end does not stop the others. runic stores a new document with
+its structure, its embeddings and everything that the model has read. Check the report:
+
+```python
+report = rag.ingest_document("manual.pdf")
+if not report.complete:
+    for chunk in report.failed:
+        print(f"{chunk.source}, chunk {chunk.chunk_id}: {chunk.reason}")
+```
+
+Read the missing chunks later. This works without the files, because runic takes the text
+from the graph:
+
+```python
+report = rag.extract_missing()
+```
+
+- `extract_missing()` reads the missing chunks of all documents. The command
+  `python -m runic.rag extract` does the same.
+- `report.failed` then lists every chunk that is still missing.
+- If you change the version of your ontology file, ingest an incomplete document again.
+  `extract_missing()` leaves it out, because one document must not mix two versions.
+- With [corrections by hand](./ontology-file.md#corrections-by-hand), call
+  `rag.apply_corrections()` afterwards, as after each ingestion.
+
+runic never replaces a complete document with an incomplete one. If a chunk of a changed
+document fails, the old version stays and `report.old_version_kept` is `True`. Ingest the
+file again in this case. The cache holds the chunks that were read, so the model only
+gets the failed ones.
+
+Each chunk in the graph has the field `extraction_status`, which is `done`, `failed` or
+`off`. `rag.find_gaps()` counts the failed ones.
+
+If the model finds no entity in a whole document, runic logs a warning. Some small models
+cannot answer in the format that the extraction needs.
+
+### Without entities
+
+Set `RUNIC_RAG_EXTRACTION=false` to store only the structure and the embeddings. runic then
+calls no chat model during an ingestion, and the mode `auto` only searches the chunks.
+
+You can add the entities at any time with `rag.extract_missing()`. It also works while the
+setting is `false`. Set it back to `true` afterwards, so that questions use the entities.
+
+::: warning
+An ingestion without the extraction replaces a document whose text, model or ontology has
+changed. The new version then has no entities until you call `extract_missing()`.
 :::
 
 ---
@@ -284,10 +355,9 @@ rag = GraphRAG.with_defaults(settings=settings)
 **`BudgetGuard` (`max_llm_calls` / `max_tokens`).** A hard ceiling on spend.
 `with_defaults` builds **one shared** `BudgetGuard` that spans ingestion *and*
 the query path, so the caps cover the whole run rather than each component in
-isolation. The guard checks *before* each request and records usage only after a
-call succeeds (so failed calls cost nothing); exceeding a limit raises
-`BudgetExceededError`. `0` means unlimited. Tokens are a tiktoken estimate, not a
-provider's billed usage.
+isolation. The guard checks *before* each request and counts every answer of the
+model, also one in the wrong format. `0` means unlimited. Tokens are a tiktoken
+estimate, not a provider's billed usage.
 
 **Content cache (`cache_dir`).** Extractions and embeddings are memoised in a
 content-addressed cache keyed by content hash. Re-ingesting unchanged text — or
@@ -311,9 +381,11 @@ limit) — raise concurrency for speed, set a rate limit to stay under a provide
 quota.
 
 ::: warning
-A run that exceeds `max_llm_calls` or `max_tokens` raises
-`BudgetExceededError` mid-ingest. Set caps generously enough to cover the
-document, or leave them at `0` and rely on the cache to avoid repeat spend.
+If `max_llm_calls` or `max_tokens` is reached while the model reads the chunks, the
+remaining chunks [count as failed](#if-the-model-fails). If it is reached before, the
+ingestion raises `BudgetExceededError` and stores nothing. A cap can be passed by a few
+calls, because the chunks that are read at the same time still finish and the names of
+the entities found so far are embedded.
 :::
 
 The full environment-variable table (`RUNIC_RAG_*`) lives in
@@ -329,7 +401,9 @@ The full environment-variable table (`RUNIC_RAG_*`) lives in
   (`Citation.source`) and on every `MENTIONS` edge — a stable, human-readable id
   pays off when you trace an answer back to its origin.
 - **Cap cost on big PDFs.** Set `max_llm_calls` before ingesting a large
-  document so a runaway extraction fails fast instead of draining your quota.
+  document, so that the extraction stops there instead of draining your quota.
+- **Check `report.complete` after each ingestion.** If it is `False`, call
+  `rag.extract_missing()` later.
 - **Make re-ingestion cheap.** Set `RUNIC_RAG_CACHE_DIR` (or `cache_dir`) to a
   persistent path; repeated and overlapping ingests then skip the LLM and
   embedder via the content cache.

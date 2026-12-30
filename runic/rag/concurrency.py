@@ -203,6 +203,16 @@ class BudgetGuard:
             self._calls = new_calls
             self._tokens = new_tokens
 
+    def spend(self, *, llm_calls: int = 0, tokens: int = 0) -> None:
+        """Count usage that already happened, also past a limit.
+
+        For an answer that is paid for and must not be lost.  The next :meth:`check`
+        then stops further calls.
+        """
+        with self._lock:
+            self._calls += llm_calls
+            self._tokens += tokens
+
 
 class ContentCache:
     """Content-addressed cache keyed by the sha256 of arbitrary content.

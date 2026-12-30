@@ -19,7 +19,7 @@ The concept was approved on 2026-12-29 (`spec/runic-rag-structure-concept.md`). 
 | 1 | One name, "chunk", for passage and chunk | Committed, not released |
 | 2 | `DocumentReader` port and Docling adapter | Committed, not released |
 | 3 | Blocks, elements, next links and table headers | Committed, not released |
-| 4 | Extraction that survives failed chunks | Open |
+| 4 | Extraction that survives failed chunks | Committed, not released |
 | 5 | Embedding text, metadata and versions | Open |
 | 6 | Annexes and document relations | Open |
 | 7 | References inside and between documents, widening a hit | Open |

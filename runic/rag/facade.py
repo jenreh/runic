@@ -63,10 +63,6 @@ _FULLTEXT = "fulltext"
 _LOCAL = "local"
 _HIGHLEVEL = "highlevel"
 
-# Chunks for the model with an ontology file.  In the tests with three document
-# sets, 20 chunks held the answer of 169 of 181 questions, and 10 of 139.
-_TYPED_CHUNKS = 20
-
 
 class GraphRAG:
     """The public Graph-RAG facade composing ingestion and retrieval.
@@ -194,6 +190,7 @@ class GraphRAG:
         *,
         settings: RagSettings | None = None,
         ontology: Ontology | None = None,
+        chunker: Chunker | None = None,
         extractor: Extractor | None = None,
         embedder: Embedder | None = None,
         synthesizer: Synthesizer | None = None,
@@ -206,14 +203,14 @@ class GraphRAG:
         Loads settings from the environment when *settings* is ``None`` and
         builds a driver from ``settings.backend`` when *driver* is ``None``
         (FalkorDB on localhost by default, otherwise Neo4j). The default adapter
-        stack is the paragraph chunker, the pydantic-ai extractor, the OpenAI
+        stack is the block chunker, the pydantic-ai extractor, the OpenAI
         embedder, the two-stage resolver, the four retrievers (vector, fulltext,
         local, high-level), the RRF reranker, and the pydantic-ai synthesizer.
 
-        *extractor*, *embedder*, *synthesizer*, *questions* and *reader* replace the
-        default adapter of that name. With an ontology file the defaults are the block
-        chunker, the extractor for the types of the file and a model that plans
-        the questions, and *subject_of* says what a document is about.
+        *chunker*, *extractor*, *embedder*, *synthesizer*, *questions* and *reader*
+        replace the default adapter of that name. With an ontology file the defaults
+        are the extractor for the types of the file and a model that plans the
+        questions, and *subject_of* says what a document is about.
         """
         settings = settings or load_settings()
         ontology = ontology or cls._load_ontology(settings)
@@ -227,7 +224,6 @@ class GraphRAG:
             LocalRetriever,
             OntologyExtractor,
             OntologyQuestions,
-            ParagraphChunker,
             PydanticAIExtractor,
             PydanticAISynthesizer,
             RRFReranker,
@@ -236,8 +232,7 @@ class GraphRAG:
         )
 
         spec = ontology.spec
-        if settings.top_chunks is None and spec is not None:
-            settings = settings.model_copy(update={"top_chunks": _TYPED_CHUNKS})
+        chunk_size = spec.content.chunk_size if spec else settings.chunk_size
         store = cls.build_store(driver, ontology, settings)
         embedder = embedder or cls._build_embedder(settings)
         # One shared budget spans ingestion AND the query path (extraction,
@@ -255,9 +250,7 @@ class GraphRAG:
         return cls(
             store,
             ontology=ontology,
-            chunker=BlockChunker(size=spec.content.chunk_size)
-            if spec
-            else ParagraphChunker(settings),
+            chunker=chunker or BlockChunker(size=chunk_size),
             extractor=extractor
             or (
                 OntologyExtractor(settings, spec)
@@ -414,8 +407,9 @@ class GraphRAG:
         """Load and ingest the document at *path*; return the ingestion report.
 
         *source* identifies the document in the graph, by default with its path. Set
-        it for a file with a temporary name, e.g. an upload. *subject* says what the document is about, e.g. one product. *metadata*
-        holds values for the metadata fields of the ontology file.
+        it for a file with a temporary name, e.g. an upload. *subject* says what the
+        document is about, e.g. one product. *metadata* holds values for the metadata
+        fields of the ontology file.
         """
         return self._ingestion.ingest_document(
             path, source=source, subject=subject, metadata=metadata
@@ -441,6 +435,15 @@ class GraphRAG:
         if not tables:
             raise ConfigError(f"{mapping} has no table for the file {name}")
         return self._ingestion.ingest_table(path, tables)
+
+    def extract_missing(self) -> IngestionReport:
+        """Read the stored chunks that have no entities yet; return the report.
+
+        These are the chunks that failed, and those of an ingestion with the
+        extraction turned off. The files are not needed. With corrections by hand,
+        call :meth:`apply_corrections` afterwards.
+        """
+        return self._ingestion.extract_missing()
 
     def remove_document(self, source: str) -> int:
         """Remove a document and what only it supports; return its chunk count."""

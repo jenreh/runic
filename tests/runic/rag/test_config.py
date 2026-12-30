@@ -143,7 +143,7 @@ def test_a_variable_of_another_program_is_no_old_name(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("TOP_PASSAGES", "5")
-    assert RagSettings().top_chunks is None
+    assert RagSettings().top_chunks == 20
 
 
 def test_load_settings_returns_settings(monkeypatch: pytest.MonkeyPatch) -> None:

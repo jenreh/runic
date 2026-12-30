@@ -38,6 +38,7 @@ from runic.rag.config import reveal_secret
 from runic.rag.content_store import ContentWrites
 from runic.rag.correction_store import CorrectionWrites
 from runic.rag.domain import ChunkHit, EntityHit, RelationHit, ScoredKey
+from runic.rag.extraction_store import ExtractionReads
 from runic.rag.gaps import find_gaps
 from runic.rag.list_store import ListReads
 from runic.rag.ontology import Ontology
@@ -88,16 +89,23 @@ class _Writer(ContentWrites, CorrectionWrites):
         self._multi_label = multi_label
 
     def add_chunk(self, chunk_node: Any) -> None:
-        """MERGE a Chunk node by its id, updating mutable properties."""
+        """MERGE a Chunk node by its id, updating mutable properties.
+
+        A chunk whose entities are in the graph stays ``done``, because a later
+        failure does not remove them.
+        """
         embedding = chunk_node.embedding
         fields = {name: getattr(chunk_node, name, None) for name in _CHUNK_FIELDS}
         assignments = ", ".join(f"c.{name} = ${name}" for name in _CHUNK_FIELDS)
         self._session.execute(
             f"MERGE (c:Chunk {{id: $id}}) SET {assignments}, "
+            "c.extraction_status = CASE WHEN c.extraction_status = 'done' "
+            "THEN 'done' ELSE $extraction_status END, "
             f"c.embedding = CASE WHEN $vec IS NULL THEN c.embedding "
             f"ELSE {self._vector_expr} END",
             {
                 "id": chunk_node.id,
+                "extraction_status": getattr(chunk_node, "extraction_status", None),
                 "vec": list(embedding) if embedding is not None else None,
                 **fields,
             },
@@ -166,7 +174,7 @@ class _Writer(ContentWrites, CorrectionWrites):
 # ── GraphStore ─────────────────────────────────────────────────────────────────
 
 
-class GraphStore(ChunkReads, ListReads):
+class GraphStore(ChunkReads, ExtractionReads, ListReads):
     """Backend-isolating graph adapter wrapping a :class:`runic.ogm.Session`.
 
     Parameters

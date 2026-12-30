@@ -22,6 +22,8 @@ __all__ = [
     "ExtractedEntity",
     "ExtractedRelation",
     "Extraction",
+    "ExtractionStatus",
+    "FailedChunk",
     "ItemGroup",
     "LayoutItem",
     "LayoutRole",
@@ -34,6 +36,7 @@ __all__ = [
     "RetrievalContext",
     "ScoredKey",
     "Subject",
+    "UnreadDocument",
 ]
 
 
@@ -229,6 +232,35 @@ class LeftOut(_Frozen):
     chunk_id: str = ""
 
 
+class FailedChunk(_Frozen):
+    """A chunk that the model could not read, and the reason."""
+
+    chunk_id: str
+    source: str
+    reason: str
+
+
+type ExtractionStatus = Literal["done", "failed", "off"]
+"""Whether the entities of a chunk are in the graph.
+
+``failed`` means that the model could not read it, and ``off`` that the extraction was
+turned off.
+"""
+
+
+class UnreadDocument(_Frozen):
+    """A document in the graph with chunks whose entities are missing.
+
+    ``started`` is true if the entities of some of its chunks are there.
+    """
+
+    id: str
+    source: str
+    subject: Subject
+    ontology_version: str = ""
+    started: bool = False
+
+
 class ReadFact(_Frozen):
     """A value or a relation that was written, with its place in the document."""
 
@@ -243,10 +275,15 @@ class ReadFact(_Frozen):
 
 
 class Extraction(_Frozen):
-    """The full set of entities and relations extracted from one chunk."""
+    """The full set of entities and relations extracted from one chunk.
+
+    ``requests`` is how often the model has answered for it.  An extractor that does
+    not count its requests leaves it at 0.
+    """
 
     entities: list[ExtractedEntity] = Field(default_factory=list)
     relations: list[ExtractedRelation] = Field(default_factory=list)
+    requests: int = Field(default=0, exclude=True)
 
 
 # ── Retrieval-side value objects ───────────────────────────────────────────

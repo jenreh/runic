@@ -19,7 +19,7 @@ sources:
 
 | Model call | Reads | Returns | Effect |
 | --- | --- | --- | --- |
-| Extraction (with or without ontology) | Chunk text, its source, and with an ontology the section path and subject | Entities and relations | Written to the graph after the checks of the code |
+| Extraction (with or without ontology) | Chunk text, its section path, and with an ontology the subject | Entities and relations | Written to the graph after the checks of the code |
 | Embedding | Chunk texts, entity texts, questions | Vectors | Stored in the graph and the cache |
 | Theme keywords (hybrid mode) | The question | Keywords | Chooses what is searched |
 | Question planning (ontology file) | The question | Kind, types and relations from fixed lists | Chooses what is searched |
@@ -51,7 +51,7 @@ Document text is untrusted input.
 | --- | --- |
 | Answer synthesis | Context in `<context>` tags, told to treat it as data; closing tags in the text are neutralised |
 | Extraction with an ontology file | Chunk, section headings and follow-up names in tags, told to treat them as data; closing tags in them are neutralised. The subject's name (by default the document title) and aliases stand quoted on one line each in the task, declared as only a name. Code checks every fact against the file before writing |
-| Extraction without an ontology file | Source and text in `<chunk>` tags, told to treat them as data; closing tags in them are neutralised. Entity types are constrained by the output schema; names, relation types and descriptions are free |
+| Extraction without an ontology file | Chunk, section headings and the names of missing entities in tags, told to treat them as data; closing tags in them are neutralised. Entity types are constrained by the output schema; names, relation types and descriptions are free |
 | List reading | Told to treat tagged text as data; closing tags in it are neutralised |
 | Question planning | **No data rule.** Up to a limit, document titles are offered as allowed values of the answer. Types and relations come from fixed lists; search words and the value are free text |
 

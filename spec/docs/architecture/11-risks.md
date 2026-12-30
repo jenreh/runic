@@ -14,7 +14,7 @@ sources:
 | --- | --- | --- |
 | No transaction on FalkorDB and Neptune Analytics | A failed ingestion write leaves a mixed graph. A second run does not always restore what a clean ingestion would have written: entities of the old version can stay, and entity resolution can then match new names against them. | [Runtime](06-runtime.md#rag-ingestion-write-path) |
 | Question planning offers document titles to the model without a data rule | A title can try to steer what a question searches for. Not tested. | [Safety](../safety/safety.md#prompt-injection-and-data-leaks) |
-| One failed chunk rejects a whole document | Large documents are fragile until extraction status exists. | [0028](09-decisions/0028-extraction-reports-failed-chunks.md) |
+| An application ignores `report.complete` | A document can stay in the graph without the facts of its failed chunks. `find_gaps()` counts them. | [0028](09-decisions/0028-extraction-reports-failed-chunks.md) |
 | Brute-force search on five backends | Search time and memory grow with the graph. | [Portability](08-backend-portability.md#rag-search-paths) |
 | Live schema reading only on FalkorDB and RelateDB | Autogenerate on other backends produces a full create script. | [Limitations](https://runic.rehpoehler.de/en/latest/migration/limitations.html) |
 | `Docling` and torch are part of the `graphrag` extra on this branch | Larger installs, several gigabytes on Linux. | [0026](09-decisions/0026-docling-behind-document-reader.md) |

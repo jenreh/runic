@@ -129,7 +129,7 @@ the graph fills with duplicates. Derive the id from the content (and `source` +
 
 ::: warning
 A chunker that emits very large sections can hand text to the embedder that
-exceeds the embedding model's token limit. The default `ParagraphChunker`
+exceeds the embedding model's token limit. The default `BlockChunker`
 respects `chunk_size` for exactly this reason. If your strategy can produce big
 chunks, cap their size or split oversized sections further.
 :::
@@ -170,8 +170,8 @@ class BlockByBlock(HeadingChunker):
         ]
 ```
 
-`full_text` is the text of a block with its caption above it. With an ontology file, runic
-uses its `BlockChunker`, which works the same way. It joins short paragraphs of the same
+`full_text` is the text of a block with its caption above it. The default `BlockChunker`
+works the same way. It joins short paragraphs of the same
 section and page, and repeats the header of a long table.
 
 ---
@@ -483,6 +483,12 @@ The checklist that separates a drop-in port from a subtly-broken one:
   `FulltextRetriever` takes no embedder; the resolver depends on the slim
   `VectorSearcher` slice of the store, not the whole surface. Narrow ports are
   easier to fake and harder to misuse.
+- **Let the extractor say why it fails.** Raise an `ExtractionError` with the reason if it
+  cannot read one chunk. runic then stores the document without the facts of this chunk
+  and [reports it](./ingestion.md#if-the-model-fails). Raise a `BudgetExceededError` if no
+  more calls are possible, and a `ConfigError` if a person must change a setting. Every
+  other error stops the ingestion, and nothing is stored. Try temporary errors again in
+  your extractor, because runic calls it only once for each chunk.
 - **Raise typed errors.** Surface failures as `RagError` (or `ConfigError` /
   `BudgetExceededError`) and wrap provider exceptions —
   `raise RagError(...) from exc` — the way the built-in adapters do. Don't

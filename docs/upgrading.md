@@ -15,10 +15,51 @@ changes only affect `runic.rag`, except the last one.
 | An existing graph | [New indexes](#new-indexes-and-the-content-layer) and [names with digits](#names-with-digits-stay-apart) |
 | Tests or costs that depend on the prompt | [More text in the prompt](#chunks-are-searched-directly) and [the cache](#the-cache-is-filled-again) |
 | Code or settings with the word `passage` | [One name for passage and chunk](#after-0110-one-name-for-passage-and-chunk) |
+| Ingestion with `runic.rag`, above all without an ontology file | [Failed chunks and new defaults](#after-0110-failed-chunks-and-new-defaults) |
 | Graphs with documents, or a chunker of your own | [Paragraphs, tables and figures](#after-0110-paragraphs-tables-and-figures-are-nodes) |
 | Neo4j or Memgraph with `runic.rag` | [The address decides about TLS](#after-0110-the-address-decides-about-tls) |
 | `runic-rag-docling`, PDF files, or a reader of your own | [Docling is a part of runic](#after-0110-docling-is-a-part-of-runic) |
 | Two model classes with the same labels | [The class of a loaded node](#the-class-of-a-loaded-node) |
+
+## After 0.11.0: failed chunks and new defaults
+
+A chunk that the model cannot read no longer stops the ingestion of a document. See
+[If the model fails](./rag/ingestion.md#if-the-model-fails).
+
+What you have to do:
+
+- Check `report.complete` after each ingestion. Before, a failed request raised an error of
+  Pydantic AI. Now runic stores a new document without the facts of the failed chunks, and
+  `report.failed` lists them. Call `rag.extract_missing()` to read them later.
+- If you catch `BudgetExceededError` around an ingestion, check `report.complete` too. A
+  budget that is used up while the model reads the chunks is no error any more.
+- If a script calls `python -m runic.rag ingest`, expect the exit code 1 if a chunk failed.
+- If your own extractor raises an error for a single chunk, raise `ExtractionError`. Every
+  other error still stops the ingestion.
+- Ingest your documents again. The prompts for the model have changed, so runic replaces the
+  stored version of each document, even if the file has not changed.
+
+What is different without an ontology file:
+
+- runic cuts the text with the `BlockChunker`, as it already did with an ontology file.
+  `RUNIC_RAG_CHUNK_SIZE` now counts characters, and before it counted tokens. The chunks are
+  smaller, so an ingestion can need about four times as many calls of the model. To keep the
+  old chunks, pass `chunker=ParagraphChunker(settings)` to `with_defaults()`.
+- `RUNIC_RAG_CHUNK_OVERLAP` has no effect with the new chunker.
+- A question gets 20 chunks. Before, it got as many as `RUNIC_RAG_TOP_K` says, which is 10 by
+  default. Set `RUNIC_RAG_TOP_CHUNKS=10` to keep this. In Python, `top_chunks` can no longer be `None`.
+- The model sees the headings above a chunk, and it no longer sees the name of the source.
+- A relation that names an unknown entity is listed in `report.left_out`. Before, it was only
+  in the debug log.
+
+What is different everywhere:
+
+- runic tries temporary errors again, up to five times, and lets the model correct a wrong
+  format three times. Set `RUNIC_RAG_EXTRACTION_RETRIES` for the first number.
+- The budget counts every answer of the model, also a wrong one.
+- `find_gaps()` can return the new key `chunks whose extraction failed`.
+- Turn the extraction off with `RUNIC_RAG_EXTRACTION=false` if you only need the structure and
+  the embeddings.
 
 ## After 0.11.0: paragraphs, tables and figures are nodes
 

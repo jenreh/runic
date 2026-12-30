@@ -32,6 +32,8 @@ if TYPE_CHECKING:
     from runic.rag.ontology_file import Attribute, OntologyFile
 
 __all__ = [
+    "ITEM_LENGTH",
+    "UNKNOWN_END",
     "Fact",
     "FactBuilder",
     "GraphFacts",
@@ -41,7 +43,8 @@ __all__ = [
 ]
 
 _QUOTE_LENGTH = 300
-_ITEM_LENGTH = 120
+ITEM_LENGTH = 120
+UNKNOWN_END = "relation with an end that was not found"
 _OTHER = "Other"
 _YES_NO = dict.fromkeys(("yes", "true", "ja", "wahr"), True) | dict.fromkeys(
     ("no", "false", "nein", "falsch"), False
@@ -408,7 +411,7 @@ class _Document:
         sources = [relation.source_type] if relation.source_type else types.get(source)
         targets = [relation.target_type] if relation.target_type else types.get(target)
         if not sources or not targets:
-            self._leave_out("relation with an end that was not found", item, chunk)
+            self._leave_out(UNKNOWN_END, item, chunk)
             return None
         ways = {
             (a, b): way
@@ -493,7 +496,7 @@ class _Document:
 
     def _leave_out(self, reason: str, item: str, chunk: Chunk) -> bool:
         self._left_out.append(
-            LeftOut(reason=reason, item=item[:_ITEM_LENGTH], chunk_id=chunk.id)
+            LeftOut(reason=reason, item=item[:ITEM_LENGTH], chunk_id=chunk.id)
         )
         return False
 

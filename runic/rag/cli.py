@@ -1,9 +1,10 @@
 """Typer CLI for runic.rag — a thin stub over :class:`~runic.rag.facade.GraphRAG`.
 
-Three commands mirror the facade verbs, and one writes code:
+Four commands mirror the facade verbs, and one writes code:
 
 * ``bootstrap`` — create the entity types and indexes.
 * ``ingest <path> [--source]`` — ingest a document from disk.
+* ``extract`` — read the stored chunks that have no entities yet.
 * ``query <text> [--mode]`` — ask a question and print the cited answer.
 * ``generate <ontology.yaml> <target> [--check]`` — turn an ontology file into a
   package. It needs no database and no settings.
@@ -12,12 +13,15 @@ Settings are read from the environment via :func:`~runic.rag.config.load_setting
 so ``python -m runic.rag ...`` works with a local ``.env``, and
 ``RUNIC_RAG_ONTOLOGY_FILE`` names the ontology file of a project. The CLI owns no
 pipeline logic; it only parses arguments and forwards to the facade.
+
+``ingest`` and ``extract`` end with the code 1 if the model could not read a chunk.
 """
 
 from __future__ import annotations
 
 import logging
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import typer
 
@@ -26,6 +30,9 @@ from runic.rag.exceptions import OntologyError
 from runic.rag.facade import GraphRAG
 from runic.rag.generate import generate as generate_package
 from runic.rag.generate import outdated
+
+if TYPE_CHECKING:
+    from runic.rag.services import IngestionReport
 
 log = logging.getLogger(__name__)
 
@@ -60,11 +67,35 @@ def ingest(
     ),
 ) -> None:
     """Ingest a document at PATH into the knowledge graph."""
-    report = _build().ingest_document(path, source=source)
+    _show(f"Ingested {path}", _build().ingest_document(path, source=source))
+
+
+@app.command()
+def extract() -> None:
+    """Read the stored chunks that have no entities yet. The files are not needed."""
+    _show("Read the missing chunks", _build().extract_missing())
+
+
+def _show(done: str, report: IngestionReport) -> None:
+    """Print the counts, and fail if a chunk was not read."""
     typer.echo(
-        f"Ingested {path}: {report.chunks} chunks, {report.entities} entities, "
+        f"{done}: {report.chunks} chunks, {report.entities} entities, "
         f"{report.relations} relations, {report.mentions} mentions."
     )
+    if report.complete:
+        return
+    for chunk in report.failed:
+        typer.echo(
+            f"Not read: chunk {chunk.chunk_id} of {chunk.source}: {chunk.reason}",
+            err=True,
+        )
+    typer.echo(
+        "The old version of the document stays in the graph. Ingest the file again."
+        if report.old_version_kept
+        else "Read these chunks later with: python -m runic.rag extract",
+        err=True,
+    )
+    raise typer.Exit(code=1)
 
 
 @app.command()
