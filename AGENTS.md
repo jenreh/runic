@@ -71,6 +71,21 @@ agents can use them. `.claude/skills` is a symlink to that folder.
   readable labels, aligned connectors and no overlaps. Render each diagram and
   look at it before you commit it.
 
+## Specifications
+
+- Name a new file in `spec/` `NN-topic-kind.md`, for example
+  `14-rag-document-structure-concept.md`. This doesn't apply to `spec/docs/`.
+- `NN` is the next free number, so the files list in the order they were
+  created. Don't renumber existing files.
+- `topic` is lowercase words with hyphens. Leave out `runic`.
+- `kind` says what the document is: `concept` (what to build and why),
+  `implementation-plan` (steps, files to change, tests, state of the work),
+  `docs-plan` (what documentation to write) or `prompt` (instructions for a
+  coding agent).
+- Add each new file to the tables in `spec/README.md` and `spec/docs/index.md`.
+  Keep its state, such as implemented or superseded, there and not in the file
+  name.
+
 ## Commits and releases
 
 - Write Conventional Commits (`<type>(<scope>): <summary>`), because release

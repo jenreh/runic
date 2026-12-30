@@ -35,4 +35,4 @@ Services such as Azure Document Intelligence should be able to read later, so Do
 - Every user of `runic.rag` installs torch, which on Linux can be several gigabytes.
 - Own implementations of the removed ports have to be changed.
 
-Origin: ADR-026 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-026 in `spec/10-rag-concept.md` (German).

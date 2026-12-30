@@ -1,6 +1,6 @@
 # Implementation plan for the automatic document structure
 
-This file holds the state of the work and the open todos. The requirements are in [runic-rag-structure-concept.md](runic-rag-structure-concept.md), and the numbers in brackets below are the numbers of that file.
+This file holds the state of the work and the open todos. The requirements are in [14-rag-document-structure-concept.md](14-rag-document-structure-concept.md), and the numbers in brackets below are the numbers of that file.
 
 Tick a box when the code and its tests are finished. The docs have boxes of their own. Write every new decision into the section "Decisions made during the work".
 
@@ -20,7 +20,7 @@ Tick a box when the code and its tests are finished. The docs have boxes of thei
 | 3 | Blocks, elements, next links, table headers | 21 to 28, 76 | Done, committed |
 | 4 | Reliable extraction, with and without an ontology | 29 to 41, rest of 76 | Done, committed |
 | 5 | Embedding text, metadata, versions, outdated documents | 42 to 44, 55 to 57, 62, 63, 66 to 68, 70, the part of 58 to 60 that `replaces` needs | Done, committed |
-| 6 | Annexes, own relations, suggestions from an ontology | 58 to 61, 64, 65, 69 | Open |
+| 6 | Annexes, own relations, suggestions from an ontology | 58 to 61, 64, 65, 69 | Done, not committed |
 | 7 | References inside and between documents, widening | 49 to 54, 71 to 73 | Open |
 | 8 | Figures | 45 to 48 | Open |
 | 9 | The two graphs for a prompt | 74, 75 | Open |
@@ -189,6 +189,43 @@ Tick a box when the code and its tests are finished. The docs have boxes of thei
 - [x] The integration tests of `runic.rag` with Neo4j (299), Memgraph (299), RelateDB (300), ArcadeDB (299) and AGE (296, 3 skipped) on 2026-12-30. They pass.
 - [x] All checks with the embedded FalkorDB on 2026-12-30, together with the grouped settings that another session wrote in the same working tree (3,767 passed, coverage 93%), ruff, ty, the docs build, the links and the secret scan
 
+## Phase 6: annexes and own relations
+
+### Relations of every kind
+
+- [x] `relations=` on all `ingest_*` methods, and `ingest --annex-of` and `--drops` (59)
+- [x] `rag.relate_documents()`, `rag.unrelate_documents()` and the command `relate` (59)
+- [x] `amends`, `drops`, `references` and own kinds, stored in `document_relations` and on the edge with `method`, `review`, the quotes and the chunks (58, 60)
+- [x] Each change of a document finds the relations of all documents again (60)
+- [x] `annex_of` from a title such as "Annex A to Contract B" (61)
+
+### Annexes on a day
+
+- [x] A new version takes over the annexes of the old one, computed for a day (64)
+- [x] An annex and a change are outdated together with their contracts (64)
+- [x] An old contract keeps the annexes of its last valid day (64)
+
+### Suggestions from an ontology file
+
+- [x] The field `document_relation` of a relation type (65)
+- [x] Suggestions with quotes, which have no effect until they are confirmed (65)
+- [x] A rejected suggestion does not come back (65)
+
+### Questions
+
+- [x] `include_related` in `query` and `retrieve` (69)
+- [x] The context names what the documents are for each other (69)
+- [x] `rag.list_documents()` shows annexes, suggestions and rejected relations (70)
+
+### Tests, docs and checks
+
+- [x] Success criteria 7 and 9
+- [x] Docs: `versions.md` with a contract, its annexes and its new version, a diagram, `api.md`, `configuration.md`, `ingestion.md`, `retrieval.md`, `ontology-file.md`, `custom-ports.md`, `upgrading.md`
+- [x] `spec/docs/`, ADR status
+- [x] Simplify the code
+- [x] The integration tests of `runic.rag` with Neo4j (334), Memgraph (334), RelateDB (335), ArcadeDB (334) and AGE (331, 3 skipped) on 2026-12-30. They pass.
+- [x] All checks with the embedded FalkorDB on 2026-12-30 (3,912 passed, coverage 93%), ruff, ty, the docs build, the links, the examples of `versions.md`, the audit and the secret scan
+
 ## Decisions made during the work
 
 - **Phase 2 keeps the blocks as they are today.** `layout.py` joins neighbouring text of the same section and page into one block that begins with its heading. One block for each paragraph follows in phase 3, together with the chunker that joins them again (12, 23, 26). Otherwise every short paragraph would be a chunk of its own until then.
@@ -241,6 +278,17 @@ Tick a box when the code and its tests are finished. The docs have boxes of thei
 - **A store without `DocumentStore` still works.** Every question then uses all documents, and `as_of`, `include_outdated` and `replaces=` raise a `ConfigError` (66).
 - **`product`, `version`, `valid_from` and `valid_to` have an index**, as every metadata field of an ontology file has. A class of the mapper keeps the field of its base class, so a file that declares one of these names would lose its index otherwise (55).
 - **If a document is ingested again without `replaces=`, its relations stay.** A new `replaces=` takes the place of the old one (60).
+- **The property `document_relations` holds all relations of a document**, also the suggestions and the rejected ones. Questions read only this property. The edges are created from it, so an application can follow them (58, 60).
+- **Suggestions are found again after each change**, from the relations between things in the graph. So they go away with their text, and they appear when a named document arrives later. A confirmed or rejected relation stays (65).
+- **A suggestion is stored at the document that is its source.** If contract B says that C2 replaces C, the suggestion is at C2 (65).
+- **A confirmation is stored as `stated`**, and its quotes show what the text says now (65).
+- **`relations=` takes the place of the stored relations of the same kinds**, and `relate_documents()` only adds one (59).
+- **A title counts only if no confirmed `annex_of` exists.** A title that names an annex, e.g. "Annex P to Annex C to Contract A", never falls back to the contract behind it (61).
+- **If the last valid day of an old contract is not known**, a newer version of an annex counts only if it was stated for the old contract too (64).
+- **`include_related` needed no change of a port for searches.** The question leaves out all other documents by their source (69).
+- **`include_related` follows both directions.** So a question about an annex finds its contract, and a question about a document finds those that refer to it (69).
+- **The port `DocumentWriter` has changed.** `relate_document` is gone. This port was not released yet.
+- **An ontology file without the new field keeps its hash**, so nothing is ingested again (65).
 - **Runewright is changed only in a git worktree**, because another chat works in its main checkout.
 
 ## Todos for later phases
@@ -250,7 +298,8 @@ Tick a box when the code and its tests are finished. The docs have boxes of thei
 - `spec/docs/` was brought up to date after the commit of phase 3 (2026-12-29).
 - Phase 12: Runewright needs the new reserved names, including `elements`, `many_things` and `related_documents`.
 - Phase 12: Runewright needs the grouped settings, e.g. `settings.retrieval.top_k`. A prototype there imports `services.ingestion._embedded`, which is a method now. The ports have new arguments, which are `without` for `ChunkSearch` and `source` for `Writer`.
-- Phase 6: `amends`, `drops` and own kinds use the same property and edge as `replaces`. The edge has only the property `kind` so far, so `method`, the quotes and `review` follow then (52, 61, 65).
+- Phase 7: `references` from a text uses `method: text`, which `DocumentRelation.method` does not know yet. The lookup of names is in `document_relations.py`, and a reference takes the version that is valid today if several versions have the title (52).
+- Phase 12: Runewright needs the field `document_relation` in its own checks before it can propose it (65).
 - Phase 11: raise the lower bound `runic-py[graphrag]>=0.11.0` in `packages/runic-rag-docling/pyproject.toml` to the new version of runic before the last release of the add-on.
 
 ## Not checked yet
@@ -262,7 +311,8 @@ Tick a box when the code and its tests are finished. The docs have boxes of thei
 - The handling of model errors was only tested with a scripted model, never with a real provider.
 - The functions of `graspologic-native` are not tried yet (80).
 - The effect of the title in the embedding is not measured. This belongs to the evaluation in phase 11 (43).
-- Each question reads the title, the version and the relations of all documents. The time for a graph with many thousand documents is not measured.
+- Each question reads the title, the version and the relations of all documents, and each ingestion compares them. With 5,000 documents in an embedded FalkorDB, both took about 85 ms on 2026-12-30. Other databases and larger graphs are not measured.
+- The suggestions from an ontology file were only tested with a scripted model. How often a real model reads such a statement correctly is not known.
 
 ## Rules that are easy to forget
 

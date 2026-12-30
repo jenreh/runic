@@ -2,7 +2,7 @@
 type: adr
 title: "0027. Paragraphs, tables and figures become nodes"
 sources:
-  - spec/runic-rag-structure-concept.md
+  - spec/14-rag-document-structure-concept.md
 ---
 
 # 0027. Paragraphs, tables and figures become nodes
@@ -30,4 +30,4 @@ One chunk per paragraph would give too little content. A label for each kind is 
 - A search can walk from a hit to its section, chapter and document.
 - Public names with "passage" change, and existing graphs need a new ingestion.
 
-Origin: ADR-027 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-027 in `spec/10-rag-concept.md` (German).

@@ -29,4 +29,4 @@ Chunks are extracted in parallel with a thread pool. A token-bucket rate limiter
 - Parallel requests without async, and no write contention.
 - Pool size and limits are settings to tune.
 
-Origin: ADR-015 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-015 in `spec/10-rag-concept.md` (German).

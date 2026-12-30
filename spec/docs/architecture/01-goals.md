@@ -1,8 +1,8 @@
 ---
 type: goals
 sources:
-  - spec/runic_concept.md
-  - spec/runic-graph-rag-concept.md
+  - spec/01-migrate-concept.md
+  - spec/10-rag-concept.md
   - runic/ogm/driver
   - runic/rag
 ---

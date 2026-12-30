@@ -5,7 +5,7 @@ sources:
   - runic/ogm/driver
   - runic/ogm/schema
   - runic/migrate/adapters
-  - spec/runic_mulit-drive-index-and-schemamager.md
+  - spec/07-multi-backend-schema-implementation-plan.md
 ---
 
 # 0035. Put backend differences behind driver, dialect and adapter protocols

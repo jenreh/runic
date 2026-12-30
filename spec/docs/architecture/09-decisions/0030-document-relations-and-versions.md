@@ -2,7 +2,7 @@
 type: adr
 title: "0030. Relations between documents and versions"
 sources:
-  - spec/runic-rag-structure-concept.md
+  - spec/14-rag-document-structure-concept.md
 ---
 
 # 0030. Relations between documents and versions
@@ -10,7 +10,7 @@ sources:
 ## Status
 <!-- section: status -->
 
-Proposed, 2026-12-29. On branch `feature/automatic-document-structure`, `replaces` and the rules for outdated documents are implemented (phase 5 of the structure plan). The other kinds and the annexes follow in phase 6. Nothing is merged or released.
+Proposed, 2026-12-29. Implemented on branch `feature/automatic-document-structure` (phases 5 and 6 of the structure plan). Only the references that runic finds in a text without a model follow in phase 7. Nothing is merged or released.
 
 ## Context
 <!-- section: context -->
@@ -20,7 +20,7 @@ Documents have no relation to each other. A new version with the same source del
 ## Decision
 <!-- section: decision -->
 
-A `RELATED_DOCUMENT` edge with a `kind` (`replaces`, `annex_of`, `amends`, `drops`, `references`, or an own kind). A replaced version stays in the graph and is left out of answers unless asked for. When contract B replaces contract A, B takes over A's annexes, computed for a date and not stored. The relations are also stored as a property of the document, so the order of ingestion does not matter.
+A `RELATED_DOCUMENT` edge with a `kind` (`replaces`, `annex_of`, `amends`, `drops`, `references`, or an own kind). A replaced version stays in the graph and is left out of answers unless asked for. When contract B replaces contract A, B takes over A's annexes, computed for a date and not stored. The property `document_relations` of a document holds all its relations, and the edges are created from it after each change. So the order of ingestion does not matter. Questions read only the property.
 
 A single `supersedes` field would not cover annexes and references. Guessing the newest version from a number would risk hiding a valid document.
 
@@ -29,7 +29,10 @@ A single `supersedes` field would not cover annexes and references. Guessing the
 
 - Old versions stay findable and a normal question does not mix versions.
 - Someone has to say which document replaces which, and every search has to know which sources apply on a date.
-- Whether a document is valid is computed for each question from the dates and the `replaces` edges, and never stored. Removing the new version therefore makes the old one valid again.
+- Whether a document is valid, and which annexes a contract has, is computed for each question from the dates and the stored relations, and never stored. Removing the new version therefore makes the old one valid again.
+- An old contract keeps the annexes of its last valid day. If this day is not known, a newer version of an annex only counts if it was stated for the old contract too.
+- Titles such as "Annex C to Contract A" create `annex_of`, but only if exactly one document fits. `replaces` never comes from a title.
+- Every question reads the relations of all documents. In a test without a database, the rules took 29 ms for 5,000 documents.
 - A thing has one value for each attribute. `value_sources` names the document behind each value and description, so a question gets the value of a document that it may use. With `include_outdated`, only the value that was stored last is shown.
 
-Origin: ADR-030 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-030 in `spec/10-rag-concept.md` (German).

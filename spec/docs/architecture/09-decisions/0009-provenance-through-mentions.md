@@ -28,4 +28,4 @@ A chunk links to each entity it names with `MENTIONS`, and a relation records th
 - Answers can cite chunks, and extraction errors are easier to debug.
 - The graph has more edges.
 
-Origin: ADR-009 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-009 in `spec/10-rag-concept.md` (German).

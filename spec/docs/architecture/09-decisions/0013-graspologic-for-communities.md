@@ -28,4 +28,4 @@ The default community builder uses `graspologic`. The GPL packages would only be
 - The core stays under a permissive licence.
 - Its maintenance and NumPy compatibility had to be checked. That check later led to ADR 0032.
 
-Origin: ADR-013 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-013 in `spec/10-rag-concept.md` (German).

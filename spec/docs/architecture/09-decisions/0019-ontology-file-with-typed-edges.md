@@ -31,4 +31,4 @@ A YAML file names types, attributes, relations and allowed type pairs. With the 
 - Readable queries and checked edge types.
 - A new relation needs a new version of the file and a new ingestion.
 
-Origin: ADR-019 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-019 in `spec/10-rag-concept.md` (German).

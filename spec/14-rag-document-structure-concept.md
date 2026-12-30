@@ -1,7 +1,7 @@
 # Automatic document structure in runic, with Docling and an optional ontology
 
 > Status: approved on 2026-12-29, not implemented yet. This concept is also the prompt for the implementation.
-> It extends `spec/runic-graph-rag-concept.md` and replaces `spec/runic-graph-rag-docling-concept.md`. The decisions are in ADR-026 to ADR-032 of the first document.
+> It extends `spec/10-rag-concept.md` and replaces `spec/12-rag-docling-concept.md`. The decisions are in ADR-026 to ADR-032 of the first document.
 
 ## Context
 
@@ -52,7 +52,7 @@ Chosen while planning and approved with this concept:
 
 Extend `runic.rag` so that each ingested document gets a complete structure graph. Docling reads the files, behind a port that other readers can implement. Always extract entities and relations too, with the types of an ontology or with generic ones, and link them to the same chunks. If the model fails for some chunks, runic must still store the document, report the failed chunks and be able to complete them later. Add an optional step that builds communities from the entities. Build on the content layer that exists. Do not replace it.
 
-Implement the phases below, each as its own pull request. The decision records already exist. ADR-026 replaces ADR-019 to ADR-022 of `spec/runic-graph-rag-docling-concept.md`, which made Docling an optional add-on. ADR-032 replaces ADR-013 (library for communities) and the part of ADR-016 about late summaries. Set a record to `Accepted` when its phase is merged.
+Implement the phases below, each as its own pull request. The decision records already exist. ADR-026 replaces ADR-019 to ADR-022 of `spec/12-rag-docling-concept.md`, which made Docling an optional add-on. ADR-032 replaces ADR-013 (library for communities) and the part of ADR-016 about late summaries. Set a record to `Accepted` when its phase is merged.
 
 ## Words
 

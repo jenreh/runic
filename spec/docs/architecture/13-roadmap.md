@@ -1,16 +1,16 @@
 ---
 title: Roadmap
 sources:
-  - spec/runic-rag-structure-concept.md
-  - spec/runic-rag-structure-plan.md
+  - spec/14-rag-document-structure-concept.md
+  - spec/15-rag-document-structure-implementation-plan.md
 ---
 
 # Roadmap: automatic document structure
 
 > [!IMPORTANT]
-> Phases 1 to 5 are on the branch but not released. Phases 6 to 12 are planned and **do not exist in the code**. The plan file holds the current state.
+> Phases 1 to 6 are on the branch but not released. Phases 7 to 12 are planned and **do not exist in the code**. The plan file holds the current state.
 
-The concept was approved on 2026-12-29 (`spec/runic-rag-structure-concept.md`). The goal is that the graph holds what the author wrote: sections, paragraphs, tables, figures and the relations between documents.
+The concept was approved on 2026-12-29 (`spec/14-rag-document-structure-concept.md`). The goal is that the graph holds what the author wrote: sections, paragraphs, tables, figures and the relations between documents.
 
 ## Phases
 
@@ -20,8 +20,8 @@ The concept was approved on 2026-12-29 (`spec/runic-rag-structure-concept.md`). 
 | 2 | `DocumentReader` port and Docling adapter | Committed, not released |
 | 3 | Blocks, elements, next links and table headers | Committed, not released |
 | 4 | Extraction that survives failed chunks | Committed, not released |
-| 5 | Embedding text, metadata and versions | On the branch, not released |
-| 6 | Annexes and document relations | Open |
+| 5 | Embedding text, metadata and versions | Committed, not released |
+| 6 | Annexes and document relations | On the branch, not released |
 | 7 | References inside and between documents, widening a hit | Open |
 | 8 | Figures | Open |
 | 9 | Graphs for the prompt | Open |
@@ -31,7 +31,7 @@ The concept was approved on 2026-12-29 (`spec/runic-rag-structure-concept.md`). 
 
 ## Target graph model
 
-The committed content layer has documents, sections, elements, pages and chunks, with their reading order. An edge leads from a new version of a document to the old one. Cross references, the other relations between documents and communities are still planned and marked so:
+The committed content layer has documents, sections, elements, pages and chunks, with their reading order. Edges lead from a document to its older version, its contract or another related document. Cross references and communities are still planned and marked so:
 
 ```text
 ContentDocument -HAS_SECTION-> ContentSection -HAS_SECTION-> ContentSection
@@ -43,7 +43,7 @@ ContentSection -NEXT_SECTION->  ContentSection
 ContentElement -NEXT_ELEMENT->  ContentElement
 Chunk          -NEXT_CHUNK->    Chunk
 Chunk          -CROSS_REFERENCES {quote}-> ContentSection or ContentElement   (planned)
-ContentDocument -RELATED_DOCUMENT {kind}-> ContentDocument   (kind: replaces, others planned)
+ContentDocument -RELATED_DOCUMENT {kind}-> ContentDocument   (kind: replaces, annex_of, amends, drops, references or an own one)
 EntityCommunity -HAS_SUBCOMMUNITY->    EntityCommunity   (planned)
 EntityCommunity -HAS_COMMUNITY_MEMBER-> Entity   (planned)
 ```

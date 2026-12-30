@@ -1,7 +1,7 @@
 ---
 title: Risks and open checks
 sources:
-  - spec/runic-rag-structure-plan.md
+  - spec/15-rag-document-structure-implementation-plan.md
   - runic/rag
   - .github/workflows/01_ci.yml
 ---
@@ -22,7 +22,7 @@ sources:
 
 ## Not verified
 
-Recorded in `spec/runic-rag-structure-plan.md`:
+Recorded in `spec/15-rag-document-structure-implementation-plan.md`:
 
 - The tests on Neo4j, Memgraph, ArcadeDB, Apache AGE and RelateDB have not run since the rename of phase 1. CI runs FalkorDB only.
 - The effect of the changed prompt wording on answer quality is not measured.

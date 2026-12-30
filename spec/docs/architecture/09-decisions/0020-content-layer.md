@@ -31,4 +31,4 @@ Every ingestion writes `ContentDocument`, `ContentSection`, `ContentPage` and th
 - Every fact can be traced to a page. `find_gaps()` checks this.
 - The graph has more nodes, and older graphs need a new ingestion.
 
-Origin: ADR-020 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-020 in `spec/10-rag-concept.md` (German).

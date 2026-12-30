@@ -2,7 +2,7 @@
 type: adr
 title: "0029. Embed the title and the chapter path with each chunk"
 sources:
-  - spec/runic-rag-structure-concept.md
+  - spec/14-rag-document-structure-concept.md
 ---
 
 # 0029. Embed the title and the chapter path with each chunk
@@ -30,4 +30,4 @@ The embedded text is title, chapter path and chunk. The stored `text` stays the 
 - Chunks from similar documents should be easier to tell apart. The evaluation has not shown this yet.
 - A new title needs new embeddings.
 
-Origin: ADR-029 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-029 in `spec/10-rag-concept.md` (German).

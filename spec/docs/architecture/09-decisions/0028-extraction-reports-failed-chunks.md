@@ -2,7 +2,7 @@
 type: adr
 title: "0028. Extraction always runs and reports failed chunks"
 sources:
-  - spec/runic-rag-structure-concept.md
+  - spec/14-rag-document-structure-concept.md
 ---
 
 # 0028. Extraction always runs and reports failed chunks
@@ -30,4 +30,4 @@ Entities and relations are always extracted. Temporary errors are retried and wr
 - A failed answer costs money too, so the budget counts it. The limit can be passed by the calls that run at the same time.
 - An incomplete document whose ontology version has changed needs a new ingestion, because one document must not mix two versions.
 
-Origin: ADR-028 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-028 in `spec/10-rag-concept.md` (German).

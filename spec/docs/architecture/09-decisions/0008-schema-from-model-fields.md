@@ -29,4 +29,4 @@ Indexes and constraints are declared with `Field(...)` on the model. Development
 - The model is the single source of the schema.
 - The vector dimension must be corrected once after `baseline`, because the model holds a placeholder of `0`.
 
-Origin: ADR-008 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-008 in `spec/10-rag-concept.md` (German).

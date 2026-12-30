@@ -2,7 +2,7 @@
 type: adr
 title: "0032. Build communities as a separate step with graspologic-native"
 sources:
-  - spec/runic-rag-structure-concept.md
+  - spec/14-rag-document-structure-concept.md
 ---
 
 # 0032. Build communities as a separate step with `graspologic-native`
@@ -29,4 +29,4 @@ Questions about a whole collection need summaries. `graspologic` cannot be insta
 - After new documents the communities are out of date until the step runs again.
 - The functions of `graspologic-native` are not tried yet.
 
-Origin: ADR-032 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-032 in `spec/10-rag-concept.md` (German).

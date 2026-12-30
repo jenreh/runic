@@ -28,4 +28,4 @@ One declared edge, `RELATES_TO`, carries `rel_type`, `description` and `confiden
 - New relation types need no schema change, and writing the same relation twice is harmless.
 - Queries cannot filter by edge label. Frequent types would have to be promoted to their own relation.
 
-Origin: ADR-007 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-007 in `spec/10-rag-concept.md` (German).

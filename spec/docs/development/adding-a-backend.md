@@ -10,7 +10,7 @@ sources:
 
 # Adding a backend
 
-The order follows the layers in [backend portability](../architecture/08-backend-portability.md). RelateDB was added this way; `spec/runic_relate_db.md` is a worked example.
+The order follows the layers in [backend portability](../architecture/08-backend-portability.md). RelateDB was added this way; `spec/13-relatedb-backend-prompt.md` is a worked example.
 
 ## Steps
 

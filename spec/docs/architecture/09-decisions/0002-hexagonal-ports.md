@@ -30,4 +30,4 @@ The core depends only on `typing.Protocol` ports. Adapters connect Pydantic AI, 
 - Adapters can be tested alone, and a new strategy needs no change to the core.
 - More files and indirection, which raises the entry barrier for occasional contributors.
 
-Origin: ADR-002 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-002 in `spec/10-rag-concept.md` (German).

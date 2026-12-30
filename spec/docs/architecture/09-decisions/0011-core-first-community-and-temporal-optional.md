@@ -28,4 +28,4 @@ The core is hybrid extraction and hybrid retrieval (phases 1 and 2). Community s
 - A smaller and cheaper core with clear extension points.
 - Questions about a whole corpus are not covered yet. [ADR 0032](0032-communities-as-own-step.md) plans them.
 
-Origin: ADR-011 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-011 in `spec/10-rag-concept.md` (German).

@@ -1,6 +1,6 @@
 # runic-graph-rag — Konzept & Implementierungsplan
 
-> Status: Draft v4 (ADR-Anhang) · Zielprojekt: `jenreh/runic` · Ablageort: `spec/runic-graph-rag-concept.md`
+> Status: Draft v4 (ADR-Anhang) · Zielprojekt: `jenreh/runic` · Ablageort: `spec/10-rag-concept.md`
 > Eine schlanke, wiederverwendbare Graph-RAG-Erweiterung auf Basis von `runic.ogm` + `runic.migrate`.
 
 ---
@@ -365,7 +365,7 @@ Phase 0 + 1 als ein erstes Inkrement schneiden: Paketgerüst, Ports, OGM-Modelle
 
 ## Anhang A — Architecture Decision Records (ADRs)
 
-Begründung aller substanziellen Entscheidungen dieses Dokuments. Format: Nygard-/MADR-Stil (Status, Kontext, Entscheidung, verworfene Alternativen, Konsequenzen). Datum 2026-06-21 für ADR-001 bis ADR-018 und 2026-12-26 für ADR-019 bis ADR-025, Decider: `jenreh`, Status `Accepted` sofern nicht anders vermerkt. ADR-019 bis ADR-025 haben den Status `Proposed`, bis der Branch `feature/rag-ontology-graph` übernommen ist. ADR-026 bis ADR-032 stammen vom 2026-12-29 und haben den Status `Proposed`, bis die jeweilige Phase aus `spec/runic-rag-structure-concept.md` übernommen ist. Bis dahin gelten die älteren ADRs, die sie ersetzen.
+Begründung aller substanziellen Entscheidungen dieses Dokuments. Format: Nygard-/MADR-Stil (Status, Kontext, Entscheidung, verworfene Alternativen, Konsequenzen). Datum 2026-06-21 für ADR-001 bis ADR-018 und 2026-12-26 für ADR-019 bis ADR-025, Decider: `jenreh`, Status `Accepted` sofern nicht anders vermerkt. ADR-019 bis ADR-025 haben den Status `Proposed`, bis der Branch `feature/rag-ontology-graph` übernommen ist. ADR-026 bis ADR-032 stammen vom 2026-12-29 und haben den Status `Proposed`, bis die jeweilige Phase aus `spec/14-rag-document-structure-concept.md` übernommen ist. Bis dahin gelten die älteren ADRs, die sie ersetzen.
 
 | ADR | Entscheidung | Betrifft |
 |---|---|---|

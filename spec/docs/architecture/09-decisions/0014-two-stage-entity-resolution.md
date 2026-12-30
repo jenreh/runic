@@ -30,4 +30,4 @@ First a deterministic key from the normalised name. Then vector matching, which 
 - runic provides the hook for the model judge but ships no implementation, so the grey band is not merged.
 - Names with digits only merge if they differ in signs or spaces. Two model numbers have nearly equal embeddings.
 
-Origin: ADR-014 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-014 in `spec/10-rag-concept.md` (German).

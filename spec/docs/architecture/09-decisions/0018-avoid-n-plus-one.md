@@ -28,4 +28,4 @@ Retrieval reads are batched and the hop depth is limited (setting `max_hops`, de
 - The number of queries is predictable. The store uses `IN $keys` queries and bounded paths.
 - A developer has to declare which relations each read needs.
 
-Origin: ADR-018 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-018 in `spec/10-rag-concept.md` (German).

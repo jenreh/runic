@@ -28,4 +28,4 @@ Entity types are a fixed set: polymorphic node labels, and an enum that constrai
 - Clean entity labels and flexible relations without a migration.
 - Retrieval has to treat the two differently: a label on one side, a property on the other.
 
-Origin: ADR-006 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-006 in `spec/10-rag-concept.md` (German).

@@ -33,4 +33,4 @@ A fork would duplicate persistence and schema handling. A LlamaIndex adapter wou
 - Fewer framework and cloud dependencies.
 - The feature set depends on the maturity of the mapper. Where it lacks a primitive, such as nearest-neighbour search, the store uses raw Cypher.
 
-Origin: ADR-001 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-001 in `spec/10-rag-concept.md` (German).

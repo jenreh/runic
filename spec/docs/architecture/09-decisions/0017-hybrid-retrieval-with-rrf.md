@@ -29,4 +29,4 @@ Vector, fulltext and theme retrievers are combined, and `RRFReranker` fuses thei
 - Better recall without community cost, and each retriever can be tested alone.
 - Fusion adds complexity. [ADR 0021](0021-search-chunks-in-every-mode.md) adds chunk search in every mode.
 
-Origin: ADR-017 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-017 in `spec/10-rag-concept.md` (German).

@@ -28,4 +28,4 @@ The mapper offers `Session` and `AsyncSession`. The RAG layer should support sev
 - One code path and a simpler mental model.
 - Throughput comes from a thread pool ([ADR 0015](0015-thread-pool-and-rate-limiter.md)) instead of `asyncio.gather`.
 
-Origin: ADR-004 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-004 in `spec/10-rag-concept.md` (German).

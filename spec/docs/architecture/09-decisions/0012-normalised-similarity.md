@@ -28,4 +28,4 @@ The store returns a normalised similarity between 0 and 1. A FalkorDB distance i
 - The resolution threshold does not depend on the backend.
 - Each backend with a native search needs a verified conversion and index naming.
 
-Origin: ADR-012 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-012 in `spec/10-rag-concept.md` (German).

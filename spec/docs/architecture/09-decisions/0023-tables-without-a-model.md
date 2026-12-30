@@ -28,4 +28,4 @@ A second YAML file says what each column means, and code reads the rows. Values 
 - Thousands of rows need no model call.
 - Someone has to write the mapping once.
 
-Origin: ADR-023 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-023 in `spec/10-rag-concept.md` (German).

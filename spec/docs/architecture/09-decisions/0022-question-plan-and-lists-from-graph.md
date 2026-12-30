@@ -31,4 +31,4 @@ The model only plans and selects; code collects, compares and counts. It runs wi
 - The stated count always equals the length of the list.
 - A list takes several model calls.
 
-Origin: ADR-022 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-022 in `spec/10-rag-concept.md` (German).

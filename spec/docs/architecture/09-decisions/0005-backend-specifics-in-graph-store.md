@@ -30,4 +30,4 @@ Backend specifics live only in the `GraphStore` adapter. Services, domain object
 - Each backend with native search needs a small raw-Cypher path that must be tested.
 - Backends without a native entry search by brute force in Python (see [backend portability](../08-backend-portability.md)).
 
-Origin: ADR-005 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-005 in `spec/10-rag-concept.md` (German).

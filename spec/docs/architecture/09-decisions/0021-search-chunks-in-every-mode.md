@@ -30,4 +30,4 @@ Every mode searches chunks by meaning and by words and fuses the results with RR
 - Simple questions need no complete graph.
 - The context is longer, and answers can differ from 0.8.0.
 
-Origin: ADR-021 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-021 in `spec/10-rag-concept.md` (German).

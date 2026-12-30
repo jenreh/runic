@@ -3,7 +3,7 @@ type: adr
 title: "0034. Stamp after success, snapshot where possible"
 sources:
   - runic/migrate/context.py
-  - spec/runic_concept.md
+  - spec/01-migrate-concept.md
 ---
 
 # 0034. Stamp after success, snapshot where possible

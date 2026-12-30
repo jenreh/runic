@@ -29,4 +29,4 @@ Classes created at runtime from the file are unknown to the editor and the type 
 - Own queries can use typed classes.
 - The generator must run after each change to the file.
 
-Origin: ADR-025 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-025 in `spec/10-rag-concept.md` (German).

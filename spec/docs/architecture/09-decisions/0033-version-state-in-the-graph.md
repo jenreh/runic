@@ -3,7 +3,7 @@ type: adr
 title: "0033. Keep the migration version in the graph"
 sources:
   - runic/migrate/adapters
-  - spec/runic_concept.md
+  - spec/01-migrate-concept.md
 ---
 
 # 0033. Keep the migration version in the graph

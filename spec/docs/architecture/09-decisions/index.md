@@ -1,13 +1,13 @@
 ---
 title: Decisions
 sources:
-  - spec/runic-graph-rag-concept.md
-  - spec/runic_concept.md
+  - spec/10-rag-concept.md
+  - spec/01-migrate-concept.md
 ---
 
 # Decisions
 
-One record per decision. Records 0001 to 0032 are English summaries of the decisions in `spec/runic-graph-rag-concept.md` and keep its numbers, because code comments refer to them. Records 0033 to 0035 record decisions from the migration and mapper specifications.
+One record per decision. Records 0001 to 0032 are English summaries of the decisions in `spec/10-rag-concept.md` and keep its numbers, because code comments refer to them. Records 0033 to 0035 record decisions from the migration and mapper specifications.
 
 Status follows the code. A decision whose phase is not merged stays Proposed, and the older decision it would replace still applies.
 
@@ -42,8 +42,8 @@ Status follows the code. A decision whose phase is not merged stays Proposed, an
 | [0027](0027-elements-as-nodes.md) | Paragraphs, tables and figures become nodes | Proposed, on branch |
 | [0028](0028-extraction-reports-failed-chunks.md) | Extraction always runs and reports failed chunks | Proposed, on branch |
 | [0029](0029-title-and-headings-in-embedding.md) | Embed the title and the chapter path with each chunk | Proposed, on branch |
-| [0030](0030-document-relations-and-versions.md) | Relations between documents and versions | Proposed, partly on branch |
-| [0031](0031-ontology-only-suggests-document-relations.md) | An ontology only suggests document relations | Proposed, not implemented |
+| [0030](0030-document-relations-and-versions.md) | Relations between documents and versions | Proposed, on branch |
+| [0031](0031-ontology-only-suggests-document-relations.md) | An ontology only suggests document relations | Proposed, on branch |
 | [0032](0032-communities-as-own-step.md) | Build communities as a separate step with `graspologic-native` | Proposed, not implemented |
 | [0033](0033-version-state-in-the-graph.md) | Keep the migration version in the graph | Accepted |
 | [0034](0034-stamp-after-success.md) | Stamp after success, snapshot where possible | Accepted |

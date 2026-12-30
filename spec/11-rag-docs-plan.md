@@ -1,6 +1,6 @@
 # runic.rag — Documentation Concept
 
-> Status: Plan v1 · Companion to [`spec/runic-graph-rag-concept.md`](./runic-graph-rag-concept.md)
+> Status: Plan v1 · Companion to [`spec/10-rag-concept.md`](./10-rag-concept.md)
 > Editorial plan for the new **Graph-RAG** docs section (VitePress, under `docs/rag/`).
 
 This document is the editor-in-chief's merged plan for documenting `runic.rag`.
@@ -244,6 +244,6 @@ page) and the same eight items.
 - Examples: `/Users/jens/Workspace/projekte/runic/examples/rag/01_quickstart.py` … `05_hybrid_retrieval.py`, `/Users/jens/Workspace/projekte/runic/examples/rag/README.md`.
 - API surface: `/Users/jens/Workspace/projekte/runic/runic/rag/{__init__,facade,config,ontology,domain,models,ports,cli,exceptions,store}.py`, `/Users/jens/Workspace/projekte/runic/runic/rag/services/{ingestion,retrieval}.py`.
 - deepeval pattern: `/Users/jens/Workspace/projekte/runic/tests/evals/{README.md,claude_cli_model.py,metrics.py}`.
-- Concept source (German; §2 framework table): `/Users/jens/Workspace/projekte/runic/spec/runic-graph-rag-concept.md`.
+- Concept source (German; §2 framework table): `/Users/jens/Workspace/projekte/runic/spec/10-rag-concept.md`.
 - Schema gotcha: `/Users/jens/Workspace/projekte/runic/docs/migration/schema.md` (line 68).
 - Menu wiring: `/Users/jens/Workspace/projekte/runic/docs/.vitepress/config.mts`, `/Users/jens/Workspace/projekte/runic/docs/index.md`; confirm/add Mermaid in `/Users/jens/Workspace/projekte/runic/docs/package.json`.

@@ -28,4 +28,4 @@ A `BudgetGuard` enforces hard limits on calls and tokens. Extra extraction passe
 - Cheap defaults, thorough runs on request, hard upper limits.
 - The cache stores results on disk (see [safety](../../safety/safety.md)).
 
-Origin: ADR-016 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-016 in `spec/10-rag-concept.md` (German).

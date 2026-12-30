@@ -29,4 +29,4 @@ Corrections are lines in a JSONL file. They are applied after every ingestion an
 - Corrections can be versioned and undone.
 - The file must be applied after each ingestion.
 
-Origin: ADR-024 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-024 in `spec/10-rag-concept.md` (German).

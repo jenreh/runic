@@ -53,15 +53,15 @@ These pages were derived from the files in `spec/` and checked against the code.
 
 | File in `spec/` | State | Covered in |
 | --- | --- | --- |
-| `runic_concept.md` | Migration framework concept, implemented | [Goals](architecture/01-goals.md), [runtime](architecture/06-runtime.md), decisions [0033](architecture/09-decisions/0033-version-state-in-the-graph.md) and [0034](architecture/09-decisions/0034-stamp-after-success.md) |
-| `runic_phase_0.md`, `_1`, `_3`, `_4` | Build instructions for the migration phases, historical | No page |
-| `runic_orm_implementation_plan.md` | Mapper plan, partly outdated (names one backend and no query builder) | [Building blocks](architecture/05-building-blocks.md) |
-| `runic_mulit-drive-index-and-schemamager.md` | Index adapters for several backends, implemented | [Portability](architecture/08-backend-portability.md), [0035](architecture/09-decisions/0035-backend-differences-behind-protocols.md) |
-| `runic_unify-schema-inspection.md` | Implemented for FalkorDB, Neo4j, Memgraph and RelateDB | [Risks](architecture/11-risks.md) |
-| `runic_refactor-test-suite.md` | Implemented | [Testing](development/testing.md) |
-| `runic_relate_db.md` | RelateDB backend, implemented | [Portability](architecture/08-backend-portability.md), [adding a backend](development/adding-a-backend.md) |
-| `runic-graph-rag-concept.md` | RAG concept and decisions; core phases implemented, community and temporal parts not | [Decisions](architecture/09-decisions/index.md) |
-| `runic-graph-rag-docling-concept.md` | Superseded by [0026](architecture/09-decisions/0026-docling-behind-document-reader.md) | No page |
-| `runic-graph-rag-docs-concept.md` | Plan for the RAG user pages, partly outdated | No page |
-| `runic-rag-structure-concept.md` | Approved; phases 1 and 2 implemented | [Roadmap](architecture/13-roadmap.md) |
-| `runic-rag-structure-plan.md` | State of the phases | [Roadmap](architecture/13-roadmap.md), [risks](architecture/11-risks.md) |
+| `01-migrate-concept.md` | Migration framework concept, implemented | [Goals](architecture/01-goals.md), [runtime](architecture/06-runtime.md), decisions [0033](architecture/09-decisions/0033-version-state-in-the-graph.md) and [0034](architecture/09-decisions/0034-stamp-after-success.md) |
+| `02-migrate-phase0-runner-prompt.md`, `03-migrate-phase1-revision-graph-prompt.md`, `04-migrate-phase3-testing-rollback-prompt.md`, `05-migrate-phase4-autogenerate-merge-prompt.md` | Build instructions for the migration phases, historical | No page |
+| `06-ogm-implementation-plan.md` | Mapper plan, partly outdated (names one backend and no query builder) | [Building blocks](architecture/05-building-blocks.md) |
+| `07-multi-backend-schema-implementation-plan.md` | Index adapters for several backends, implemented | [Portability](architecture/08-backend-portability.md), [0035](architecture/09-decisions/0035-backend-differences-behind-protocols.md) |
+| `08-test-suite-refactor-implementation-plan.md` | Implemented | [Testing](development/testing.md) |
+| `09-schema-inspection-implementation-plan.md` | Implemented for FalkorDB, Neo4j, Memgraph and RelateDB | [Risks](architecture/11-risks.md) |
+| `10-rag-concept.md` | RAG concept and decisions; core phases implemented, community and temporal parts not | [Decisions](architecture/09-decisions/index.md) |
+| `11-rag-docs-plan.md` | Plan for the RAG user pages, partly outdated | No page |
+| `12-rag-docling-concept.md` | Superseded by [0026](architecture/09-decisions/0026-docling-behind-document-reader.md) | No page |
+| `13-relatedb-backend-prompt.md` | RelateDB backend, implemented | [Portability](architecture/08-backend-portability.md), [adding a backend](development/adding-a-backend.md) |
+| `14-rag-document-structure-concept.md` | Approved; phases 1 and 2 implemented | [Roadmap](architecture/13-roadmap.md) |
+| `15-rag-document-structure-implementation-plan.md` | State of the phases | [Roadmap](architecture/13-roadmap.md), [risks](architecture/11-risks.md) |

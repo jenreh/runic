@@ -28,4 +28,4 @@ Extraction and synthesis use a Pydantic AI `Agent`. runic has no model layer of 
 - Validated structured output, with enums carrying the type constraint of ADR 0006.
 - Coupled to the stability of the Pydantic AI API.
 
-Origin: ADR-010 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-010 in `spec/10-rag-concept.md` (German).

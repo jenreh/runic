@@ -28,4 +28,4 @@ An `IngestionService` (commands) and a `RetrievalService` (queries) instead of o
 - Each side can be tested and tuned alone.
 - The facade has slightly more wiring.
 
-Origin: ADR-003 in `spec/runic-graph-rag-concept.md` (German).
+Origin: ADR-003 in `spec/10-rag-concept.md` (German).
