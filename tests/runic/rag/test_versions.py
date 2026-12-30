@@ -581,6 +581,20 @@ def test_a_list_can_be_limited_to_one_version(build: Build) -> None:
     assert reader.documents == ["PS-7, version 1", "PS-7, version 2"]
 
 
+def test_a_list_can_cover_what_belongs_to_a_document(build: Build) -> None:
+    rag = build(typed=True, reader=_Reader(types=["Room"]))
+    _two_versions(rag)
+    annex = [DocumentRelation(kind="annex_of", target="v1.pdf")]
+    rag.ingest_parsed(
+        _manual("c.pdf", "P-3 stands in hall 7.", "Plan"), relations=annex
+    )
+    rag.ingest_parsed(_manual("x.pdf", "P-3 stands in hall 9.", "Other"))
+    only, new = {"source": "v2.pdf"}, ["PS-7, version 2"]
+    assert _listed(rag, only=only) == [("hall 9", new)]
+    found = _listed(rag, only=only, include_related=True)
+    assert found == [("hall 7", ["Plan"]), ("hall 9", new)]
+
+
 def test_only_valid_documents_can_be_the_answer(build: Build) -> None:
     rag = build(typed=True, reader=_Reader(wants_documents=True))
     _two_versions(rag)

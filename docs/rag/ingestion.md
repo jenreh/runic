@@ -60,6 +60,9 @@ these nodes and leads to the next chunk through `NEXT_CHUNK`. A search uses thes
 show the text around a hit. See [What is stored](./ontology-file.md#what-is-stored) for all
 nodes and edges.
 
+If a text refers to another part of its document, e.g. "see section 4.2", the chunk leads to this
+part through `CROSS_REFERENCES`.
+
 ![A document has sections and pages, a section has elements, elements have chunks, chunks mention entities and entities relate to each other](../public/diagrams/rag-graph-model.svg)
 
 The `MENTIONS` edge is the provenance backbone: it records which chunk (and
@@ -113,7 +116,7 @@ report = rag.ingest_document("/tmp/upload-7f3a.pdf", source="whitepaper.pdf")
 
 `source` identifies the document. If you ingest a changed text with the same `source`, runic
 deletes the old text. To keep the old version, give the new one a `source` of its own and
-state what it replaces. See [Versions of documents](./versions.md).
+state what it replaces. See [Versions and relations of documents](./versions.md).
 
 [Reading documents](./docling.md) lists the file types and the settings.
 
@@ -128,8 +131,8 @@ report = rag.ingest_document(
 )
 ```
 
-[Versions of documents](./versions.md#values-without-an-ontology-file) lists the names that
-every document can have. An [ontology file](./ontology-file.md#metadata) can add others, e.g.
+Every document can have [some of these values](./versions.md#values-without-an-ontology-file)
+without an ontology file. An [ontology file](./ontology-file.md#metadata) can add others, e.g.
 the customer. With an ontology file you can also pass `subject`, which says what the
 document is about.
 
@@ -174,7 +177,7 @@ written this run:
 | `complete` | `True` if the model has read every chunk |
 | `failed` | the chunks that the model could not read, with the reason |
 | `old_version_kept` | `True` if nothing was written, because a complete old version is in the graph |
-| `missing_documents` | documents that this one [replaces](./versions.md) and that are not in the graph yet |
+| `missing_documents` | documents that this one names in a [relation](./versions.md#state-other-relations) or in its [text](./versions.md#references-that-runic-finds-in-the-text) and that are not in the graph yet |
 
 Because every write is a `MERGE`, the report counts *distinct* graph elements,
 not raw operations. Re-ingesting identical text yields identical counts and adds

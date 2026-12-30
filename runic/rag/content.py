@@ -17,12 +17,21 @@ from datetime import UTC, datetime
 from itertools import accumulate
 from typing import TYPE_CHECKING, Any, Literal
 
+from runic.rag.cross_references import add_cross_references
+from runic.rag.references import caption_number, heading_number
 from runic.rag.text import flat
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from runic.rag.domain import Block, Chunk, ParsedDocument, Subject
+    from runic.rag.domain import (
+        Block,
+        Chunk,
+        DocumentName,
+        LeftOut,
+        ParsedDocument,
+        Subject,
+    )
 
 __all__ = [
     "HEADING_NUMBER",
@@ -44,7 +53,7 @@ SECTION_SEPARATOR = " > "
 
 HEADING_NUMBER = re.compile(r"(\d+(?:\.\d+)*)\.?\s+\S")
 
-STRUCTURE_VERSION = "1"
+STRUCTURE_VERSION = "2"
 """Raise this if the same document leads to other nodes, edges or chunk texts.
 
 It is part of the hash of a document, so its next ingestion replaces the old graph.
@@ -63,7 +72,10 @@ class ContentLayer:
     """The rows of one document.
 
     ``edges`` maps ``(source label, edge type, target label)`` to rows with the
-    ids of both ends.
+    ids of both ends and the properties of the edge.
+
+    ``names`` holds the names of other documents in the text, and ``left_out`` the
+    references that lead to no part of this one.
     """
 
     document: Row
@@ -72,11 +84,16 @@ class ContentLayer:
     elements: list[Row] = field(default_factory=list)
     pages: list[Row] = field(default_factory=list)
     edges: dict[tuple[str, str, str], list[Row]] = field(default_factory=dict)
+    names: list[DocumentName] = field(default_factory=list)
+    left_out: list[LeftOut] = field(default_factory=list)
 
-    def link(self, source: Ref, edge: str, target: Ref) -> None:
-        """Add an edge between two nodes, each given as ``(label, id)``."""
+    def link(self, source: Ref, edge: str, target: Ref, **properties: Any) -> None:
+        """Add an edge between two nodes, each given as ``(label, id)``.
+
+        All edges of one kind have the same *properties*.
+        """
         rows = self.edges.setdefault((source[0], edge, target[0]), [])
-        rows.append({"a": source[1], "b": target[1]})
+        rows.append({"a": source[1], "b": target[1], **properties})
 
 
 def document_id(source: str) -> str:
@@ -249,6 +266,8 @@ def build_content(
     outline = _Outline(layer)
     places = _add_elements(layer, outline, document.blocks)
     _add_chunks(layer, outline, document.blocks, places)
+    _add_chapters(layer)
+    add_cross_references(layer)
     return layer
 
 
@@ -301,10 +320,12 @@ class _Outline:
     def _add(self, parent: _Section, path: tuple[str, ...]) -> _Section:
         document, sections = self._layer.document, self._layer.sections
         section = _Section(("ContentSection", f"{document['id']}-s{len(sections)}"))
+        part = heading_number(path[-1])
         sections.append(
             {
                 "id": section.node[1],
                 "title": path[-1],
+                "number": part[1] if part else None,
                 "path": section_path(path),
                 "level": len(path),
                 "seq": len(sections),
@@ -348,6 +369,7 @@ def _add_elements(
                 "kind": block.kind,
                 "text": block.text,
                 "caption": block.caption,
+                "number": caption_number(block.kind, block.caption),
                 "page": block.page,
                 "bbox": list(block.bbox) if block.bbox else None,
                 "seq": number,
@@ -382,3 +404,21 @@ def _add_chunks(
             layer.link(place, "HAS_CHUNK", node)
         if previous is not None:
             layer.link(("Chunk", previous.id), "NEXT_CHUNK", node)
+
+
+def _add_chapters(layer: ContentLayer) -> None:
+    """Store on each section which chapter it belongs to.
+
+    A single top heading with the whole document below it is no chapter, but its
+    children are.
+    """
+    top = [row for row in layer.sections if row["level"] == 1]
+    level = 2 if len(top) == 1 else 1
+    edge = ("ContentSection", "HAS_SECTION", "ContentSection")
+    above = {row["b"]: row["a"] for row in layer.edges.get(edge, [])}
+    chapters: dict[str, str] = {}
+    for row in layer.sections:
+        # A section comes after the one above it.
+        is_inside = row["level"] > level
+        chapters[row["id"]] = chapters[above[row["id"]]] if is_inside else row["id"]
+        row["chapter_id"] = chapters[row["id"]]

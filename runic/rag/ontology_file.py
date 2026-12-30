@@ -56,6 +56,7 @@ _RUNIC_FIELDS = frozenset(
         "created_at",
         "described_by",
         "description",
+        "document_names",
         "document_relations",
         "documents",
         "elements",
@@ -80,6 +81,8 @@ _RUNIC_FIELDS = frozenset(
         "previous",
         "following",
         "quotes",
+        "referenced_elements",
+        "referenced_sections",
         "rel_type",
         "related",
         "related_documents",
@@ -220,7 +223,11 @@ class EntityType(_Strict):
 
 
 class RelationType(_Strict):
-    """A type of relation and the pairs of types that it may connect."""
+    """A type of relation and the pairs of types that it may connect.
+
+    ``document_relation`` says that the relation is also one between the documents with
+    the names of its two ends, e.g. ``annex_of`` if its source is an annex of its target.
+    """
 
     id: str
     name: str
@@ -228,6 +235,10 @@ class RelationType(_Strict):
     pairs: list[tuple[str, str]] = Field(min_length=1)
     definition: str
     attributes: list[Attribute] = Field(default_factory=list)
+    # An empty field is not part of the hash, so the hash of an older file stays.
+    document_relation: (
+        Literal["replaces", "annex_of", "amends", "drops", "references"] | None
+    ) = Field(default=None, exclude_if=lambda kind: kind is None)
     status: Status
 
 
@@ -371,6 +382,14 @@ class OntologyFile(_Strict):
     def usable_relations(self) -> list[RelationType]:
         """Return the relations that nobody rejected."""
         return [r for r in self.relations if r.status != _REJECTED]
+
+    def document_relations(self) -> dict[str, str]:
+        """Return the relations that are also ones between documents, with their kinds."""
+        return {
+            r.name: r.document_relation
+            for r in self.usable_relations()
+            if r.document_relation
+        }
 
     def main_type(self) -> str:
         """Return the type of the thing that one document describes.

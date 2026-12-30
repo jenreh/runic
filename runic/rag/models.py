@@ -25,6 +25,7 @@ __all__ = [
     "ContentElement",
     "ContentPage",
     "ContentSection",
+    "CrossReference",
     "Entity",
     "Event",
     "FactEdge",
@@ -80,9 +81,27 @@ class FactEdge(Edge, type="FACT"):
 
 
 class RelatedDocument(Edge, type="RELATED_DOCUMENT"):
-    """What a document is for another one, e.g. ``replaces`` for its new version."""
+    """What a document is for another one, e.g. ``replaces`` for its new version.
+
+    ``method`` says who has found it (stated, title, text or model) and ``review`` whether it
+    counts (confirmed) or is only suggested (open).  ``quotes`` holds the places in the
+    text and ``sources`` the ids of their chunks.
+    """
 
     kind: str = Field(default="")
+    method: str | None = None
+    review: str | None = None
+    quotes: list[str] | None = None
+    sources: list[str] | None = None
+
+
+class CrossReference(Edge, type="CROSS_REFERENCES"):
+    """Leads from a chunk to a part of the same document that its text names.
+
+    ``quote`` is the sentence, e.g. "For the pressures see section 4.2."
+    """
+
+    quote: str | None = None
 
 
 class Mention(Edge, type="MENTIONS"):
@@ -172,6 +191,18 @@ class Chunk(Node, labels=["Chunk"], primary_label="Chunk"):
     previous: Chunk | None = Relation(
         relationship="NEXT_CHUNK", direction="INCOMING", target="Chunk"
     )
+    referenced_sections: list[ContentSection] = Relation(
+        relationship="CROSS_REFERENCES",
+        direction="OUTGOING",
+        target="ContentSection",
+        edge_model=CrossReference,
+    )
+    referenced_elements: list[ContentElement] = Relation(
+        relationship="CROSS_REFERENCES",
+        direction="OUTGOING",
+        target="ContentElement",
+        edge_model=CrossReference,
+    )
 
 
 class ContentDocument(
@@ -186,7 +217,8 @@ class ContentDocument(
 
     ``valid_from`` and ``valid_to`` are the first and the last day on which the document
     is valid, as ``YYYY-MM-DD``.  ``document_relations`` holds what the document is for
-    others as JSON, also for those that are not in the graph yet.
+    others as JSON, also for those that are not in the graph yet.  ``document_names``
+    holds how its text names other documents, as JSON too.
     """
 
     id: str = Field(primary_key=True, index=True)
@@ -204,6 +236,7 @@ class ContentDocument(
     valid_from: str | None = Field(default=None, index=True)
     valid_to: str | None = Field(default=None, index=True)
     document_relations: list[str] | None = None
+    document_names: list[str] | None = None
 
     sections: list[ContentSection] = Relation(
         relationship="HAS_SECTION", direction="OUTGOING", target="ContentSection"
@@ -228,6 +261,8 @@ class ContentDocument(
 class ContentSection(Node, labels=["ContentSection"], primary_label="ContentSection"):
     """A section of a document; ``path`` holds all headings from the chapter down.
 
+    ``number`` is the one in its heading, e.g. "4.2".  ``chapter_id`` is the id of the
+    chapter that the section belongs to, which can be the section itself.
     ``following`` and ``previous`` stand under the same heading.
     """
 
@@ -236,6 +271,8 @@ class ContentSection(Node, labels=["ContentSection"], primary_label="ContentSect
     path: str
     level: int
     seq: int
+    number: str | None = None
+    chapter_id: str | None = Field(default=None, index=True)
     source: str = Field(index=True)
 
     sections: list[ContentSection] = Relation(
@@ -258,7 +295,8 @@ class ContentSection(Node, labels=["ContentSection"], primary_label="ContentSect
 class ContentElement(Node, labels=["ContentElement"], primary_label="ContentElement"):
     """What the author wrote: a paragraph, a list, a table or a figure.
 
-    ``kind`` is ``text``, ``table`` or ``figure``.  ``bbox`` holds the left, top, right
+    ``kind`` is ``text``, ``table`` or ``figure``, and ``number`` is the one in the
+    caption of a table or a figure.  ``bbox`` holds the left, top, right
     and bottom edge as shares of the page.  Short paragraphs share a chunk, and a long
     table has several.  A figure without a text has none.
     """
@@ -267,6 +305,7 @@ class ContentElement(Node, labels=["ContentElement"], primary_label="ContentElem
     kind: str
     text: str = Field(default="")
     caption: str = Field(default="")
+    number: str | None = None
     page: int | None = None
     bbox: list[float] | None = None
     seq: int

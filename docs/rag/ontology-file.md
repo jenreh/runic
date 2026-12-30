@@ -73,6 +73,7 @@ content: {chunk_size: 1200, before: 1, after: 1, language: en}
 | `types[].within` | The name is only unique inside this other type, e.g. the output Q1 of one device. |
 | `types[].pattern` | A regular expression for names that code can find without a model, e.g. the numbers of standards. |
 | `relations[].pairs` | The pairs of types that the relation may connect. |
+| `relations[].document_relation` | The relation also says what one document is for another. See [Relations between documents](#relations-between-documents). |
 | `attributes` | Values of a thing or a relation. The type is `text`, `number`, `date` or `yes_no`. A number can have a `unit`. See [Numbers and units](#numbers-and-units). |
 | `metadata` | Fields of your project that no document states. See [Metadata](#metadata). |
 | `content` | How chunks are cut, how much text is shown around a hit, and the language of the word index. |
@@ -99,6 +100,32 @@ stored as `1`. A number without a unit in the text counts in the unit of the att
 A value is left out and reported if its unit does not fit, e.g. "5 kW" for an attribute
 in bar, or if runic does not know the unit. The same is true for text that is not a
 clear number, e.g. the version "1.2.3".
+
+### Relations between documents
+
+Some relations between things also say what one document is for another, e.g. a contract that
+ends an annex. Name the [kind](./versions.md#state-other-relations) in `document_relation`:
+
+```yaml
+relations:
+  - id: r03
+    name: ENDS
+    label: {en: ends, de: hebt auf}
+    pairs: [[Contract, Annex]]
+    definition: The source no longer uses the target.
+    document_relation: drops
+    status: agreed
+```
+
+The kind is `replaces`, `annex_of`, `amends`, `drops` or `references`. The model reads the
+relation as before, so there is no further call. If the names of both things fit the titles of
+two documents, runic [suggests](./versions.md#suggestions-from-an-ontology-file) the relation
+between these documents, and a person confirms it.
+
+The direction must fit the kind. The source of `annex_of` is the annex, so a relation
+`BELONGS_TO` from the annex to the contract fits, and `HAS_ANNEX` does not.
+
+An older version of runic refuses a file with this field.
 
 ---
 
@@ -149,10 +176,10 @@ without an ontology file.
 | Node | Content | Edges from this node |
 | --- | --- | --- |
 | `ContentDocument` | Source, title, language, a hash of the text and the metadata. | `HAS_SECTION`, `HAS_ELEMENT`, `HAS_PAGE`, `HAS_CHUNK`, `RELATED_DOCUMENT` |
-| `ContentSection` | A heading with its level. | `HAS_SECTION`, `HAS_ELEMENT`, `HAS_CHUNK`, `NEXT_SECTION` |
-| `ContentElement` | What the author wrote. `kind` is `text` for a paragraph or a list, `table` or `figure`. It has the text, the caption, the page and the place on the page. | `HAS_CHUNK`, `NEXT_ELEMENT` |
+| `ContentSection` | A heading with its level, its number, e.g. `4.2`, and its chapter. | `HAS_SECTION`, `HAS_ELEMENT`, `HAS_CHUNK`, `NEXT_SECTION` |
+| `ContentElement` | What the author wrote. `kind` is `text` for a paragraph or a list, `table` or `figure`. It has the text, the caption with its number, the page and the place on the page. | `HAS_CHUNK`, `NEXT_ELEMENT` |
 | `ContentPage` | A page, if the document has pages. | `HAS_CHUNK` |
-| `Chunk` | The text that a search finds, with its embedding, section and page. | `NEXT_CHUNK`, `MENTIONS` |
+| `Chunk` | The text that a search finds, with its embedding, section and page. | `NEXT_CHUNK`, `CROSS_REFERENCES`, `MENTIONS` |
 
 An element and a chunk are not the same. Short paragraphs share a chunk, and a long table
 has several chunks. A figure without a caption is an element without a chunk, because it
@@ -160,8 +187,10 @@ has no text that a search could find.
 
 `NEXT_SECTION` connects the sections under the same heading. `NEXT_ELEMENT` and
 `NEXT_CHUNK` go through the whole document in reading order. An element that stands before
-the first heading belongs to the document itself. `RELATED_DOCUMENT` leads from a new
-version of a document to the [version that it replaces](./versions.md).
+the first heading belongs to the document itself. `RELATED_DOCUMENT` leads from a document to
+another one, e.g. from a new version to the [version that it replaces](./versions.md) or from
+an annex to its contract. `CROSS_REFERENCES` leads from a chunk to the section or the element
+that its text refers to, e.g. with "see section 4.2", and it has the quote.
 
 Every thing leads to its chunks through `MENTIONS`, and this edge has the quote.
 Every relation lists the ids of its chunks in `sources`, with one quote for each.

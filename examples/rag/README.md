@@ -6,7 +6,7 @@ answers natural-language questions with citations, using the
 [`GraphRAG`](../../runic/rag/facade.py) facade.
 
 The design, decisions, and architecture behind these examples are documented in
-the concept spec: [`spec/runic-graph-rag-concept.md`](../../spec/runic-graph-rag-concept.md).
+the concept spec: [`spec/10-rag-concept.md`](../../spec/10-rag-concept.md).
 
 ---
 

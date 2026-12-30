@@ -57,10 +57,12 @@ class ContentWrites(ValueWrites):
         self._merge_nodes("ContentElement", layer.elements)
         self._merge_nodes("ContentPage", layer.pages)
         for (source, edge, target), rows in layer.edges.items():
+            properties = sorted(rows[0].keys() - {"a", "b"})
+            fields = f" SET {_assignments('r', properties)}" if properties else ""
             self._run_rows(
                 f"MATCH (a:{escape_identifier(source)} {{id: x.a}}), "
                 f"(b:{escape_identifier(target)} {{id: x.b}}) "
-                f"MERGE (a)-[:{escape_identifier(edge)}]->(b)",
+                f"MERGE (a)-[r:{escape_identifier(edge)}]->(b){fields}",
                 rows,
             )
 

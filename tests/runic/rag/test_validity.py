@@ -9,9 +9,14 @@ import pytest
 
 from runic.rag.domain import DocumentRelation, StoredDocument
 from runic.rag.services.report import IngestionReport
-from runic.rag.validity import check_replaced, not_valid
+from runic.rag.validity import DocumentsOnDay, check_relations
 
 DAY = date(2026, 7, 1)
+
+
+def not_valid(documents: list[StoredDocument], day: date) -> dict[str, str | None]:
+    """Return the documents that are not valid on *day*, each with its successor."""
+    return DocumentsOnDay(documents, day).outdated()
 
 
 def _doc(source: str, *replaces: str, **metadata: Any) -> StoredDocument:
@@ -90,15 +95,20 @@ def test_a_circle_in_the_graph_ends() -> None:
     assert set(not_valid([_doc("a", "b"), _doc("b", "a")], DAY)) == {"a", "b"}
 
 
+def _check(source: str, target: str, stored: list[StoredDocument]) -> None:
+    relations = {document.source: document.relations for document in stored}
+    check_relations(source, _doc(source, target).relations, relations)
+
+
 def test_a_document_cannot_replace_itself() -> None:
     stored = [_doc("v2", "v1"), _doc("v3", "v2")]
     with pytest.raises(ValueError, match="v1 would replace itself"):
-        check_replaced("v1", ["v1"], [])
+        _check("v1", "v1", [])
     with pytest.raises(ValueError, match="v1 would replace itself"):
-        check_replaced("v1", ["v3"], stored)
-    check_replaced("v4", ["v3"], stored)
+        _check("v1", "v3", stored)
+    _check("v4", "v3", stored)
     # What v2 has said until now does not count any more.
-    check_replaced("v2", ["v0"], [_doc("v2", "v1"), _doc("v0", "v3")])
+    _check("v2", "v0", [_doc("v2", "v1"), _doc("v0", "v3")])
 
 
 def test_the_sum_of_reports_names_each_missing_document_once() -> None:

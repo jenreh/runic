@@ -15,7 +15,9 @@ from runic.rag.domain import (
     Chunk,
     ChunkHit,
     DocumentLayout,
+    DocumentName,
     DocumentRelation,
+    DocumentStatement,
     EntityHit,
     ExtractedEntity,
     Extraction,
@@ -452,8 +454,13 @@ class ChunkStore(Protocol):
         after: int = 0,
         page: bool = False,
         section: bool = False,
+        chapter: bool = False,
+        document: bool = False,
     ) -> dict[str, list[str]]:
-        """Return each chunk with its neighbours, in reading order."""
+        """Return each chunk with its neighbours, in reading order.
+
+        *chapter* and *document* are only passed if a question is widened that far.
+        """
         ...
 
     def facts_of_chunks(
@@ -470,6 +477,20 @@ class ChunkStore(Protocol):
 
 
 @runtime_checkable
+class ReferenceStore(Protocol):
+    """Follows the references in a text, for the setting ``context_references``."""
+
+    def referenced_chunks(
+        self, ids: Sequence[str], *, without: Collection[str] = ()
+    ) -> dict[str, list[str]]:
+        """Return the chunks that each of *ids* refers to, by the id of the chunk.
+
+        For another document this is its first chunk, except if it is in *without*.
+        """
+        ...
+
+
+@runtime_checkable
 class DocumentStore(Protocol):
     """Knows the documents, so that a question can leave out those that are not valid."""
 
@@ -478,6 +499,10 @@ class DocumentStore(Protocol):
 
         By default these are the version and the dates.
         """
+        ...
+
+    def document_names(self) -> dict[str, list[DocumentName]]:
+        """Return how the text of each document names other ones."""
         ...
 
     def leave_out(
@@ -491,14 +516,41 @@ class DocumentStore(Protocol):
 class DocumentWriter(Protocol):
     """Stores what a document is for others, e.g. that it replaces one."""
 
-    def document_relations(self, source: str) -> list[DocumentRelation]:
-        """Return the stored relations of a document."""
+    def documents(self, fields: Sequence[str] = ...) -> list[StoredDocument]:
+        """Return every document as this unit of work sees it."""
         ...
 
-    def relate_document(
+    def document_relations(self, source: str) -> list[DocumentRelation]:
+        """Return the stored relations of a document, also the rejected ones."""
+        ...
+
+    def set_document_relations(
         self, source: str, relations: Sequence[DocumentRelation]
-    ) -> list[str]:
-        """Store *relations*, link the document, and return the missing targets."""
+    ) -> None:
+        """Store the *relations* of a document in place of the old ones."""
+        ...
+
+    def document_names(self) -> dict[str, list[DocumentName]]:
+        """Return how the text of each document names other ones."""
+        ...
+
+    def set_document_names(self, source: str, names: Sequence[DocumentName]) -> None:
+        """Store the *names* in the text of a document in place of the old ones."""
+        ...
+
+    def chunks_like(self, title: str) -> dict[str, dict[str, str]]:
+        """Return the text of each chunk that can hold *title*, by source and id."""
+        ...
+
+    def document_statements(self, kinds: Mapping[str, str]) -> list[DocumentStatement]:
+        """Return what the relations between things say about documents.
+
+        *kinds* has the kind of relation between documents for each type of relation.
+        """
+        ...
+
+    def link_documents(self, links: Mapping[str, Sequence[DocumentRelation]]) -> None:
+        """Make the relations of each source in *links* the only edges of documents."""
         ...
 
 

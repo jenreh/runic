@@ -7,15 +7,14 @@ that another part leaves out.
 
 from __future__ import annotations
 
-from collections import Counter
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from typing import TYPE_CHECKING, Any
 
-from runic.rag.validity import on_day
+from runic.rag.validity import AMENDS, ANNEX_OF, DocumentsOnDay, unique_names
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
+    from collections.abc import Collection, Iterable, Mapping
 
     from runic.rag.domain import Answer, RetrievalContext, StoredDocument
 
@@ -31,6 +30,13 @@ def as_day(value: date | str | None) -> date:
     return date.fromisoformat(value) if isinstance(value, str) else value
 
 
+def _kinds(include_related: bool | Collection[str]) -> Collection[str]:
+    """Return the kinds of relations that a question follows."""
+    if isinstance(include_related, bool):
+        return (ANNEX_OF, AMENDS)
+    return [include_related] if isinstance(include_related, str) else include_related
+
+
 @dataclass(frozen=True)
 class Scope:
     """What one question may use.
@@ -39,12 +45,16 @@ class Scope:
     sources of those that the question leaves out.  ``names`` holds a different name for
     each of the others, because a list compares documents by their names.  ``only``
     limits the chunks to those with these values.
+
+    ``is_filtered`` says that the question chooses its documents.  Then no fact of
+    another document may get into the answer, also if ``only`` is empty.
     """
 
     documents: Mapping[str, StoredDocument] = field(default_factory=dict)
     only: Mapping[str, Any] | None = None
     without: frozenset[str] = frozenset()
     names: Mapping[str, str] = field(default_factory=dict)
+    is_filtered: bool = False
 
     @classmethod
     def on(
@@ -54,27 +64,42 @@ class Scope:
         *,
         only: Mapping[str, Any] | None = None,
         include_outdated: bool = False,
+        include_related: bool | Collection[str] = False,
     ) -> Scope:
         """Return the scope of a question that is asked for *day*.
 
-        A document that *only* names by its source is never left out.
+        A document that *only* names by its source is never left out.  With
+        *include_related* the question also covers the documents that belong to it.
         """
-        known = {document.source: document for document in on_day(documents, day)}
-        named = (only or {}).get("source")
-        used = {
-            source: document.name
-            for source, document in known.items()
-            if document.valid or include_outdated or source == named
-        }
-        often = Counter(used.values())
+        there = DocumentsOnDay(documents, day)
+        known = {document.source: document for document in there.described()}
+        only = dict(only or {})
+        is_filtered = bool(only)
+        named = only.get("source")
+        if include_related:
+            if named is None:
+                raise ValueError(
+                    "include_related needs the source of a document, "
+                    "e.g. only={'source': 'b.pdf'}"
+                )
+            # The sources are chosen here, so the filter only has the other fields.
+            del only["source"]
+            chosen = {named} | there.related_to(
+                named, _kinds(include_related), include_outdated=include_outdated
+            )
+        else:
+            chosen = {
+                source
+                for source, document in known.items()
+                if document.valid or include_outdated or source == named
+            }
+        used = {source: d for source, d in known.items() if source in chosen}
         return cls(
             documents=known,
-            only=only,
+            only=only or None,
             without=frozenset(known) - frozenset(used),
-            names={
-                source: name if often[name] == 1 else f"{name} ({source})"
-                for source, name in used.items()
-            },
+            names=unique_names(used),
+            is_filtered=is_filtered,
         )
 
     def limited_to(self, sources: Iterable[str]) -> Scope:

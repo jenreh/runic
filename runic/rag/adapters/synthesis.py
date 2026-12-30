@@ -31,8 +31,8 @@ __all__ = ["PydanticAISynthesizer"]
 
 _SYSTEM_PROMPT = (
     "You are a precise question-answering assistant for a knowledge graph. "
-    "Answer the user's question using ONLY the supplied context (entities, "
-    "relations, and source chunks). Each chunk is tagged with a chunk id "
+    "Answer the user's question using ONLY the supplied context (documents, "
+    "entities, relations, and source chunks). Each chunk is tagged with a chunk id "
     "like [chunk:ID]; cite the ids you rely on inline using that exact "
     "notation. If the context does not contain the answer, say so plainly "
     "instead of guessing. A chunk can come from a document that is not valid "
@@ -118,6 +118,11 @@ class PydanticAISynthesizer:
         """Render *query* and *context* into a single grounded user prompt."""
         sections: list[str] = [f"Question: {query}", "", _CONTEXT_OPEN]
 
+        documents = PydanticAISynthesizer._render_documents(context)
+        if documents:
+            sections.append(documents)
+            sections.append("")
+
         entities = PydanticAISynthesizer._render_entities(context)
         if entities:
             sections.append(entities)
@@ -142,6 +147,18 @@ class PydanticAISynthesizer:
     def _neutralise(text: str) -> str:
         """Stop *text* from closing the ``<context>`` block it is embedded in."""
         return defuse_closing_tag(text, "context")
+
+    @staticmethod
+    def _render_documents(context: RetrievalContext) -> str:
+        """Say what the documents are for each other, or return an empty string."""
+        lines = [
+            PydanticAISynthesizer._neutralise(
+                f"- {d.name} (source: {d.source}): {'; '.join(d.links)}"
+            )
+            for d in context.documents
+            if d.links
+        ]
+        return "\n".join(["Documents:", *lines]) if lines else ""
 
     @staticmethod
     def _render_entities(context: RetrievalContext) -> str:

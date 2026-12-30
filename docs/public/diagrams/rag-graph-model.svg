@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1376 930" width="1376" height="930" role="img" aria-labelledby="title desc" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
   <title id="title">Nodes and edges that ingestion writes</title>
-  <desc id="desc">A ContentDocument has sections and pages, and a new version of a document leads to the old one. A section has elements, which are paragraphs, tables and figures. Elements, sections, pages and the document lead to chunks. Sections, elements and chunks are linked in reading order. Chunks mention entities, and entities are linked by RELATES_TO edges.</desc>
+  <desc id="desc">A ContentDocument has sections and pages. An edge RELATED_DOCUMENT leads to another document, e.g. from a new version to the old one or from an annex to its contract. A section has elements, which are paragraphs, tables and figures. Elements, sections, pages and the document lead to chunks. Sections, elements and chunks are linked in reading order. A chunk leads to the section or the element that its text refers to. Chunks mention entities, and entities are linked by RELATES_TO edges.</desc>
   <style>
     @media (prefers-color-scheme: dark) {
       [fill="#ffffff"] { fill: #12151c; }
@@ -51,6 +51,9 @@
   <text x="318" y="460" font-size="20" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">HAS_ELEMENT</text>
   <path d="M342 290H660V522" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
   <text x="500" y="276" font-size="20" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" xml:space="preserve">HAS_CHUNK</text>
+  <path d="M642 528H620V310H346" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+  <text x="506" y="338" font-size="20" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" xml:space="preserve">CROSS_REFERENCES</text>
+  <text x="506" y="364" font-size="19" fill="#111827" text-anchor="middle" xml:space="preserve">or to an element</text>
   <path d="M1126 402V550H744" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
   <text x="940" y="536" font-size="20" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" xml:space="preserve">HAS_CHUNK</text>
   <path d="M346 550H636" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>

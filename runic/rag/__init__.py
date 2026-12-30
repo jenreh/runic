@@ -32,12 +32,14 @@ from runic.rag.adapters import (
 )
 from runic.rag.config import RagSettings, load_settings
 from runic.rag.domain import (
+    Annex,
     Answer,
     Block,
     Chunk,
     ChunkHit,
     Citation,
     DocumentLayout,
+    DocumentName,
     DocumentRelation,
     EntityHit,
     ExtractedEntity,
@@ -114,8 +116,10 @@ __all__ = [  # noqa: RUF022
     "load_ontology",
     # Domain value objects
     "DocumentLayout",
+    "DocumentName",
     "DocumentRelation",
     "LayoutItem",
+    "Annex",
     "Answer",
     "Block",
     "Chunk",

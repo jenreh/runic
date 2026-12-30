@@ -46,13 +46,14 @@ from runic.rag.exceptions import ConfigError
 from runic.rag.ports import ChunkStore, DocumentStore
 from runic.rag.services.compat import StoredModelCheck
 from runic.rag.services.scope import Scope, as_day
+from runic.rag.services.widening import checked_step, with_context
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Collection, Mapping
     from datetime import date
 
     from runic.rag.config import RagSettings
-    from runic.rag.domain import Answer, ChunkHit, RelationHit
+    from runic.rag.domain import Answer, RelationHit, Widen
     from runic.rag.ports import (
         ChunkSearch,
         Embedder,
@@ -137,18 +138,21 @@ class RetrievalService:
         only: Mapping[str, Any] | None = None,
         as_of: date | str | None = None,
         include_outdated: bool = False,
+        include_related: bool | Collection[str] = False,
+        widen: Widen | None = None,
     ) -> Answer:
         """Answer *q*, selecting the retriever set by *mode* (dict dispatch).
 
         See :meth:`retrieve` for the arguments.
         """
-        scope = self._scope(only, as_of, include_outdated)
+        step = self._step(widen)
+        scope = self._scope(only, as_of, include_outdated, include_related)
         plan = self._plan(q, mode, scope)
         if self._lists is not None and plan is not None and plan.kind != "fact":
             answer = self._lists.answer(q, plan, scope)
             if answer is not None:
                 return scope.labelled(answer)
-        context = self._retrieve(q, mode, scope, plan)
+        context = self._retrieve(q, mode, scope, plan, step)
         return scope.labelled(self._synthesizer.synthesize(q, context))
 
     def retrieve(
@@ -159,6 +163,8 @@ class RetrievalService:
         only: Mapping[str, Any] | None = None,
         as_of: date | str | None = None,
         include_outdated: bool = False,
+        include_related: bool | Collection[str] = False,
+        widen: Widen | None = None,
     ) -> RetrievalContext:
         """Return the context for *q* without asking the model for an answer.
 
@@ -173,15 +179,25 @@ class RetrievalService:
         Documents that are not valid on the day *as_of*, today by default, are left
         out, except the one that *only* names by its source.  *include_outdated* keeps
         them all.
+
+        *include_related* also covers the documents that belong to the one that *only*
+        names by its source, see :meth:`~runic.rag.facade.GraphRAG.query`.
+
+        *widen* takes the place of the setting with this name.
         """
-        scope = self._scope(only, as_of, include_outdated)
-        return self._retrieve(q, mode, scope, self._plan(q, mode, scope))
+        step = self._step(widen)
+        scope = self._scope(only, as_of, include_outdated, include_related)
+        return self._retrieve(q, mode, scope, self._plan(q, mode, scope), step)
+
+    def _step(self, widen: str | None) -> Widen:
+        return checked_step(widen or self._settings.retrieval.widen)
 
     def _scope(
         self,
         only: Mapping[str, Any] | None,
         as_of: date | str | None,
         include_outdated: bool,
+        include_related: bool | Collection[str],
     ) -> Scope:
         """Return what the question may use."""
         if isinstance(self._store, DocumentStore):
@@ -190,10 +206,11 @@ class RetrievalService:
                 self._store.documents(),
                 only=only,
                 include_outdated=include_outdated,
+                include_related=include_related,
             )
-        if as_of is not None or include_outdated:
+        if as_of is not None or include_outdated or include_related:
             raise ConfigError("This store does not know which documents are valid.")
-        return Scope(only=only)
+        return Scope(only=only, is_filtered=bool(only))
 
     def _plan(self, q: str, mode: str, scope: Scope) -> QuestionPlan | None:
         """Let a model plan *q* in the modes that need it."""
@@ -216,6 +233,7 @@ class RetrievalService:
         mode: str,
         scope: Scope,
         plan: QuestionPlan | None,
+        widen: Widen,
     ) -> RetrievalContext:
         planner = self._MODES.get(mode)
         if planner is None:
@@ -223,11 +241,11 @@ class RetrievalService:
             raise ValueError(
                 f"Unknown retrieval mode {mode!r}; expected one of {valid}"
             )
-        if scope.only and self._chunk_search is None:
+        if scope.is_filtered and self._chunk_search is None:
             raise ValueError("A filter needs the chunk search, which is not wired")
 
         self._model_check.run()
-        if scope.only:
+        if scope.is_filtered:
             contexts = []
         elif self._lists is not None and plan is not None:
             contexts = [self._lists.facts_around(q, plan, scope)]
@@ -238,7 +256,7 @@ class RetrievalService:
         fused = self._fuse(q, contexts, top_k=self._settings.retrieval.top_k)
         if self._chunk_search is not None:
             fused = self._add_chunks(
-                self._chunk_search, fused, scope, plan or QuestionPlan()
+                self._chunk_search, fused, scope, plan or QuestionPlan(), widen
             )
         log.debug(
             "query mode=%s ran %d retriever(s) -> %d entities, %d chunks, %d relations",
@@ -258,6 +276,7 @@ class RetrievalService:
         found: RetrievalContext,
         scope: Scope,
         plan: QuestionPlan,
+        widen: Widen,
     ) -> RetrievalContext:
         """Return *found* with the chunks for its question and their context.
 
@@ -274,43 +293,24 @@ class RetrievalService:
         hits = self._fuse(q, results, top_k=limit).chunks
         if not isinstance(self._store, ChunkStore):
             return found.model_copy(update={"chunks": hits})
-        if scope.only:
+        if scope.is_filtered:
             # Another document can state another value of the same thing.
             scope = scope.limited_to({hit.source for hit in hits})
         facts = self._store.facts_of_chunks(
             [hit.id for hit in hits],
             limit=self._settings.retrieval.max_facts,
-            only_here=bool(scope.only),
+            only_here=scope.is_filtered,
             relations=plan.relations,
             without=scope.without,
         )
         return found.model_copy(
             update={
-                "chunks": self._with_neighbours(self._store, hits),
+                "chunks": with_context(
+                    self._store, hits, self._settings.retrieval, widen, scope.without
+                ),
                 "relations": self._limited(_alternate(facts, found.relations)),
             }
         )
-
-    def _with_neighbours(
-        self, store: ChunkStore, hits: list[ChunkHit]
-    ) -> list[ChunkHit]:
-        """Put the neighbours of the best hits beside them, in reading order."""
-        settings = self._settings
-        near = store.chunks_around(
-            [hit.id for hit in hits[: max(0, settings.retrieval.context_hits)]],
-            before=settings.retrieval.context_before,
-            after=settings.retrieval.context_after,
-            page=settings.retrieval.context_page,
-            section=settings.retrieval.context_section,
-        )
-        shown: dict[str, float] = {}
-        for hit in hits:
-            for key in near.get(hit.id, [hit.id]):
-                shown.setdefault(key, hit.score)
-        known = {hit.id: hit for hit in hits}
-        for hit in store.get_chunks([key for key in shown if key not in known]):
-            known[hit.id] = hit.model_copy(update={"score": shown[hit.id]})
-        return [known[key] for key in shown if key in known]
 
     def _limited(self, relations: Iterable[RelationHit]) -> list[RelationHit]:
         """Return each relation once, and at most ``max_facts`` of them."""

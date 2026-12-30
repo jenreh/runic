@@ -18,7 +18,7 @@ The concepts, plans and prompts behind runic, listed in the order they were crea
 | 12 | 2026-06-22 | [Docling integration](12-rag-docling-concept.md) (German) | Concept | rag | Superseded by [14](14-rag-document-structure-concept.md) |
 | 13 | 2026-11-30 | [RelateDB backend](13-relatedb-backend-prompt.md) | Prompt | backends | Implemented |
 | 14 | 2026-12-29 | [Automatic document structure](14-rag-document-structure-concept.md) | Concept | rag | Approved, being implemented as tracked in 15 |
-| 15 | 2026-12-29 | [Automatic document structure](15-rag-document-structure-implementation-plan.md) | Implementation plan | rag | Phases 1 to 5 committed, 6 done but not committed, 7 to 12 open |
+| 15 | 2026-12-29 | [Automatic document structure](15-rag-document-structure-implementation-plan.md) | Implementation plan | rag | Phases 1 to 5 committed, 6 and 7 done but not committed, 8 to 12 open |
 
 There is no prompt for phase 2 of the migration framework.
 

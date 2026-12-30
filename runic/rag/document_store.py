@@ -1,22 +1,30 @@
 """Reads and writes of the documents and of the relations between them.
 
 A document keeps its relations in the property ``document_relations``, and the edges
-``RELATED_DOCUMENT`` are created from it.  So the documents can be ingested in any order,
-and an edge comes back after its target was removed and ingested again.
+``RELATED_DOCUMENT`` are created from it (see :mod:`runic.rag.services.documents`).  So
+the documents can be ingested in any order, and an edge comes back after its target was
+removed and ingested again.
 """
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
+from itertools import zip_longest
 from typing import TYPE_CHECKING, Any
 
-from runic.cypher import property_ref
+from runic.cypher import escape_identifier, property_ref
 from runic.rag.chunks import RELATION_COLUMNS, STILL_READ, relation_hit
-from runic.rag.domain import DocumentRelation, StoredDocument
+from runic.rag.domain import (
+    DocumentName,
+    DocumentRelation,
+    DocumentStatement,
+    StoredDocument,
+)
 from runic.rag.value_sources import value_without
 
 if TYPE_CHECKING:
-    from collections.abc import Collection, Iterable, Sequence
+    from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 
     from runic.ogm import Session
     from runic.rag.domain import RelationHit, RetrievalContext
@@ -25,10 +33,59 @@ __all__ = ["DocumentReads", "DocumentWrites", "things_only_in"]
 
 # What decides whether a document is valid, and how it is shown.
 _FIELDS = ("version", "valid_from", "valid_to")
+# How many parts of a title the graph looks for.
+_TITLE_PARTS = 4
 
 
 def _relations(stored: Iterable[str] | None) -> list[DocumentRelation]:
     return [DocumentRelation.model_validate_json(entry) for entry in stored or []]
+
+
+def _read_documents(
+    execute: Callable[[str, dict[str, Any]], Any], fields: Sequence[str]
+) -> list[StoredDocument]:
+    columns = "".join(
+        f", {property_ref('d', name)} AS f{n}" for n, name in enumerate(fields)
+    )
+    result = execute(
+        "MATCH (d:ContentDocument) RETURN d.source AS source, d.title AS title, "
+        f"d.document_relations AS relations{columns} ORDER BY source",
+        {},
+    )
+    return [_stored_document(row, fields) for row in result.rows]
+
+
+def _stored_document(row: Sequence[Any], fields: Sequence[str]) -> StoredDocument:
+    source, title, stored, *values = row
+    by_review: dict[str, list[DocumentRelation]] = defaultdict(list)
+    for relation in _relations(stored):
+        by_review[relation.review].append(relation)
+    return StoredDocument(
+        source=str(source),
+        title=str(title or ""),
+        relations=by_review["confirmed"],
+        suggestions=by_review["open"],
+        rejected=by_review["rejected"],
+        metadata={
+            name: value
+            for name, value in zip(fields, values, strict=True)
+            if value not in (None, "")
+        },
+    )
+
+
+def _read_names(
+    execute: Callable[[str, dict[str, Any]], Any],
+) -> dict[str, list[DocumentName]]:
+    rows = execute(
+        "MATCH (d:ContentDocument) WHERE d.document_names IS NOT NULL "
+        "RETURN d.source AS source, d.document_names AS names",
+        {},
+    ).rows
+    return {
+        str(source): [DocumentName.model_validate_json(entry) for entry in names]
+        for source, names in rows
+    }
 
 
 def things_only_in(
@@ -59,27 +116,11 @@ class DocumentReads:
 
     def documents(self, fields: Sequence[str] = _FIELDS) -> list[StoredDocument]:
         """Return every document with its relations and the metadata *fields*."""
-        columns = "".join(
-            f", {property_ref('d', name)} AS f{n}" for n, name in enumerate(fields)
-        )
-        result = self._driver.execute(
-            "MATCH (d:ContentDocument) RETURN d.source AS source, d.title AS title, "
-            f"d.document_relations AS relations{columns} ORDER BY source",
-            {},
-        )
-        return [
-            StoredDocument(
-                source=str(row[0]),
-                title=str(row[1] or ""),
-                relations=_relations(row[2]),
-                metadata={
-                    name: value
-                    for name, value in zip(fields, row[3:], strict=True)
-                    if value not in (None, "")
-                },
-            )
-            for row in result.rows
-        ]
+        return _read_documents(self._driver.execute, fields)
+
+    def document_names(self) -> dict[str, list[DocumentName]]:
+        """Return how the text of each document names other ones."""
+        return _read_names(self._driver.execute)
 
     def leave_out(
         self, context: RetrievalContext, without: Collection[str]
@@ -144,8 +185,43 @@ class DocumentWrites:
 
     _session: Session
 
+    def documents(self, fields: Sequence[str] = _FIELDS) -> list[StoredDocument]:
+        """Return every document as this unit of work sees it."""
+        return _read_documents(self._session.execute, fields)
+
+    def document_names(self) -> dict[str, list[DocumentName]]:
+        """Return how the text of each document names other ones."""
+        return _read_names(self._session.execute)
+
+    def set_document_names(self, source: str, names: Sequence[DocumentName]) -> None:
+        """Store the *names* in the text of a document in place of the old ones."""
+        self._session.execute(
+            "MATCH (d:ContentDocument {source: $source}) SET d.document_names = $names",
+            {"source": source, "names": [n.model_dump_json() for n in names] or None},
+        )
+
+    def chunks_like(self, title: str) -> dict[str, dict[str, str]]:
+        """Return the text of each chunk that can hold *title*, by source and id.
+
+        The text can have other signs between the words, so the caller has to check it.
+        """
+        # Not every backend knows the small letter of "Ü", so it is left out.
+        parts = sorted(set(re.findall(r"[a-z0-9]+", title.lower())), key=len)
+        params = {f"part_{n}": part for n, part in enumerate(parts[-_TITLE_PARTS:])}
+        tests = [f"toLower(c.text) CONTAINS ${name}" for name in params]
+        where = f" WHERE {' AND '.join(tests)}" if tests else ""
+        rows = self._session.execute(
+            f"MATCH (c:Chunk){where} "
+            "RETURN c.source AS source, c.id AS id, c.text AS text",
+            params,
+        ).rows
+        found: dict[str, dict[str, str]] = defaultdict(dict)
+        for source, chunk, text in rows:
+            found[str(source)][str(chunk)] = str(text or "")
+        return found
+
     def document_relations(self, source: str) -> list[DocumentRelation]:
-        """Return the stored relations of a document."""
+        """Return the stored relations of a document, also the rejected ones."""
         rows = self._session.execute(
             "MATCH (d:ContentDocument {source: $source}) "
             "RETURN d.document_relations AS relations",
@@ -153,51 +229,115 @@ class DocumentWrites:
         ).rows
         return _relations(rows[0][0]) if rows else []
 
-    def relate_document(
+    def set_document_relations(
         self, source: str, relations: Sequence[DocumentRelation]
-    ) -> list[str]:
-        """Store the *relations* of a document, and link it with the others.
-
-        This also creates the edges of the documents that have named *source* before it
-        was there.  Returns the targets of *relations* that are not in the graph yet.
-        """
-        run = self._session.execute
-        run(
+    ) -> None:
+        """Store the *relations* of a document in place of the old ones."""
+        stored = [r.model_dump_json(exclude_defaults=True) for r in relations]
+        self._session.execute(
             "MATCH (d:ContentDocument {source: $source}) "
             "SET d.document_relations = $relations",
-            {
-                "source": source,
-                "relations": [r.model_dump_json() for r in relations] or None,
-            },
+            {"source": source, "relations": stored or None},
         )
-        run(
-            "MATCH (d:ContentDocument {source: $source})-[r:RELATED_DOCUMENT]->"
-            "(:ContentDocument) DELETE r",
-            {"source": source},
-        )
-        stated = run(
-            "MATCH (d:ContentDocument) WHERE d.document_relations IS NOT NULL "
-            "RETURN d.source AS source, d.document_relations AS relations",
-            {},
-        ).rows
-        edges = [
-            {"a": str(stated_by), "kind": relation.kind, "b": relation.target}
-            for stated_by, stored in stated
-            for relation in _relations(stored)
-            if source in (stated_by, relation.target)
+
+    def document_statements(self, kinds: Mapping[str, str]) -> list[DocumentStatement]:
+        """Return what the relations between things say about documents.
+
+        *kinds* has the kind of relation between documents for each type of relation.
+        There is one statement for each document that says it.
+        """
+        run = self._session.execute
+        rows = [
+            (kind, *row)
+            for rel_type, kind in kinds.items()
+            for row in run(
+                f"MATCH (a:Entity)-[r:{escape_identifier(rel_type)}]->(b:Entity) "
+                "RETURN a.name AS a_name, a.aliases AS a_aliases, b.name AS b_name, "
+                "b.aliases AS b_aliases, r.sources AS chunks, r.quotes AS quotes",
+                {},
+            ).rows
         ]
-        if edges:
+        ids = sorted({chunk for row in rows for chunk in row[5] or []})
+        documents = {
+            str(chunk): str(source)
+            for chunk, source in run(
+                "MATCH (c:Chunk) WHERE c.id IN $ids "
+                "RETURN c.id AS id, c.source AS source",
+                {"ids": ids},
+            ).rows
+        }
+        found = []
+        for kind, a_name, a_aliases, b_name, b_aliases, chunks, quotes in rows:
+            places: dict[str, dict[str, str]] = defaultdict(dict)
+            for chunk, quote in zip_longest(chunks or [], quotes or []):
+                if chunk in documents:
+                    places[documents[chunk]][chunk] = quote or ""
+            found += [
+                DocumentStatement(
+                    kind=kind,
+                    source_names=[a_name, *(a_aliases or [])],
+                    target_names=[b_name, *(b_aliases or [])],
+                    said_by=source,
+                    quotes=list(said.values()),
+                    chunks=list(said),
+                )
+                for source, said in places.items()
+            ]
+        return found
+
+    def link_documents(self, links: Mapping[str, Sequence[DocumentRelation]]) -> None:
+        """Make the relations of each source in *links* the only edges of documents.
+
+        Only the edges that differ are written.
+        """
+        run = self._session.execute
+        wanted = {
+            (source, relation.kind, relation.target): _fields(relation)
+            for source, relations in links.items()
+            for relation in relations
+        }
+        stored = {
+            (str(row[0]), str(row[1]), str(row[2])): {
+                "method": row[3],
+                "review": row[4],
+                "quotes": list(row[5] or []),
+                "sources": list(row[6] or []),
+            }
+            for row in run(
+                "MATCH (a:ContentDocument)-[r:RELATED_DOCUMENT]->(b:ContentDocument) "
+                "RETURN a.source AS source, r.kind AS kind, b.source AS target, "
+                "r.method AS method, r.review AS review, r.quotes AS quotes, "
+                "r.sources AS sources",
+                {},
+            ).rows
+        }
+        gone = [_ends(edge) for edge in stored if edge not in wanted]
+        if gone:
+            run(
+                "UNWIND $rows AS x MATCH (:ContentDocument {source: x.a})"
+                "-[r:RELATED_DOCUMENT]->(:ContentDocument {source: x.b}) "
+                "WHERE r.kind = x.kind DELETE r",
+                {"rows": gone},
+            )
+        changed = [
+            {**_ends(edge), **fields}
+            for edge, fields in wanted.items()
+            if stored.get(edge) != fields
+        ]
+        if changed:
             run(
                 "UNWIND $rows AS x MATCH (a:ContentDocument {source: x.a}), "
                 "(b:ContentDocument {source: x.b}) "
-                "MERGE (a)-[:RELATED_DOCUMENT {kind: x.kind}]->(b)",
-                {"rows": edges},
+                "MERGE (a)-[r:RELATED_DOCUMENT {kind: x.kind}]->(b) "
+                "SET r.method = x.method, r.review = x.review, "
+                "r.quotes = x.quotes, r.sources = x.sources",
+                {"rows": changed},
             )
-        targets = list(dict.fromkeys(relation.target for relation in relations))
-        found = run(
-            "MATCH (d:ContentDocument) WHERE d.source IN $targets "
-            "RETURN d.source AS source",
-            {"targets": targets},
-        ).rows
-        there = {str(row[0]) for row in found}
-        return [target for target in targets if target not in there]
+
+
+def _fields(relation: DocumentRelation) -> dict[str, Any]:
+    return relation.model_dump(exclude={"kind", "target"})
+
+
+def _ends(edge: tuple[str, str, str]) -> dict[str, Any]:
+    return dict(zip(("a", "kind", "b"), edge, strict=True))

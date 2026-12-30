@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
 import pytest
 from typer.testing import CliRunner
 
 from runic.rag import cli
-from runic.rag.domain import Answer, Citation, FailedChunk
+from runic.rag.domain import Answer, Citation, DocumentRelation, FailedChunk
 from runic.rag.services import IngestionReport
 
 
@@ -18,14 +19,31 @@ class _Project:
     def __init__(self, report: IngestionReport | None = None) -> None:
         self.read: list[tuple[str, str | None]] = []
         self.replaced: str | None = None
+        self.relations: list[DocumentRelation] = []
+        self.known = True
         self.report = report or IngestionReport(chunks=3)
 
     def ingest_document(
-        self, path: str, *, source: str | None = None, replaces: str | None = None
+        self,
+        path: str,
+        *,
+        source: str | None = None,
+        relations: Iterable[DocumentRelation] = (),
+        replaces: str | None = None,
     ) -> Any:
         self.read.append((path, source))
+        self.relations = list(relations)
         self.replaced = replaces
         return self.report
+
+    def relate_documents(self, source: str, kind: str, target: str) -> bool:
+        self.relations.append(DocumentRelation(kind=kind, target=target))
+        self.read.append((source, None))
+        return self.known
+
+    def unrelate_documents(self, source: str, kind: str, target: str) -> bool:
+        self.read.append((f"{source} {kind} {target}", None))
+        return self.known
 
     def extract_missing(self) -> IngestionReport:
         return self.report
@@ -63,6 +81,60 @@ def test_ingest_can_name_the_old_version(monkeypatch: pytest.MonkeyPatch) -> Non
     # The old version can come later, so this is no error.
     assert result.exit_code == 0
     assert "Not in the graph yet: v1.pdf" in result.stderr
+
+
+def test_ingest_can_name_the_contracts_of_an_annex(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    project = _Project()
+    monkeypatch.setattr(cli, "_build", lambda: project)
+    options = ["--annex-of", "a.pdf", "--annex-of", "x.pdf", "--drops", "c.pdf"]
+    result = CliRunner().invoke(cli.app, ["ingest", "d.pdf", *options])
+    assert result.exit_code == 0
+    assert [(r.kind, r.target) for r in project.relations] == [
+        ("annex_of", "a.pdf"),
+        ("annex_of", "x.pdf"),
+        ("drops", "c.pdf"),
+    ]
+
+
+@pytest.mark.parametrize("known", [True, False])
+def test_two_documents_can_be_related(
+    monkeypatch: pytest.MonkeyPatch, known: bool
+) -> None:
+    project = _Project()
+    project.known = known
+    monkeypatch.setattr(cli, "_build", lambda: project)
+    result = CliRunner().invoke(cli.app, ["relate", "c.pdf", "annex_of", "a.pdf"])
+    assert result.exit_code == 0
+    assert project.read == [("c.pdf", None)]
+    assert project.relations == [DocumentRelation(kind="annex_of", target="a.pdf")]
+    assert ("Not in the graph yet: a.pdf" in result.stderr) is not known
+
+
+@pytest.mark.parametrize("known", [True, False])
+def test_a_relation_can_be_taken_back(
+    monkeypatch: pytest.MonkeyPatch, known: bool
+) -> None:
+    project = _Project()
+    project.known = known
+    monkeypatch.setattr(cli, "_build", lambda: project)
+    command = ["relate", "c.pdf", "annex_of", "a.pdf", "--remove"]
+    result = CliRunner().invoke(cli.app, command)
+    assert project.read == [("c.pdf annex_of a.pdf", None)]
+    assert result.exit_code == (0 if known else 1)
+    assert ("no such relation" in result.stderr) is not known
+
+
+def test_a_wrong_relation_is_no_crash(monkeypatch: pytest.MonkeyPatch) -> None:
+    class _Strict(_Project):
+        def relate_documents(self, source: str, kind: str, target: str) -> bool:
+            raise ValueError(f"{source} would be an annex of itself: {kind} {target}")
+
+    monkeypatch.setattr(cli, "_build", _Strict)
+    result = CliRunner().invoke(cli.app, ["relate", "a.pdf", "annex_of", "a.pdf"])
+    assert result.exit_code == 1
+    assert "a.pdf would be an annex of itself" in result.stderr
 
 
 FAILED = FailedChunk(chunk_id="c-2", source="upload.pdf", reason="refused")

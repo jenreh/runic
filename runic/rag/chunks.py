@@ -65,6 +65,15 @@ _NEIGHBOURS = {
     ),
 }
 
+# What a reference can lead to: a part with a text of its own, or else what is in it.
+_PARTS = (
+    "(p:ContentElement)",
+    "(p:ContentSection)",
+    "(p:ContentSection)-[:HAS_SECTION]->(:ContentSection)",
+    "(p:ContentSection)-[:HAS_SECTION]->(:ContentSection)"
+    "-[:HAS_SECTION]->(:ContentSection)",
+)
+
 
 def relation_hit(row: Sequence[Any], without: Collection[str] = ()) -> RelationHit:
     """Build a hit from a row with :data:`RELATION_COLUMNS`.
@@ -300,6 +309,8 @@ class ChunkReads:
         after: int = 0,
         page: bool = False,
         section: bool = False,
+        chapter: bool = False,
+        document: bool = False,
     ) -> dict[str, list[str]]:
         """Return each chunk together with its neighbours, in reading order."""
         near: dict[str, set[str]] = {key: {key} for key in ids}
@@ -314,13 +325,133 @@ class ChunkReads:
             )
             for key, other in result.rows:
                 near[str(key)].add(str(other))
-        order = {
-            hit.id: (hit.seq, hit.id)
-            for hit in self.get_chunks(sorted(set().union(*near.values(), ())))
-        }
+        if chapter and ids:
+            self._add_chapters(near)
+        if document and ids:
+            self._add_documents(near)
+        order = self._places(sorted(set().union(*near.values(), ())))
         return {
             key: sorted((o for o in others if o in order), key=order.__getitem__)
             for key, others in near.items()
+        }
+
+    def _add_chapters(self, near: dict[str, set[str]]) -> None:
+        """Add all chunks of the chapter of each chunk in *near*."""
+        chapters = self._pairs(
+            "MATCH (c:Chunk)<-[:HAS_CHUNK]-(s:ContentSection) "
+            "WHERE c.id IN $ids AND s.chapter_id IS NOT NULL "
+            "RETURN c.id AS id, s.chapter_id AS other",
+            sorted(near),
+        )
+        chunks = self._pairs(
+            "MATCH (s:ContentSection)-[:HAS_CHUNK]->(o:Chunk) "
+            "WHERE s.chapter_id IN $ids RETURN s.chapter_id AS id, o.id AS other",
+            sorted(set().union(*chapters.values(), ())),
+        )
+        for key, found in chapters.items():
+            near[key].update(*(chunks[chapter] for chapter in found))
+
+    def _add_documents(self, near: dict[str, set[str]]) -> None:
+        """Add all chunks of the document of each chunk in *near*."""
+        sources = self._pairs(
+            "MATCH (c:Chunk) WHERE c.id IN $ids RETURN c.id AS id, c.source AS other",
+            sorted(near),
+        )
+        chunks = self._pairs(
+            "MATCH (o:Chunk) WHERE o.source IN $ids "
+            "RETURN o.source AS id, o.id AS other",
+            sorted(set().union(*sources.values(), ())),
+        )
+        for key, found in sources.items():
+            near[key].update(*(chunks[source] for source in found))
+
+    def referenced_chunks(
+        self, ids: Sequence[str], *, without: Collection[str] = ()
+    ) -> dict[str, list[str]]:
+        """Return the chunks that each of *ids* refers to, in reading order.
+
+        A section without a text of its own stands for the sections in it.  Another
+        document is only its first chunk, and none if it is in *without*.
+        """
+        if not ids:
+            return {}
+        parts = self._pairs(
+            "MATCH (c:Chunk)-[:CROSS_REFERENCES]->(p) WHERE c.id IN $ids "
+            "RETURN c.id AS id, p.id AS other",
+            ids,
+        )
+        wanted = sorted(set().union(*parts.values(), ()))
+        texts: dict[str, set[str]] = defaultdict(set)
+        for pattern in _PARTS:
+            missing = [part for part in wanted if not texts[part]]
+            texts |= self._pairs(
+                f"MATCH {pattern}-[:HAS_CHUNK]->(o:Chunk) WHERE p.id IN $ids "
+                "RETURN p.id AS id, o.id AS other",
+                missing,
+            )
+        found = {
+            key: set().union(*(texts[part] for part in named))
+            for key, named in parts.items()
+        }
+        for key, first in self._first_of_documents(ids, without):
+            found.setdefault(key, set()).add(first)
+        order = self._places(sorted(set().union(*found.values(), ())))
+        return {
+            key: sorted((o for o in others if o in order), key=order.__getitem__)
+            for key, others in found.items()
+        }
+
+    def _first_of_documents(
+        self, ids: Sequence[str], without: Collection[str]
+    ) -> list[tuple[str, str]]:
+        """Return the first chunk of each document that one of *ids* names."""
+        rows = self._driver.execute(
+            "MATCH (c:Chunk) WHERE c.id IN $ids "
+            "WITH collect(DISTINCT c.source) AS sources "
+            "MATCH (a:ContentDocument)-[r:RELATED_DOCUMENT]->(b:ContentDocument) "
+            "WHERE a.source IN sources AND r.kind = 'references' "
+            "AND NOT b.source IN $without "
+            "RETURN r.sources AS chunks, b.source AS target",
+            {"ids": list(ids), "without": list(without)},
+        ).rows
+        named = [
+            (str(key), str(target))
+            for chunks, target in rows
+            for key in chunks or []
+            if key in ids
+        ]
+        chunks = self._pairs(
+            "MATCH (o:Chunk) WHERE o.source IN $ids "
+            "RETURN o.source AS id, o.id AS other",
+            sorted({target for _, target in named}),
+        )
+        order = self._places(sorted(set().union(*chunks.values(), ())))
+        return [
+            (key, min(chunks[target], key=order.__getitem__))
+            for key, target in named
+            if chunks[target]
+        ]
+
+    def _pairs(self, statement: str, ids: Sequence[str]) -> dict[str, set[str]]:
+        """Run a *statement* with the columns id and other for *ids*, if there are any."""
+        found: dict[str, set[str]] = defaultdict(set)
+        if ids:
+            for key, other in self._driver.execute(statement, {"ids": list(ids)}).rows:
+                found[str(key)].add(str(other))
+        return found
+
+    def _places(self, ids: Sequence[str]) -> dict[str, tuple[str, int, str]]:
+        """Return a key for each of *ids* that sorts them in reading order."""
+        if not ids:
+            return {}
+        rows = self._driver.execute(
+            "MATCH (c:Chunk) WHERE c.id IN $ids "
+            "RETURN c.id AS id, c.source AS source, c.seq AS seq",
+            {"ids": list(ids)},
+        ).rows
+        return {
+            str(key): (str(source), int(seq or 0), str(key))
+            for key, source, seq in rows
         }
 
     def facts_of_chunks(

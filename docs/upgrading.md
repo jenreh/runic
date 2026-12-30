@@ -18,6 +18,8 @@ changes only affect `runic.rag`, except the last one.
 | Code or settings with the word `passage` | [One name for passage and chunk](#after-0110-one-name-for-passage-and-chunk) |
 | Ingestion with `runic.rag`, above all without an ontology file | [Failed chunks and new defaults](#after-0110-failed-chunks-and-new-defaults) |
 | Documents with `valid_from`, `valid_to` or several versions, or a store or chunk search of your own | [Versions of documents](#after-0110-versions-of-documents) |
+| Documents with a title such as "Annex A to Contract B" | [Annexes](#after-0110-annexes-belong-to-their-contract) |
+| Documents that refer to each other, very large chunks, or a store of your own | [References and wider hits](#after-0110-references-in-the-text) |
 | Graphs with documents, or a chunker of your own | [Paragraphs, tables and figures](#after-0110-paragraphs-tables-and-figures-are-nodes) |
 | Neo4j or Memgraph with `runic.rag` | [The address decides about TLS](#after-0110-the-address-decides-about-tls) |
 | `runic-rag-docling`, PDF files, or a reader of your own | [Docling is a part of runic](#after-0110-docling-is-a-part-of-runic) |
@@ -95,6 +97,54 @@ If you have your own ports:
   `without`. The methods of `ChunkStore` get it too.
 - A store needs the methods of `DocumentStore` and a writer those of `DocumentWriter`, or old
   versions are not left out.
+
+## After 0.11.0: annexes belong to their contract
+
+Documents can have more relations than `replaces`, e.g. an annex belongs to its contract. See
+[State other relations](./rag/versions.md#state-other-relations).
+
+What is different:
+
+- If a title says that a document is an annex of another one, e.g. "Annex A to Contract B",
+  runic links the two documents. The annex is then outdated as soon as its contract is, unless
+  a new contract takes it over. Call `rag.unrelate_documents()` if a link is wrong, and runic
+  does not create it again.
+- `report.left_out` also names titles of annexes whose contract is missing or not clear.
+- The edges `RELATED_DOCUMENT` have more kinds than `replaces`, and the new properties `method`
+  and `review`. If you read them in your own queries, check `kind`, and leave out the edges with
+  `review: "open"`, because a person has not confirmed them yet.
+- An ontology file can use the new field `document_relation`. Older versions of runic refuse
+  such a file.
+
+## After 0.11.0: references in the text
+
+runic finds references such as "see section 4.2" and "according to Contract B" without a model.
+See [References that runic finds in the text](./rag/versions.md#references-that-runic-finds-in-the-text).
+
+What you have to do:
+
+- Run `bootstrap_schema()`, because `ContentSection` has a new index. For a generated package,
+  run `python -m runic.rag generate` again and then the new migration.
+- Ingest your documents again. runic then replaces the stored version of each document, even if
+  the file has not changed. Until then, `widen="chapter"` adds nothing to the section.
+- Rename an attribute in your ontology file if it is called `document_names`,
+  `referenced_sections` or `referenced_elements`.
+
+What is different:
+
+- `report.missing_documents` also holds names from the text, e.g. "Contract B". Before, it only
+  held the sources in relations.
+- `report.left_out` also names references that do not fit exactly one part or document.
+- A question gets at most 120,000 characters of chunks. Before, there was no limit. Set
+  `RUNIC_RAG_RETRIEVAL__CONTEXT_MAX_CHARS=0` to turn it off.
+
+If you have your own store:
+
+- `DocumentStore` needs `document_names`, and `DocumentWriter` needs `document_names`,
+  `set_document_names` and `chunks_like`.
+- `ChunkStore.chunks_around` gets the arguments `chapter` and `document`, but only if a question
+  uses `widen`.
+- The setting `context_references` needs the new port `ReferenceStore`.
 
 ## After 0.11.0: paragraphs, tables and figures are nodes
 

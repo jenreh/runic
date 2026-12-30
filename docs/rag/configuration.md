@@ -363,6 +363,13 @@ python -m runic.rag generate ontology.yaml pump_graph --check   # for CI, writes
 
 `ingest --source S` stores the document under the name `S` instead of its path, e.g. for a file with a temporary name. runic recognizes a document by this name. If you ingest another file with the same name, it replaces the first one.
 
+`ingest` also has `--replaces`, `--annex-of` and `--drops` for the [relations](./versions.md#state-other-relations) of the document. `relate` states, confirms or takes back a relation without an ingestion:
+
+```bash
+python -m runic.rag relate contract-b.pdf drops annex-c.pdf
+python -m runic.rag relate contract-b.pdf drops annex-c.pdf --remove
+```
+
 ---
 
 ## A .env example
@@ -481,6 +488,9 @@ app:
       context_after: 1
       context_page: false
       context_section: false
+      widen: none                # none | section | chapter | document
+      context_references: false
+      context_max_chars: 120000  # 0 means unlimited
       max_facts: 60
       max_listed: 400
       plan_questions: true

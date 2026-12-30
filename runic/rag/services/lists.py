@@ -176,9 +176,9 @@ class ListService:
 
     def answer(self, question: str, plan: QuestionPlan, scope: Scope) -> Answer | None:
         """Return the list for *question*, or None if nothing in the graph fits."""
-        if scope.only:
+        if scope.is_filtered:
             # Another document can state another value of the same thing.
-            scope = scope.limited_to(self._store.documents_with(scope.only))
+            scope = scope.limited_to(self._store.documents_with(scope.only or {}))
         if plan.wants_documents:
             return self._fitting_documents(question, plan, scope)
         lines = self._collect(question, plan, scope)

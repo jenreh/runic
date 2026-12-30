@@ -73,19 +73,18 @@ from runic.rag.ontology import Ontology
 from runic.rag.ports import (
     BlockSplitter,
     ContentWriter,
-    DocumentStore,
-    DocumentWriter,
     ExtractionStore,
 )
 from runic.rag.services.compat import StoredModelCheck
+from runic.rag.services.documents import DocumentService
 from runic.rag.services.extraction import ChunkExtraction, ExtractedChunks
 from runic.rag.services.fact_writing import EntityFacts, TypedFacts
 from runic.rag.services.report import IngestionReport
 from runic.rag.tables import read_table
-from runic.rag.validity import REPLACES, check_replaced
+from runic.rag.validity import REPLACES
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Iterable, Sequence
 
     from runic.rag.config import RagSettings
     from runic.rag.domain import Chunk, ExtractionStatus, UnreadDocument
@@ -149,12 +148,13 @@ class IngestionService:
         reader: DocumentReader | None = None,
     ) -> None:
         self._subject_of = subject_of or _title_as_subject
+        self._ontology = ontology or Ontology.default()
         self._store = store
+        self._documents = DocumentService(store, self._ontology.spec)
         self._chunker = chunker
         self._embedder = embedder
         self._resolver = resolver
         self._settings = settings
-        self._ontology = ontology or Ontology.default()
         self._reader = reader or make_reader(settings.reader)
         self._budget = budget_guard or BudgetGuard(
             max_llm_calls=settings.limits.max_llm_calls,
@@ -182,17 +182,18 @@ class IngestionService:
         *,
         source: str,
         metadata: dict[str, Any] | None = None,
+        relations: Iterable[DocumentRelation] = (),
         replaces: str | Path | None = None,
     ) -> IngestionReport:
         """Ingest *text* tagged with *source*; return the write counts.
 
         Idempotent: re-ingesting identical text MERGEs onto the same nodes/edges,
         so counts stay stable and no duplicates are created. Changed text with a
-        known *source* replaces the old text.  See :meth:`ingest_parsed` for *metadata*
-        and *replaces*.
+        known *source* replaces the old text.  See :meth:`ingest_parsed` for the other
+        arguments.
         """
         document = _with_metadata(parse_text(text, source=source), metadata)
-        return self.ingest_parsed(document, replaces=replaces)
+        return self.ingest_parsed(document, relations=relations, replaces=replaces)
 
     def ingest_document(
         self,
@@ -201,6 +202,7 @@ class IngestionService:
         source: str | None = None,
         subject: Subject | None = None,
         metadata: dict[str, Any] | None = None,
+        relations: Iterable[DocumentRelation] = (),
         replaces: str | Path | None = None,
     ) -> IngestionReport:
         """Read the file at *path* and ingest it; return the write counts.
@@ -213,13 +215,16 @@ class IngestionService:
             path, source=source, reader=self._reader, cache=self._cache
         )
         document = _with_metadata(document, metadata)
-        return self.ingest_parsed(document, subject=subject, replaces=replaces)
+        return self.ingest_parsed(
+            document, subject=subject, relations=relations, replaces=replaces
+        )
 
     def ingest_parsed(
         self,
         document: ParsedDocument,
         *,
         subject: Subject | None = None,
+        relations: Iterable[DocumentRelation] = (),
         replaces: str | Path | None = None,
     ) -> IngestionReport:
         """Ingest a document that an application has already read.
@@ -229,10 +234,14 @@ class IngestionService:
         Without it ``subject_of`` decides, which uses the title by default.
 
         ``document.metadata`` can hold the version and the dates of the document, and
-        the fields of the ontology file.  *replaces* is the source of the old version,
-        which stays in the graph.  It can also arrive later.
+        the fields of the ontology file.
+
+        *relations* says what the document is for others, in addition to
+        ``document.relations``.  They take the place of the stored ones of the same
+        kinds.  *replaces* is short for the relation to the old version, which stays in
+        the graph.  The other documents can also arrive later.
         """
-        document = _replacing(document, replaces)
+        document = _with_relations(document, relations, replaces)
         document, subject = self._named(document, subject)
         return self._ingest_chunks(document, self._split(document), subject)
 
@@ -242,18 +251,21 @@ class IngestionService:
         tables: Sequence[TableMapping],
         *,
         metadata: dict[str, Any] | None = None,
+        relations: Iterable[DocumentRelation] = (),
         replaces: str | Path | None = None,
     ) -> IngestionReport:
         """Ingest the tables of the file at *path* without a model.
 
-        See :meth:`ingest_parsed` for *metadata* and *replaces*.
+        See :meth:`ingest_parsed` for the other arguments.
         """
         if self._facts is None:
             raise ConfigError("Tables need an ontology file.")
         spec = self._ontology.spec
         size = spec.content.chunk_size if spec else self._settings.chunking.size
         document = ParsedDocument(source=str(path), title=Path(path).stem)
-        document = _replacing(_with_metadata(document, metadata), replaces)
+        document = _with_relations(
+            _with_metadata(document, metadata), relations, replaces
+        )
         document, subject = self._named(document, None)
         content = read_table(path, tables, title=document.title, size=size)
         document = document.model_copy(update={"blocks": content.blocks})
@@ -317,8 +329,17 @@ class IngestionService:
                 writer.set_chunk_fields(ids, {"extraction_status": status})
             stamp = {"id": document.id, "ontology_version": self._version}
             writer.write_content(ContentLayer(document=stamp, chunks=[]))
+            found = self._documents.refresh(writer)
         return report.model_copy(
-            update={"chunks": len(extracted.found), "failed": extracted.failed}
+            update={
+                "chunks": len(extracted.found),
+                "failed": extracted.failed,
+                "missing_documents": found.missing_for(document.source),
+                "left_out": [
+                    *report.left_out,
+                    *found.left_out.get(document.source, []),
+                ],
+            }
         )
 
     def remove_document(self, source: str) -> int:
@@ -329,7 +350,9 @@ class IngestionService:
         with self._store.writer() as writer:
             if not isinstance(writer, ContentWriter):
                 raise ConfigError("This store cannot remove documents.")
-            return writer.remove_document(source)
+            removed = writer.remove_document(source)
+            self._documents.refresh(writer)
+        return removed
 
     def _named(
         self, document: ParsedDocument, subject: Subject | None
@@ -383,7 +406,8 @@ class IngestionService:
             log.debug("No chunks produced for source %s", source)
             self._remove_emptied(source)
             return IngestionReport()
-        self._check_relations(document)
+        # Stop before anything is paid for.
+        self._documents.check(source, document.relations)
 
         # The embeddings come first.  If they fail, nothing was paid for the facts.
         vectors = self.embed_texts([self._embedded(chunk) for chunk in chunks])
@@ -417,7 +441,7 @@ class IngestionService:
         report = report.model_copy(
             update={
                 "chunks": len(chunks),
-                "left_out": [*unknown, *report.left_out],
+                "left_out": [*unknown, *layer.left_out, *report.left_out],
                 "failed": extracted.failed,
             }
         )
@@ -432,15 +456,6 @@ class IngestionService:
         if report.left_out:
             log.info("Left out of %s: %s", source, count_reasons(report.left_out))
         return report
-
-    def _check_relations(self, document: ParsedDocument) -> None:
-        """Stop before anything is paid for if *document* would replace itself."""
-        if not document.relations:
-            return
-        if not isinstance(self._store, DocumentStore):
-            raise ConfigError("This store cannot store relations between documents.")
-        targets = [r.target for r in document.relations if r.kind == REPLACES]
-        check_replaced(document.source, targets, self._store.documents())
 
     def _has_complete_version(self, source: str) -> bool:
         store = self._store
@@ -483,6 +498,7 @@ class IngestionService:
             if not isinstance(writer, ContentWriter):
                 return
             removed = writer.remove_document(source)
+            self._documents.refresh(writer)
         if removed:
             log.warning("%s has no text now; %d old chunks removed", source, removed)
 
@@ -603,7 +619,8 @@ class IngestionService:
         facts = self._prepare(source, extracted, subject)
         statuses = extracted.statuses()
         with self._store.writer() as writer:
-            relations = _all_relations(writer, source, stated)
+            # The old version takes its stored relations with it.
+            relations = self._documents.with_stored(writer, source, stated)
             removed = self._remove_old_version(writer, layer)
             for chunk in layer.chunks:
                 vector = vectors[self._embedded(chunk)]
@@ -611,8 +628,14 @@ class IngestionService:
                 self._write_chunk(writer, chunk, vector, status)
             self._write_content(writer, layer)
             report = facts.write(writer, replaced=bool(removed))
-            missing = _relate(writer, source, relations)
-        return report.model_copy(update={"missing_documents": missing})
+            self._documents.read_names(writer, layer)
+            found = self._documents.store(writer, source, relations)
+        return report.model_copy(
+            update={
+                "missing_documents": found.missing_for(source),
+                "left_out": [*report.left_out, *found.left_out.get(source, [])],
+            }
+        )
 
     def _write_content(self, writer: Writer, layer: ContentLayer) -> None:
         """Write the document around its chunks if the store supports it."""
@@ -669,32 +692,13 @@ def _with_metadata(
     return document.model_copy(update={"metadata": merged})
 
 
-def _replacing(document: ParsedDocument, old: str | Path | None) -> ParsedDocument:
-    """Return *document* as the new version of the one with the source *old*."""
-    if old is None:
-        return document
-    replaces = DocumentRelation(kind=REPLACES, target=str(old))
-    return document.model_copy(update={"relations": [*document.relations, replaces]})
-
-
-def _all_relations(
-    writer: Writer, source: str, stated: Sequence[DocumentRelation]
-) -> list[DocumentRelation]:
-    """Return the *stated* relations of a document and the stored ones of other kinds.
-
-    So an ingestion that names no relation keeps what an earlier one has stated.
-    """
-    if not isinstance(writer, DocumentWriter):
-        return list(stated)
-    kinds = {relation.kind for relation in stated}
-    stored = writer.document_relations(source)
-    return [*(r for r in stored if r.kind not in kinds), *stated]
-
-
-def _relate(
-    writer: Writer, source: str, relations: Sequence[DocumentRelation]
-) -> list[str]:
-    """Write the *relations* of a document, and return the missing documents."""
-    if not isinstance(writer, DocumentWriter):
-        return []
-    return writer.relate_document(source, relations)
+def _with_relations(
+    document: ParsedDocument,
+    relations: Iterable[DocumentRelation],
+    replaces: str | Path | None,
+) -> ParsedDocument:
+    """Return *document* with *relations*, e.g. as the new version of *replaces*."""
+    stated = [*document.relations, *relations]
+    if replaces is not None:
+        stated.append(DocumentRelation(kind=REPLACES, target=str(replaces)))
+    return document.model_copy(update={"relations": stated})

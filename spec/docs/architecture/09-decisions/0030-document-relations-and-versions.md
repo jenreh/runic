@@ -10,7 +10,7 @@ sources:
 ## Status
 <!-- section: status -->
 
-Proposed, 2026-12-29. Implemented on branch `feature/automatic-document-structure` (phases 5 and 6 of the structure plan). Only the references that runic finds in a text without a model follow in phase 7. Nothing is merged or released.
+Proposed, 2026-12-29. Implemented on branch `feature/automatic-document-structure` (phases 5 to 7 of the structure plan). Nothing is merged or released.
 
 ## Context
 <!-- section: context -->
@@ -31,7 +31,10 @@ A single `supersedes` field would not cover annexes and references. Guessing the
 - Someone has to say which document replaces which, and every search has to know which sources apply on a date.
 - Whether a document is valid, and which annexes a contract has, is computed for each question from the dates and the stored relations, and never stored. Removing the new version therefore makes the old one valid again.
 - An old contract keeps the annexes of its last valid day. If this day is not known, a newer version of an annex only counts if it was stated for the old contract too.
+- A `drops` relation of an amendment also counts for the contract that it amends, until the amendment expires or is replaced. An amendment that no longer applies must not hide a valid annex.
 - Titles such as "Annex C to Contract A" create `annex_of`, but only if exactly one document fits. `replaces` never comes from a title.
+- Names of other documents in a text create `references` without a model. The names are stored in the property `document_names`, so a relation can appear when its document arrives. A name that fits several documents creates none, except if they are versions of one document. Then the version that is valid on the day of the ingestion counts.
+- For each new document, the texts of all others are searched for its title.
 - Every question reads the relations of all documents. In a test without a database, the rules took 29 ms for 5,000 documents.
 - A thing has one value for each attribute. `value_sources` names the document behind each value and description, so a question gets the value of a document that it may use. With `include_outdated`, only the value that was stored last is shown.
 

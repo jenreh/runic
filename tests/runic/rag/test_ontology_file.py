@@ -69,6 +69,32 @@ def test_passage_is_an_older_word_for_chunk_in_a_file() -> None:
     assert old.digest() == load_ontology(FILE).digest()
 
 
+def test_a_relation_can_be_one_between_documents() -> None:
+    spec = OntologyFile.model_validate(
+        _changed(lambda d: d["relations"][0].update(document_relation="annex_of"))
+    )
+    first, rejected = spec.relations[0], spec.relations[-1]
+    assert spec.document_relations() == {first.name: "annex_of"}
+    assert load_ontology(FILE).document_relations() == {}
+    # A relation that somebody rejected is never read.
+    spec = OntologyFile.model_validate(
+        _changed(
+            lambda d: d["relations"][-1].update(
+                document_relation="annex_of", status="rejected"
+            )
+        )
+    )
+    assert rejected.name not in spec.document_relations()
+
+
+def test_the_new_field_does_not_change_the_hash_of_older_files() -> None:
+    """A generated package stores this hash, and its database an index for it."""
+    old = "bffec39c30efa09c1cf00dd65b60eeed977d29e13b74e88718ac6daa1cd4a91d"
+    assert load_ontology(FILE).digest() == old
+    new = _changed(lambda d: d["relations"][0].update(document_relation="drops"))
+    assert OntologyFile.model_validate(new).digest() != old
+
+
 def _name_attribute(data: dict[str, Any], name: str) -> None:
     data["types"][0]["attributes"][1].update(name=name)
 
@@ -90,6 +116,10 @@ def test_the_hash_ignores_comments_but_not_content() -> None:
         (lambda d: d["types"][0].update(name="Equip) DETACH DELETE"), "Equip"),
         (lambda d: d["relations"][0].update(name="PART OF"), "PART OF"),
         (
+            lambda d: d["relations"][0].update(document_relation="ends"),
+            "document_relation",
+        ),
+        (
             lambda d: d["types"][0]["attributes"][1].update(name="embedding"),
             "embedding",
         ),
@@ -102,6 +132,8 @@ def test_the_hash_ignores_comments_but_not_content() -> None:
                 "elements",
                 "described_by",
                 "document_relations",
+                "document_names",
+                "referenced_sections",
                 "extraction_status",
                 "extraction_subject",
             )

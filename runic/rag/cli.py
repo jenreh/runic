@@ -1,9 +1,11 @@
 """Typer CLI for runic.rag — a thin stub over :class:`~runic.rag.facade.GraphRAG`.
 
-Four commands mirror the facade verbs, and one writes code:
+Five commands mirror the facade verbs, and one writes code:
 
 * ``bootstrap`` — create the entity types and indexes.
-* ``ingest <path> [--source] [--replaces]`` — ingest a document from disk.
+* ``ingest <path> [--source] [--replaces] [--annex-of] [--drops]`` — ingest a document
+  from disk, and say what it is for others.
+* ``relate <source> <kind> <target> [--remove]`` — the same without an ingestion.
 * ``extract`` — read the stored chunks that have no entities yet.
 * ``query <text> [--mode]`` — ask a question and print the cited answer.
 * ``generate <ontology.yaml> <target> [--check]`` — turn an ontology file into a
@@ -26,10 +28,12 @@ from typing import TYPE_CHECKING
 import typer
 
 from runic.rag.config import load_settings
+from runic.rag.domain import DocumentRelation
 from runic.rag.exceptions import OntologyError
 from runic.rag.facade import GraphRAG
 from runic.rag.generate import generate as generate_package
 from runic.rag.generate import outdated
+from runic.rag.validity import ANNEX_OF, DROPS
 
 if TYPE_CHECKING:
     from runic.rag.services import IngestionReport
@@ -68,10 +72,52 @@ def ingest(
     replaces: str | None = typer.Option(
         None, "--replaces", help="The source of the old version of this document."
     ),
+    annex_of: list[str] = typer.Option(
+        [], "--annex-of", help="The source of a contract that this annex belongs to."
+    ),
+    drops: list[str] = typer.Option(
+        [], "--drops", help="The source of an annex that is not used any more."
+    ),
 ) -> None:
     """Ingest a document at PATH into the knowledge graph."""
-    report = _build().ingest_document(path, source=source, replaces=replaces)
+    relations = [
+        DocumentRelation(kind=kind, target=target)
+        for kind, targets in ((ANNEX_OF, annex_of), (DROPS, drops))
+        for target in targets
+    ]
+    report = _build().ingest_document(
+        path, source=source, relations=relations, replaces=replaces
+    )
     _show(f"Ingested {path}", report)
+
+
+@app.command()
+def relate(
+    source: str = typer.Argument(..., help="The source of the first document."),
+    kind: str = typer.Argument(
+        ..., help="replaces, annex_of, amends, drops, references or an own kind."
+    ),
+    target: str = typer.Argument(..., help="The source of the second document."),
+    remove: bool = typer.Option(
+        False, "--remove", help="Take the relation back, or reject a suggestion."
+    ),
+) -> None:
+    """State what the document SOURCE is for the document TARGET."""
+    rag = _build()
+    try:
+        if remove:
+            done = rag.unrelate_documents(source, kind, target)
+        else:
+            done = rag.relate_documents(source, kind, target)
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    if remove and not done:
+        typer.echo(f"There is no such relation: {source} {kind} {target}", err=True)
+        raise typer.Exit(code=1)
+    typer.echo(f"{'Removed' if remove else 'Stored'}: {source} {kind} {target}")
+    if not done:
+        typer.echo(f"Not in the graph yet: {target}", err=True)
 
 
 @app.command()

@@ -51,13 +51,14 @@ sources:
 | --- | --- |
 | `facade.py` | `GraphRAG`, the only place that chooses adapters |
 | `ports.py`, `domain.py` | Protocols and value objects |
-| `services/` | `IngestionService` with the reading of the chunks (`extraction.py`) and the writing of what was found (`fact_writing.py`), `RetrievalService`, the documents that a question may use (`scope.py`), the relations between documents (`documents.py`), list answers, corrections ([0003](09-decisions/0003-separate-ingestion-and-retrieval.md)) |
+| `services/` | `IngestionService` with the reading of the chunks (`extraction.py`) and the writing of what was found (`fact_writing.py`), `RetrievalService`, the documents that a question may use (`scope.py`), the relations between documents (`documents.py`), the text around a hit (`widening.py`), list answers, corrections ([0003](09-decisions/0003-separate-ingestion-and-retrieval.md)) |
 | `adapters/` | Chunking, extraction, embedding, resolution, retrieval, reranking, synthesis, question planning |
 | `adapters/readers/` | The Docling reader, the only code that imports Docling |
 | `store.py`, `content_store.py`, `document_store.py`, `extraction_store.py`, `list_store.py`, `correction_store.py`, `_dialects.py` | `GraphStore` on top of the mapper, with the differences per backend |
 | `models.py` | Node and edge classes of the knowledge graph |
 | `ontology*.py`, `facts.py`, `tables.py`, `gaps.py`, `generate.py` | Ontology file, fact checks, table import, gap report, code generator |
 | `metadata.py`, `validity.py`, `document_relations.py` | Metadata that every document can have, the rules for outdated documents and annexes, and the search for relations in titles and facts ([0030](09-decisions/0030-document-relations-and-versions.md), [0031](09-decisions/0031-ontology-only-suggests-document-relations.md)) |
+| `references.py`, `cross_references.py` | Finds references in English and German texts without a model, and links those to a part of the same document |
 | `layout.py` | Rules for headings and layout that apply to every reader |
 | `concurrency.py` | `BudgetGuard`, `RateLimiter`, `ContentCache`, thread pool |
 

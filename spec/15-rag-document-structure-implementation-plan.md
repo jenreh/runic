@@ -20,8 +20,8 @@ Tick a box when the code and its tests are finished. The docs have boxes of thei
 | 3 | Blocks, elements, next links, table headers | 21 to 28, 76 | Done, committed |
 | 4 | Reliable extraction, with and without an ontology | 29 to 41, rest of 76 | Done, committed |
 | 5 | Embedding text, metadata, versions, outdated documents | 42 to 44, 55 to 57, 62, 63, 66 to 68, 70, the part of 58 to 60 that `replaces` needs | Done, committed |
-| 6 | Annexes, own relations, suggestions from an ontology | 58 to 61, 64, 65, 69 | Done, not committed |
-| 7 | References inside and between documents, widening | 49 to 54, 71 to 73 | Open |
+| 6 | Annexes, own relations, suggestions from an ontology | 58 to 61, 64, 65, 69 | Done, committed |
+| 7 | References inside and between documents, widening | 49 to 54, 71 to 73 | Done, committed |
 | 8 | Figures | 45 to 48 | Open |
 | 9 | The two graphs for a prompt | 74, 75 | Open |
 | 10 | Communities | 77 to 89 | Open |
@@ -226,6 +226,53 @@ Tick a box when the code and its tests are finished. The docs have boxes of thei
 - [x] The integration tests of `runic.rag` with Neo4j (334), Memgraph (334), RelateDB (335), ArcadeDB (334) and AGE (331, 3 skipped) on 2026-12-30. They pass.
 - [x] All checks with the embedded FalkorDB on 2026-12-30 (3,912 passed, coverage 93%), ruff, ty, the docs build, the links, the examples of `versions.md`, the audit and the secret scan
 
+### Review of phase 6 on 2026-12-30
+
+Each of these was a bug with a test that failed first:
+
+- [x] A contract that drops an annex of its own still used it (64)
+- [x] An annex that was found by its title stayed with a contract that was removed, also if the contract was back with another source (61)
+- [x] "Annex 1" did not fit one document if an "Annex 1.1" existed (65)
+- [x] A relation that an application passed with `method="title"`, `method="model"` or `review="open"` disappeared without a message (59)
+- [x] Quotes that an application passed were deleted (59)
+- [x] The report of `extract_missing()` did not name documents that a text mentions and that are not in the graph (65)
+- [x] An annex of 1,500 old contracts made `list_documents()` take 9 seconds (70)
+- [x] The reason for an annex of several contracts had a wrong verb, and the prompt did not tell two documents with one title apart (69)
+- [x] A search of an application got an empty filter in place of none (69)
+- [x] A title without letters or digits fitted other titles without them (61)
+- [x] The `drops` of an amendment counts for its contract too (64, 65)
+- [x] All checks after the review and this change: the embedded FalkorDB (3,937 passed, coverage 93%), Neo4j (338), Memgraph (338), RelateDB (339), ArcadeDB (338) and AGE (335, 3 skipped), ruff, ty, the docs build, the links, the examples of `versions.md` and the secret scan. The audit server refused the request (403) after the review. `uv.lock` has not changed since the clean audit of the same day.
+
+## Phase 7: references in the text and widening
+
+### References inside a document
+
+- [x] `references.py`: names of parts and of documents in English and German texts, without a model (49)
+- [x] `number` on sections, tables and figures (50)
+- [x] `CROSS_REFERENCES` with a quote, only if exactly one part fits (51)
+- [x] `ContentLayer.link` and `write_content` accept properties of an edge (53)
+
+### References between documents
+
+- [x] `references` with `method: text`, quotes and chunks, without a confirmation (52)
+- [x] A name without a document waits in `missing_documents` and in `missing` of `list_documents()` (52)
+- [x] The texts of other documents are searched for the title of each new document (52)
+
+### Widening
+
+- [x] `widen` as a setting and as an argument of `query` and `retrieve`, and `context_max_chars` (71)
+- [x] `chapter_id` on each section (72)
+- [x] `context_references` and the port `ReferenceStore` (73)
+
+### Tests, docs and checks
+
+- [x] Success criteria 8 and 10
+- [x] Docs: `versions.md`, `retrieval.md`, `configuration.md`, `api.md`, `ingestion.md`, `ontology-file.md`, `custom-ports.md`, `upgrading.md` and the diagram `rag-graph-model.svg`
+- [x] `spec/docs/`, ADR status
+- [x] Simplify the code
+- [x] The integration tests of `runic.rag` on 2026-12-30: Neo4j (372 passed), Memgraph (372), ArcadeDB (372), RelateDB (373) and AGE (369, 4 skipped)
+- [x] All checks on 2026-12-30: `task test` (6,419 passed, coverage 94%), ruff, ty, the docs build, the new examples, the audit and the secret scan
+
 ## Decisions made during the work
 
 - **Phase 2 keeps the blocks as they are today.** `layout.py` joins neighbouring text of the same section and page into one block that begins with its heading. One block for each paragraph follows in phase 3, together with the chunker that joins them again (12, 23, 26). Otherwise every short paragraph would be a chunk of its own until then.
@@ -289,6 +336,19 @@ Tick a box when the code and its tests are finished. The docs have boxes of thei
 - **`include_related` follows both directions.** So a question about an annex finds its contract, and a question about a document finds those that refer to it (69).
 - **The port `DocumentWriter` has changed.** `relate_document` is gone. This port was not released yet.
 - **An ontology file without the new field keeps its hash**, so nothing is ingested again (65).
+- **`drops` wins over `annex_of` for the same contract.** The annex is then outdated, except if another valid contract uses it. A newer version that is stated for the contract too stays (64).
+- **The `drops` of an amendment counts for its contract too**, as the user decided on 2026-12-30. It counts from the first day of the amendment until it expires or is replaced. A short name such as "Annex C" in an amendment means an annex of its contract (64, 65).
+- **A removed contract keeps its annexes until exactly one other document has its title.** So a contract with a new source gets them, and a new version without this title still takes them over (61).
+- **An application cannot pass an open relation.** It gets a `ValueError`, because runic finds the suggestions itself, and silently confirming one could hide a valid document (59, 65).
+- **The names in a text are stored in the property `document_names`**, separate from the relations. A question reads all relations, so the names would only make it slower. The relations are found again from the names after each change (52).
+- **A name after a word such as "see" is a name, and every other find is a title.** Only a name can be missing. A title is only looked for because a document has it, so nobody waits for it after this document was removed. A standard such as "ISO 9001" is only listed in `left_out`, because most texts name standards that nobody ingests (52).
+- **A name that fits several versions of one document leads to the valid one.** The day is the one of the last ingestion, because the edges are only written then (52).
+- **If a model and the text name the same document, the relation has `method: text`**, because the text is the stronger proof (52).
+- **A mention is left out of the words for the model if the documents have another relation**, and at most ten mentions are named. A long text can mention hundreds, and each question would pay for them (69).
+- **The limit `context_max_chars` is 120,000 characters by default.** The 20 chunks of the `ParagraphChunker` can have about 96,000, so the default cuts none of them off. The hits come first, then neighbours, references and wider steps (71).
+- **The steps of `widen` are read one after the other**, and texts in groups of 50, so a long document is not read beyond the limit (71).
+- **With `only=`, a reference does not lead to another document**, because the question has chosen its documents (73).
+- **A section without a text of its own stands for the sections in it**, up to two levels deep, if a reference leads to it (73).
 - **Runewright is changed only in a git worktree**, because another chat works in its main checkout.
 
 ## Todos for later phases
@@ -296,9 +356,8 @@ Tick a box when the code and its tests are finished. The docs have boxes of thei
 - Phase 10: add one example that ingests a document, completes failed chunks with `extract_missing()` and builds communities.
 - Phase 8: write the description of a figure to its element and its chunk, and list a figure without any text in `left_out` (46 to 48).
 - `spec/docs/` was brought up to date after the commit of phase 3 (2026-12-29).
-- Phase 12: Runewright needs the new reserved names, including `elements`, `many_things` and `related_documents`.
+- Phase 12: Runewright needs the new reserved names, including `elements`, `many_things`, `related_documents`, `document_names`, `referenced_elements` and `referenced_sections`.
 - Phase 12: Runewright needs the grouped settings, e.g. `settings.retrieval.top_k`. A prototype there imports `services.ingestion._embedded`, which is a method now. The ports have new arguments, which are `without` for `ChunkSearch` and `source` for `Writer`.
-- Phase 7: `references` from a text uses `method: text`, which `DocumentRelation.method` does not know yet. The lookup of names is in `document_relations.py`, and a reference takes the version that is valid today if several versions have the title (52).
 - Phase 12: Runewright needs the field `document_relation` in its own checks before it can propose it (65).
 - Phase 11: raise the lower bound `runic-py[graphrag]>=0.11.0` in `packages/runic-rag-docling/pyproject.toml` to the new version of runic before the last release of the add-on.
 
@@ -311,8 +370,9 @@ Tick a box when the code and its tests are finished. The docs have boxes of thei
 - The handling of model errors was only tested with a scripted model, never with a real provider.
 - The functions of `graspologic-native` are not tried yet (80).
 - The effect of the title in the embedding is not measured. This belongs to the evaluation in phase 11 (43).
-- Each question reads the title, the version and the relations of all documents, and each ingestion compares them. With 5,000 documents in an embedded FalkorDB, both took about 85 ms on 2026-12-30. Other databases and larger graphs are not measured.
+- Each question reads the title, the version and the relations of all documents, and each ingestion compares them. With 5,000 documents in an embedded FalkorDB, both took about 85 ms on 2026-12-30. With the names in the texts, an ingestion took 0.34 s in the same test, and 3.2 s if the new title is a word that stands in every text. Other databases and larger graphs are not measured.
 - The suggestions from an ontology file were only tested with a scripted model. How often a real model reads such a statement correctly is not known.
+- The words that announce a reference were chosen by hand and only tried with invented texts. How many references of real contracts and manuals they find is not measured.
 
 ## Rules that are easy to forget
 

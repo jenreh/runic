@@ -33,21 +33,22 @@ from runic.rag.services import (
     ListService,
     RetrievalService,
 )
-from runic.rag.services.scope import as_day
+from runic.rag.services.documents import DocumentService
 from runic.rag.store import GraphStore
 from runic.rag.tables import load_tables
-from runic.rag.validity import on_day
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable, Collection, Iterable, Mapping
     from datetime import date
 
     from runic.rag.domain import (
         Answer,
+        DocumentRelation,
         ParsedDocument,
         RetrievalContext,
         StoredDocument,
         Subject,
+        Widen,
     )
     from runic.rag.ports import (
         Chunker,
@@ -145,6 +146,7 @@ class GraphRAG:
             reader=reader,
         )
         spec = ontology.spec
+        self._documents = DocumentService(self._store, spec)
         self._corrections = (
             CorrectionService(self._store, spec, self._ingestion.embed_texts)
             if spec is not None
@@ -341,14 +343,19 @@ class GraphRAG:
         *,
         source: str,
         metadata: dict[str, Any] | None = None,
+        relations: Iterable[DocumentRelation] = (),
         replaces: str | Path | None = None,
     ) -> IngestionReport:
         """Ingest *text* tagged with *source*; return the ingestion report.
 
-        See :meth:`ingest_document` for *metadata* and *replaces*.
+        See :meth:`ingest_document` for the other arguments.
         """
         return self._ingestion.ingest(
-            text, source=source, metadata=metadata, replaces=replaces
+            text,
+            source=source,
+            metadata=metadata,
+            relations=relations,
+            replaces=replaces,
         )
 
     def ingest_document(
@@ -358,6 +365,7 @@ class GraphRAG:
         source: str | None = None,
         subject: Subject | None = None,
         metadata: dict[str, Any] | None = None,
+        relations: Iterable[DocumentRelation] = (),
         replaces: str | Path | None = None,
     ) -> IngestionReport:
         """Load and ingest the document at *path*; return the ingestion report.
@@ -368,12 +376,22 @@ class GraphRAG:
         ``version``, the ``language`` and the dates ``valid_from`` and ``valid_to`` of the
         document, and values for the metadata fields of the ontology file.
 
-        *replaces* is the source of the old version of this document. The old version
-        stays in the graph, and questions leave it out from then on. A changed file with
-        the same source deletes the old text instead.
+        *relations* says what this document is for others, e.g. an annex of a contract.
+        They take the place of the relations of the same kinds that an earlier call has
+        stated. See :class:`~runic.rag.domain.DocumentRelation` for the kinds, and
+        :meth:`relate_documents` for a relation without a new ingestion.
+
+        *replaces* is short for the relation to the old version of this document. The old
+        version stays in the graph, and questions leave it out from then on. A changed
+        file with the same source deletes the old text instead.
         """
         return self._ingestion.ingest_document(
-            path, source=source, subject=subject, metadata=metadata, replaces=replaces
+            path,
+            source=source,
+            subject=subject,
+            metadata=metadata,
+            relations=relations,
+            replaces=replaces,
         )
 
     def ingest_parsed(
@@ -381,15 +399,16 @@ class GraphRAG:
         document: ParsedDocument,
         *,
         subject: Subject | None = None,
+        relations: Iterable[DocumentRelation] = (),
         replaces: str | Path | None = None,
     ) -> IngestionReport:
         """Ingest a document that the application has already read.
 
         Its metadata belongs into ``document.metadata``. See :meth:`ingest_document` for
-        *replaces*.
+        the other arguments.
         """
         return self._ingestion.ingest_parsed(
-            document, subject=subject, replaces=replaces
+            document, subject=subject, relations=relations, replaces=replaces
         )
 
     def ingest_rows(
@@ -398,13 +417,14 @@ class GraphRAG:
         *,
         mapping: str | Path,
         metadata: dict[str, Any] | None = None,
+        relations: Iterable[DocumentRelation] = (),
         replaces: str | Path | None = None,
     ) -> IngestionReport:
         """Ingest the tables of a CSV file or a spreadsheet without a model.
 
         *mapping* is a YAML file that says what the columns mean, see
         :mod:`runic.rag.tables`. Its entries for the file name of *path* are used. See
-        :meth:`ingest_document` for *metadata* and *replaces*.
+        :meth:`ingest_document` for the other arguments.
         """
         spec = self._ontology.spec
         if spec is None:
@@ -414,7 +434,7 @@ class GraphRAG:
         if not tables:
             raise ConfigError(f"{mapping} has no table for the file {name}")
         return self._ingestion.ingest_table(
-            path, tables, metadata=metadata, replaces=replaces
+            path, tables, metadata=metadata, relations=relations, replaces=replaces
         )
 
     def extract_missing(self) -> IngestionReport:
@@ -438,7 +458,9 @@ class GraphRAG:
         """
         if self._corrections is None:
             raise ConfigError("Corrections need an ontology file.")
-        return self._corrections.apply(load_corrections(path))
+        report = self._corrections.apply(load_corrections(path))
+        self._documents.find_again()
+        return report
 
     def find_gaps(self) -> dict[str, int]:
         """Return how often a thing has no text or a chunk no place; empty if never.
@@ -455,6 +477,8 @@ class GraphRAG:
         only: Mapping[str, Any] | None = None,
         as_of: date | str | None = None,
         include_outdated: bool = False,
+        include_related: bool | Collection[str] = False,
+        widen: Widen | None = None,
     ) -> Answer:
         """Answer *q* using the configured retrievers; return a cited Answer.
 
@@ -463,9 +487,23 @@ class GraphRAG:
 
         A document that is not valid on the day *as_of*, today by default, is left out,
         except if *only* names its source.  *include_outdated* keeps all documents.
+
+        If *only* names the source of a document, *include_related* also covers its
+        annexes, also those that it took over from an older version, and the documents
+        that amend it.  For an annex it covers its valid contracts.  A list of kinds
+        chooses other relations, e.g. ``["references"]``.
+
+        *widen* shows the best hits with their ``section``, ``chapter`` or whole
+        ``document``.  Without it, the setting ``retrieval.widen`` counts.
         """
         return self._retrieval.query(
-            q, mode=mode, only=only, as_of=as_of, include_outdated=include_outdated
+            q,
+            mode=mode,
+            only=only,
+            as_of=as_of,
+            include_outdated=include_outdated,
+            include_related=include_related,
+            widen=widen,
         )
 
     def retrieve(
@@ -476,13 +514,21 @@ class GraphRAG:
         only: Mapping[str, Any] | None = None,
         as_of: date | str | None = None,
         include_outdated: bool = False,
+        include_related: bool | Collection[str] = False,
+        widen: Widen | None = None,
     ) -> RetrievalContext:
         """Return the evidence for *q* without asking the model for an answer.
 
         See :meth:`query` for the arguments.
         """
         return self._retrieval.retrieve(
-            q, mode=mode, only=only, as_of=as_of, include_outdated=include_outdated
+            q,
+            mode=mode,
+            only=only,
+            as_of=as_of,
+            include_outdated=include_outdated,
+            include_related=include_related,
+            widen=widen,
         )
 
     def list_documents(
@@ -490,9 +536,28 @@ class GraphRAG:
     ) -> list[StoredDocument]:
         """Return all documents with their metadata and relations, sorted by source.
 
-        Each one says whether it is valid on the day *as_of*, today by default, and
-        which document has replaced it.
+        Each one says whether it is valid on the day *as_of*, today by default, which
+        document has replaced it, and which annexes it has, also those that it took over
+        from an older version.
         """
-        fields = metadata_fields(self._ontology.spec, "document")
-        documents = self._store.documents([field.name for field in fields])
-        return on_day(documents, as_day(as_of))
+        return self._documents.listed(as_of)
+
+    def relate_documents(self, source: str, kind: str, target: str) -> bool:
+        """State what a document is for another one, without a new ingestion.
+
+        ``relate_documents("annex-c.pdf", "annex_of", "contract-a.pdf")`` says that the
+        first document is an annex of the second one. See
+        :class:`~runic.rag.domain.DocumentRelation` for the kinds. This also confirms a
+        relation that was only suggested.
+
+        *source* must be in the graph. *target* can arrive later, and then this returns
+        False.
+        """
+        return self._documents.relate(source, kind, target)
+
+    def unrelate_documents(self, source: str, kind: str, target: str) -> bool:
+        """Take a relation between two documents back, or reject a suggestion.
+
+        It stays away until somebody states it again. Returns False if there was none.
+        """
+        return self._documents.unrelate(source, kind, target)

@@ -437,9 +437,13 @@ you do, honour these contracts so the ingestion pipeline keeps working:
   document. Without it, a description from an [old version](./versions.md) can reach an
   answer.
 - **Know the documents.** Old versions are left out only if the store also implements
-  `DocumentStore`, and `replaces=` only works if the writer implements `DocumentWriter`.
-  Without `DocumentStore`, every question uses all documents, and `as_of` and
-  `include_outdated` raise a `ConfigError`.
+  `DocumentStore`, and [relations between documents](./versions.md#state-other-relations) only
+  work if the writer implements `DocumentWriter`. Without `DocumentStore`, every question uses
+  all documents, and `as_of`, `include_outdated`, `include_related`, `replaces=` and
+  `relations=` raise a `ConfigError`.
+- **Know the structure.** `chunks_around` of `ChunkStore` gets `chapter=True` or `document=True`
+  if a question [widens its hits](./retrieval.md#show-the-text-around-a-hit). The setting
+  `retrieval.context_references` needs a store that implements `ReferenceStore`.
 - **Writes are idempotent.** Re-ingesting the same content must not duplicate
   nodes or edges — implement upserts as `MERGE`-equivalent operations keyed on
   the canonical key / id.

@@ -23,7 +23,10 @@ print(answer.text)
 `query()` takes the question and an optional `mode` keyword:
 
 ```text
-rag.query(q, *, mode="auto", only=None, as_of=None, include_outdated=False)
+rag.query(
+    q, *, mode="auto", only=None, as_of=None, include_outdated=False, include_related=False,
+    widen=None,
+)
 # mode in {"auto", "local", "hybrid", "chunks", "list"}
 ```
 
@@ -44,7 +47,7 @@ results. These chunks are the text that the model reads. The graph then adds wha
 stands around them:
 
 1. **Neighbours.** The best three hits are shown together with the chunk before and
-   the chunk after them. You can also show the whole page or the whole section.
+   the chunk after them. You can also show [more of the document](#show-the-text-around-a-hit).
 2. **Facts.** The relations that were read in the found chunks are added.
 3. **Place.** Each chunk is shown with its document, its section and its page.
 
@@ -60,7 +63,47 @@ The mode decides which entities and relations are added to that.
 | `retrieval.context_hits` | How many of the best hits are shown with the text around them. | `3` |
 | `retrieval.context_before`, `retrieval.context_after` | Chunks before and after such a hit. | `1`, `1` |
 | `retrieval.context_page`, `retrieval.context_section` | Show the whole page or section of such a hit. | `false` |
+| `retrieval.widen` | How far such a hit is widened: `none`, `section`, `chapter` or `document`. | `none` |
+| `retrieval.context_references` | Also show what such a hit refers to. | `false` |
+| `retrieval.context_max_chars` | Characters of all chunks for the model. `0` means unlimited. | `120000` |
 | `retrieval.max_facts` | Relations for the model. | `60` |
+
+### Show the text around a hit
+
+A chunk is often too short to answer a question. With `widen`, the model also reads the section,
+the chapter or the whole document of the best hits:
+
+```python
+rag.query("How is the oil changed?", widen="chapter")
+```
+
+Each step has everything of the one before. The first one adds to the neighbours:
+
+| Step | What the model reads |
+| --- | --- |
+| `none` | the hit and its neighbours |
+| `section` | also all chunks under the same heading |
+| `chapter` | also all chunks of the chapter |
+| `document` | also all chunks of the document |
+
+A chapter is a heading of the first level with everything below it. If the whole document has
+one heading at the top, as in most Markdown files, the headings below it are the chapters. If a
+document has no headings, only `document` adds something.
+
+`widen` works for the best hits, whose number is in `retrieval.context_hits`. Without the
+argument, the setting `retrieval.widen` counts.
+
+The chunks around one hit are in reading order, and no chunk is shown twice. All of them together
+have at most `retrieval.context_max_chars` characters. runic adds the hits first, then their
+neighbours, the targets of their references and the wider steps, and in each step the closest
+chunks first. It stops at the first chunk that does not fit, and never cuts one.
+
+A text can refer to another part, e.g. "see section 4.2" or "Table 3". runic stores this as an
+edge `CROSS_REFERENCES` if exactly one part fits, and otherwise names the case in
+`report.left_out`. With `retrieval.context_references`, the model also reads this part. For a
+[reference to another document](./versions.md#references-that-runic-finds-in-the-text), it reads
+the first chunk. A question with `only=` stays in the documents that it found, and a document that
+is not valid is never added.
 
 ### Search only in some documents
 
@@ -72,6 +115,10 @@ that applies to chunks:
 ```python
 rag.query("How often is the guard checked?", only={"source": "manual.pdf"})
 ```
+
+With `include_related=True`, the question also covers what belongs to this document, e.g. the
+annexes of a contract. See
+[Ask about a document and what belongs to it](./versions.md#ask-about-a-document-and-what-belongs-to-it).
 
 An entity can belong to several documents. So with a filter, runic does not search for
 entities, and every relation comes from one of the found chunks.
@@ -260,7 +307,7 @@ The `RetrievalContext` holds the fused evidence behind the answer:
 - `relations: list[RelationHit]` — each with `source_key`, `target_key`,
   `rel_type`, `description`, the names and types of both ends, and `documents`.
 - `documents: list[StoredDocument]` — the documents behind the chunks and relations, each
-  with `name`, `valid`, and `replaced_by`.
+  with `name`, `valid`, `replaced_by`, and `links`, which says what it is for other documents.
 
 ### Grounding with citations
 

@@ -25,8 +25,9 @@ class IngestionReport(BaseModel):
     without their facts, except if a complete version of it is in the graph.  Then that
     one stays, ``old_version_kept`` is true and all numbers are 0.
 
-    ``missing_documents`` lists the documents that this one names in a relation and that
-    are not in the graph.  The relation is created as soon as they are ingested.
+    ``missing_documents`` lists the documents that this one names and that are not in the
+    graph: the sources in its relations, and the titles in its text, e.g. "Contract B".
+    The relation is created as soon as they are ingested.
     """
 
     model_config = ConfigDict(frozen=True)

@@ -5,6 +5,7 @@ from __future__ import annotations
 from pydantic import Field
 
 from runic.rag.config._base import SettingsSection, section_config
+from runic.rag.domain import Widen
 
 __all__ = [
     "ChunkingSettings",
@@ -82,6 +83,13 @@ class RetrievalSettings(SettingsSection):
     context_after: int = 1
     context_page: bool = False
     context_section: bool = False
+    # How far these hits are widened, also over the neighbours.
+    widen: Widen = "none"
+    # Also show the part or the document that such a hit refers to.
+    context_references: bool = False
+    # Characters of all chunks given to the model; 0 means unlimited.  A chunk that does
+    # not fit is left out as a whole.
+    context_max_chars: int = Field(default=120_000, ge=0)
     # Relations given to the model.
     max_facts: int = 60
     # Things or documents that the model reads at most for a complete list.

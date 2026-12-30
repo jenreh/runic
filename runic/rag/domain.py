@@ -18,6 +18,7 @@ __all__ = [
     "ChunkHit",
     "Citation",
     "DocumentLayout",
+    "DocumentName",
     "DocumentRelation",
     "EntityHit",
     "ExtractedEntity",
@@ -39,6 +40,7 @@ __all__ = [
     "StoredDocument",
     "Subject",
     "UnreadDocument",
+    "Widen",
 ]
 
 
@@ -147,12 +149,72 @@ class Block(_Frozen):
 class DocumentRelation(_Frozen):
     """What a document is for another one.
 
-    ``target`` is the source of the other document.  With the kind ``replaces`` this
-    document is the new version of the other one.
+    ``target`` is the source of the other document.  runic knows these kinds:
+
+    * ``replaces``: this document is the new version of the other one.
+    * ``annex_of``: this document belongs to the other one, e.g. to a contract.
+    * ``amends``: this document changes a part of the other one, and both stay valid.
+    * ``drops``: this document no longer uses an annex of its own or of the one that it
+      replaces.  If it amends a contract, the contract does not use the annex either.
+    * ``references``: this document only mentions the other one.
+
+    An application can use other kinds.  They do not change which documents are valid.
+
+    ``method`` says who has found the relation: the application (``stated``), the title of
+    the document (``title``), a rule that finds the names of documents in a text
+    (``text``) or the model that has read a text (``model``).  An ``open``
+    relation is only a suggestion of the model, and it has no effect until it is
+    confirmed.  A ``rejected`` one has no effect either, and it is not suggested again.
+
+    ``quotes`` holds the places in the text that say it, and ``sources`` the ids of their
+    chunks.
+
+    An application that passes a relation states it, so ``method`` becomes ``stated``.
+    """
+
+    kind: str = Field(pattern=r"^[a-z][a-z0-9_]{0,47}$")
+    target: str
+    method: Literal["stated", "title", "text", "model"] = "stated"
+    review: Literal["confirmed", "open", "rejected"] = "confirmed"
+    quotes: list[str] = Field(default_factory=list)
+    sources: list[str] = Field(default_factory=list)
+
+
+class DocumentStatement(_Frozen):
+    """What a model has read about two documents, which are only known by their names.
+
+    ``said_by`` is the source of the document with the statement.  Each place in its text
+    has a quote and the id of its chunk.
     """
 
     kind: str
-    target: str
+    source_names: list[str]
+    target_names: list[str]
+    said_by: str
+    quotes: list[str]
+    chunks: list[str]
+
+
+class DocumentName(_Frozen):
+    """How the text of a document names another one.
+
+    ``kind`` says how it was found.  A ``name`` stands after a word such as "see", e.g.
+    "see Annex A".  A ``title`` is that of a document in the graph.  A ``standard`` such
+    as "ISO 9001" is mostly not in the graph, so nobody waits for it.
+
+    ``places`` holds a quote for each chunk with the name.
+    """
+
+    name: str
+    kind: Literal["name", "title", "standard"]
+    places: dict[str, str]
+
+
+class Annex(_Frozen):
+    """An annex of a document, and the older version that it was taken over from."""
+
+    source: str
+    taken_over_from: str | None = None
 
 
 class ParsedDocument(_Frozen):
@@ -255,6 +317,8 @@ class FailedChunk(_Frozen):
     reason: str
 
 
+# How far a hit is widened.  Each step has all of the one before.
+type Widen = Literal["none", "section", "chapter", "document"]
 type ExtractionStatus = Literal["done", "failed", "off"]
 """Whether the entities of a chunk are in the graph.
 
@@ -280,15 +344,30 @@ class StoredDocument(_Frozen):
     """A document in the graph.
 
     ``valid`` says whether it is valid on the day in question, and ``replaced_by`` is
-    the source of the newest document that has replaced it by then.
+    the source of the newest document that has replaced it by then.  ``outdated_with``
+    holds the sources of its contracts if it is only outdated because none of them is
+    valid, and ``dropped_by`` holds them if all of them have dropped it.  ``links`` says
+    in words what the document is for others on this day.
+
+    ``relations`` are the confirmed ones, ``suggestions`` those that a person has to
+    confirm, and ``rejected`` those that a person has taken back.  ``annexes`` and
+    ``missing`` are only filled in the list of all documents.  ``missing`` holds the
+    documents that this one names and that are not in the graph.
     """
 
     source: str
     title: str = ""
     metadata: dict[str, Any] = Field(default_factory=dict)
     relations: list[DocumentRelation] = Field(default_factory=list)
+    suggestions: list[DocumentRelation] = Field(default_factory=list)
+    rejected: list[DocumentRelation] = Field(default_factory=list)
+    annexes: list[Annex] = Field(default_factory=list)
+    missing: list[str] = Field(default_factory=list)
     valid: bool = True
     replaced_by: str | None = None
+    outdated_with: list[str] = Field(default_factory=list)
+    dropped_by: list[str] = Field(default_factory=list)
+    links: list[str] = Field(default_factory=list)
 
     @property
     def name(self) -> str:
@@ -306,6 +385,12 @@ class StoredDocument(_Frozen):
             return ""
         if self.replaced_by:
             return f"replaced by {self.replaced_by}"
+        if self.outdated_with:
+            are = "is" if len(self.outdated_with) == 1 else "are"
+            contracts = " and ".join(self.outdated_with)
+            return f"belongs to {contracts}, which {are} not valid"
+        if self.dropped_by:
+            return f"no longer used by {' and '.join(self.dropped_by)}"
         dates = {"from": "valid_from", "until": "valid_to"}
         limits = [
             f"{w} {self.metadata[n]}" for w, n in dates.items() if n in self.metadata
