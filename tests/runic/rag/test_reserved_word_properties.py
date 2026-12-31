@@ -1,6 +1,6 @@
 """``GraphStore``'s label and property arguments survive being reserved words.
 
-:class:`~runic.rag.store.GraphStore` takes ``label`` and ``prop`` as arguments
+:class:`~runic.rag.graph.store.GraphStore` takes ``label`` and ``prop`` as arguments
 and interpolates them into Cypher — they are not model attributes the OGM quotes
 on the caller's behalf.  The rag adapters pass fixed names, but the store is a
 public surface, so a caller may hand it whatever property their graph uses.
@@ -19,14 +19,14 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from runic.rag._dialects import (
+from runic.rag.core.config import RagSettings
+from runic.rag.graph.dialects import (
     _falkordb_fulltext_proc,
     _falkordb_vector_proc,
     _neo4j_fulltext_proc,
     _neo4j_vector_proc,
 )
-from runic.rag.config import RagSettings
-from runic.rag.store import GraphStore
+from runic.rag.graph.store import GraphStore
 from tests._backends import enabled_backends, make_driver, random_graph_name
 
 if TYPE_CHECKING:
@@ -101,8 +101,9 @@ def _store(driver: Any, *, brute_force: bool = True) -> GraphStore:
     backend this fix exists for.
     """
     backend = "memgraph" if brute_force else driver.__runic_backend__
-    settings = RagSettings.model_validate(
-        {"backend": backend, "embedding_dim": 3, "openai_api_key": "sk-test"}
+    settings = RagSettings(
+        database={"backend": backend},
+        embedding={"dim": 3},
     )
     return GraphStore(driver, settings)
 

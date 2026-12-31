@@ -1,11 +1,6 @@
-"""Tests for the file-oriented ingestion ports (``DocumentParser`` /
-``DocumentChunker``) and their dispatch in
-:meth:`runic.rag.services.ingestion.IngestionService.ingest_document`.
+"""Tests for :meth:`IngestionService.ingest_document` and the reader it uses.
 
-All tests are pure-unit (no DB, no network, no Docling): a fake store records
-writes, and fake document ports stand in for an add-on. They assert that
-``ingest_document`` routes to the injected ports when they ``supports`` the
-path and otherwise falls back to the unchanged built-in loaders.
+They need no database, no network and no model.  A fake store records the writes.
 """
 
 from __future__ import annotations
@@ -13,66 +8,32 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
-from runic.rag.adapters.chunking import (
+import pytest
+
+from runic.rag.core.domain import Block, Chunk, ParsedDocument, Subject
+from runic.rag.core.exceptions import ReadingError
+from runic.rag.documents.chunking import (
     _ID_TEXT_PREFIX,
-    ParagraphChunker,
+    BlockChunker,
     _chunk_id,
 )
-from runic.rag.adapters.resolution import TwoStageResolver
-from runic.rag.domain import Chunk, ParsedDocument, Subject
-from runic.rag.ports import DocumentChunker, DocumentParser
-from runic.rag.services.ingestion import IngestionReport, IngestionService
-from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
+from runic.rag.extraction.resolution import TwoStageResolver
+from runic.rag.ingestion.service import IngestionReport, IngestionService
+from tests.runic.rag.fakes import CloudReader, FakeEmbedder, FakeExtractor
+from tests.runic.rag.settings_helpers import changed
 
 if TYPE_CHECKING:
-    from runic.rag.config import RagSettings
-    from runic.rag.ports import Chunker, Extractor, GraphStore
-
-
-# ── Fakes for the file-oriented ports ───────────────────────────────────────────
-
-
-class FakeDocumentChunker:
-    """Fake :class:`DocumentChunker`: matches by suffix, returns canned chunks.
-
-    ``chunk_document`` re-tags the canned chunks with the requested *source* and
-    the default content-addressed id so the resulting :class:`Chunk` objects are
-    valid pipeline input.
-    """
-
-    def __init__(self, suffix: str, texts: list[str]) -> None:
-        self._suffix = suffix
-        self._texts = texts
-        self.calls = 0
-
-    def supports(self, source: str) -> bool:
-        return source.lower().endswith(self._suffix)
-
-    def chunk_document(
-        self, path: str | Path, *, source: str | None = None
-    ) -> list[Chunk]:
-        self.calls += 1
-        src = source or str(path)
-        return [
-            Chunk(id=_chunk_id(src, seq, text), text=text, seq=seq, source=src)
-            for seq, text in enumerate(self._texts)
-        ]
-
-
-class FakeDocumentParser:
-    """Fake :class:`DocumentParser`: matches by suffix, returns canned text."""
-
-    def __init__(self, suffix: str, text: str) -> None:
-        self._suffix = suffix
-        self._text = text
-        self.calls = 0
-
-    def supports(self, source: str) -> bool:
-        return source.lower().endswith(self._suffix)
-
-    def parse(self, path: str | Path) -> str:  # noqa: ARG002 - canned text
-        self.calls += 1
-        return self._text
+    from runic.rag.core.config import RagSettings
+    from runic.rag.core.ports import (
+        GraphStore,
+    )
+    from runic.rag.documents.ports import (
+        Chunker,
+        DocumentReader,
+    )
+    from runic.rag.extraction.ports import (
+        Extractor,
+    )
 
 
 # ── Pipeline doubles (mirroring tests.runic.rag.test_ingestion) ──────────────────
@@ -95,6 +56,8 @@ class _RecordingWriter:
         type: str,  # noqa: A002 - mirrors port signature
         description: str,
         embedding: list[float] | None,  # noqa: ARG002 - unused here
+        *,
+        source: str = "",  # noqa: ARG002 - unused here
     ) -> None:
         self.entities[key] = (name, type, description)
 
@@ -107,6 +70,7 @@ class _RecordingWriter:
         confidence: float,
         *,
         source_chunk: str,
+        source: str = "",
     ) -> None:  # pragma: no cover - no relations in these fakes
         return None
 
@@ -137,12 +101,7 @@ class _FakeStore:
 
 
 class _SentinelChunker:
-    """Text chunker that fails if used; proves the builtin path was NOT taken.
-
-    ``ingest_document`` must route document files to the document ports or the
-    built-in loaders, never to the raw-text :class:`~runic.rag.ports.Chunker`
-    with a *path string* as text — so any call here is a bug.
-    """
+    """Fails if it is used, because an empty document has nothing to cut."""
 
     def split(
         self, text: str, *, source: str
@@ -155,139 +114,116 @@ def _service(
     store: _FakeStore,
     *,
     chunker: object,
-    document_parser: DocumentParser | None = None,
-    document_chunker: DocumentChunker | None = None,
+    reader: DocumentReader | None = None,
 ) -> IngestionService:
-    """Build an IngestionService over the fake store with canned ports."""
+    """Build an IngestionService over the fake store."""
     return IngestionService(
         store=cast("GraphStore", store),
         chunker=cast("Chunker", chunker),
         extractor=cast("Extractor", FakeExtractor({})),
-        embedder=FakeEmbedder(settings.embedding_dim),
+        embedder=FakeEmbedder(settings.embedding.dim),
         resolver=TwoStageResolver(settings),
         settings=settings,
-        document_parser=document_parser,
-        document_chunker=document_chunker,
+        reader=reader,
     )
 
 
-# ── Port isinstance smoke checks ─────────────────────────────────────────────────
+# ── ingest_document ──────────────────────────────────────────────────────────────
+
+_PAGE = "<h1>Pump</h1><h2>1 Safety</h2><p>Switch it off.</p>"
 
 
-def test_fakes_satisfy_document_ports() -> None:
-    """The fakes structurally satisfy the runtime-checkable ports."""
-    assert isinstance(FakeDocumentChunker(".pdf", ["x"]), DocumentChunker)
-    assert isinstance(FakeDocumentParser(".pdf", "x"), DocumentParser)
+@pytest.fixture
+def page(tmp_path: Path) -> Path:
+    path = tmp_path / "pump.html"
+    path.write_text(_PAGE, encoding="utf-8")
+    return path
 
 
-# ── ingest_document dispatch ─────────────────────────────────────────────────────
+def test_ingest_document_asks_the_given_reader(
+    rag_settings: RagSettings, page: Path
+) -> None:
+    store, reader = _FakeStore(), CloudReader()
+    service = _service(
+        rag_settings, store, chunker=BlockChunker(size=500), reader=reader
+    )
+
+    assert service.ingest_document(page).chunks == 1
+    assert reader.calls == 1
+    nodes = [cast("Any", node) for node in store.writer_recorder.chunks.values()]
+    assert [(n.text, n.section_path, n.page, n.source) for n in nodes] == [
+        ("Switch it off.", "Pump > 1 Safety", 1, str(page)),
+    ]
 
 
-def test_ingest_document_routes_to_document_chunker(
+def test_a_document_can_have_another_source_than_its_path(
     rag_settings: RagSettings, tmp_path: Path
 ) -> None:
-    """A supporting DocumentChunker parses+chunks the file; its chunks are written."""
-    settings = rag_settings.model_copy(update={"cache_dir": str(tmp_path)})
+    upload = tmp_path / "tmp8x1.html"
+    upload.write_text("<h2>1 Safety</h2><p>Switch it off.</p>", encoding="utf-8")
     store = _FakeStore()
-    doc_chunker = FakeDocumentChunker(".pdf", ["alpha body", "beta body"])
-    service = _service(
-        settings,
-        store,
-        chunker=_SentinelChunker(),
-        document_chunker=doc_chunker,
-    )
+    service = _service(rag_settings, store, chunker=BlockChunker(size=500))
 
-    report = service.ingest_document("whitepaper.pdf")
+    service.ingest_document(upload, source="manuals/pump.html")
 
-    assert isinstance(report, IngestionReport)
-    assert report.chunks == 2
-    assert doc_chunker.calls == 1
-    # The canned chunk ids (source-tagged with the path) are what got written.
-    expected_ids = {
-        _chunk_id("whitepaper.pdf", seq, text)
-        for seq, text in enumerate(["alpha body", "beta body"])
-    }
-    assert set(store.writer_recorder.chunks) == expected_ids
+    (node,) = [cast("Any", node) for node in store.writer_recorder.chunks.values()]
+    assert (node.source, node.title) == ("manuals/pump.html", "pump")
+    assert (node.section_path, node.text) == ("1 Safety", "Switch it off.")
 
 
-def test_ingest_document_routes_to_document_parser(
+def test_ingest_document_reads_with_docling_by_default(
+    rag_settings: RagSettings, page: Path
+) -> None:
+    store = _FakeStore()
+    service = _service(rag_settings, store, chunker=BlockChunker(size=500))
+
+    assert service.ingest_document(page).chunks == 1
+
+
+def test_ingest_document_reads_an_unchanged_file_only_once(
+    rag_settings: RagSettings, page: Path
+) -> None:
+    reader = CloudReader()
+    for _ in range(2):
+        service = _service(
+            rag_settings, _FakeStore(), chunker=BlockChunker(size=500), reader=reader
+        )
+        service.ingest_document(page)
+
+    assert reader.calls == 1
+
+
+def test_a_file_that_cannot_be_read_changes_nothing(
     rag_settings: RagSettings, tmp_path: Path
 ) -> None:
-    """When only a parser supports the path, its text feeds the regular chunker."""
-    settings = rag_settings.model_copy(update={"cache_dir": str(tmp_path)})
     store = _FakeStore()
-    parser = FakeDocumentParser(".pdf", "parsed document text")
-    # A DocumentChunker that does NOT support .pdf must be skipped.
-    doc_chunker = FakeDocumentChunker(".docx", ["never"])
-    service = _service(
-        settings,
-        store,
-        chunker=ParagraphChunker(settings),
-        document_parser=parser,
-        document_chunker=doc_chunker,
-    )
+    service = _service(rag_settings, store, chunker=_SentinelChunker())
 
-    report = service.ingest_document("report.pdf")
-
-    assert report.chunks == 1
-    assert parser.calls == 1
-    assert doc_chunker.calls == 0
-    # The single chunk holds the parser's text, tagged with the path source.
-    (chunk_node,) = store.writer_recorder.chunks.values()
-    assert cast("Any", chunk_node).text == "parsed document text"
-    assert cast("Any", chunk_node).source == "report.pdf"
+    with pytest.raises(ReadingError, match=r"gone\.pdf"):
+        service.ingest_document(tmp_path / "gone.pdf")
+    assert store.writer_recorder.chunks == {}
 
 
-def test_ingest_document_falls_back_to_builtin(
-    rag_settings: RagSettings, tmp_path: Path
+class _OldSplitter(_SentinelChunker):
+    """Cuts the blocks of a document, but does not say which ones it used."""
+
+    def split_document(self, document: ParsedDocument) -> list[Chunk]:
+        return [
+            Chunk(id=f"c{n}", text=block.text, seq=n, source=document.source)
+            for n, block in enumerate(document.blocks)
+        ]
+
+
+def test_a_splitter_that_names_no_blocks_gets_them_from_the_text(
+    rag_settings: RagSettings,
 ) -> None:
-    """Neither port supports the suffix → the built-in text loader is used."""
-    settings = rag_settings.model_copy(update={"cache_dir": str(tmp_path)})
-    store = _FakeStore()
-    parser = FakeDocumentParser(".pdf", "unused")
-    doc_chunker = FakeDocumentChunker(".pdf", ["unused"])
-    service = _service(
-        settings,
-        store,
-        chunker=ParagraphChunker(settings),
-        document_parser=parser,
-        document_chunker=doc_chunker,
-    )
-    txt = tmp_path / "note.txt"
-    txt.write_text("plain text body", encoding="utf-8")
-
-    report = service.ingest_document(txt)
-
-    assert report.chunks == 1
-    # Neither document port was consulted for the unsupported .txt suffix.
-    assert parser.calls == 0
-    assert doc_chunker.calls == 0
-    (chunk_node,) = store.writer_recorder.chunks.values()
-    assert cast("Any", chunk_node).text == "plain text body"
-    assert cast("Any", chunk_node).source == str(txt)
-
-
-def test_ingest_document_chunker_takes_precedence_over_parser(
-    rag_settings: RagSettings, tmp_path: Path
-) -> None:
-    """When both ports support the path, the fused DocumentChunker wins."""
-    settings = rag_settings.model_copy(update={"cache_dir": str(tmp_path)})
-    store = _FakeStore()
-    parser = FakeDocumentParser(".pdf", "parser text")
-    doc_chunker = FakeDocumentChunker(".pdf", ["chunker body"])
-    service = _service(
-        settings,
-        store,
-        chunker=_SentinelChunker(),
-        document_parser=parser,
-        document_chunker=doc_chunker,
-    )
-
-    report = service.ingest_document("both.pdf")
-
-    assert report.chunks == 1
-    assert doc_chunker.calls == 1
-    assert parser.calls == 0
+    service = _service(rag_settings, _FakeStore(), chunker=_OldSplitter())
+    blocks = [Block(text="One.", page=1), Block(text="Two.", page=2, headings=("A",))]
+    chunks = service._split(ParsedDocument(source="a.pdf", blocks=blocks))
+    assert [(c.blocks, c.page, c.headings) for c in chunks] == [
+        ((0,), 1, ()),
+        ((1,), 2, ("A",)),
+    ]
 
 
 # ── _ingest_chunks empty guard ──────────────────────────────────────────────────
@@ -297,7 +233,7 @@ def test_ingest_chunks_empty_guard_touches_nothing(
     rag_settings: RagSettings, tmp_path: Path
 ) -> None:
     """An empty chunk list returns a zero report without any store interaction."""
-    settings = rag_settings.model_copy(update={"cache_dir": str(tmp_path)})
+    settings = changed(rag_settings, cache_dir=str(tmp_path))
     store = _FakeStore()
     service = _service(settings, store, chunker=_SentinelChunker())
 
@@ -311,7 +247,7 @@ def test_ingest_chunks_empty_guard_touches_nothing(
 
 
 def test_chunk_id_prefix_constant_is_64() -> None:
-    """Pin the shared id formula the add-on must mirror (source|seq|text[:64])."""
+    """Pin the formula of the id (source|seq|text[:64]), because graphs hold it."""
     assert _ID_TEXT_PREFIX == 64
     text = "z" * 200
     assert _chunk_id("s", 3, text) == _chunk_id("s", 3, text[:64])

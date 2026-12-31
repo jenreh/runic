@@ -719,7 +719,7 @@ Extends `Neo4jDialect`.
 - fulltext and vector search with `MATCH` + `SEARCH`; index names as on Neo4j
 - `orders_fulltext_in_with` — `True`: the clause promises no order, so the
   builder ranks fulltext hits in the `WITH` stage
-- `reserved_variable_names` — adds `all`, `distinct` and `not`
+- `reserved_variable_names` — adds `distinct` and `not`
 
 ### create_driver
 
@@ -744,7 +744,8 @@ driver = create_driver(
 
 `runic.ogm.driver.falkordb.create_falkordb_driver`
 
-Creates a `FalkorDBDriver`, or an `AsyncFalkorDBDriver` when asked for the
+Takes `host`, `port` and `graph`, and `username` and `password` for a server that asks for
+a login. Creates a `FalkorDBDriver`, or an `AsyncFalkorDBDriver` when asked for the
 async variant.
 
 ### create_neo4j_driver

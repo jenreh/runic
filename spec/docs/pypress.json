@@ -1,0 +1,268 @@
+{
+  "title": "runic architecture",
+  "themeConfig": {
+    "nav": [
+      {
+        "text": "Architecture",
+        "link": "/architecture/01-goals",
+        "activeMatch": "^/architecture/(?!09)"
+      },
+      {
+        "text": "Decisions",
+        "link": "/architecture/09-decisions/",
+        "activeMatch": "^/architecture/09"
+      },
+      {
+        "text": "Safety",
+        "link": "/safety/safety",
+        "activeMatch": "^/safety/"
+      },
+      {
+        "text": "Development",
+        "link": "/development/testing",
+        "activeMatch": "^/development/"
+      },
+      {
+        "text": "User documentation",
+        "link": "https://runic.rehpoehler.de/en/latest/index.html"
+      }
+    ],
+    "sidebar": {
+      "/": [
+        {
+          "text": "Home",
+          "link": "/"
+        }
+      ],
+      "/architecture/": [
+        {
+          "text": "Architecture",
+          "items": [
+            {
+              "text": "Goals",
+              "link": "/architecture/01-goals"
+            },
+            {
+              "text": "Context",
+              "link": "/architecture/03-context"
+            },
+            {
+              "text": "Building blocks",
+              "link": "/architecture/05-building-blocks"
+            },
+            {
+              "text": "Runtime",
+              "link": "/architecture/06-runtime"
+            },
+            {
+              "text": "Backend portability",
+              "link": "/architecture/08-backend-portability"
+            },
+            {
+              "text": "Risks",
+              "link": "/architecture/11-risks"
+            },
+            {
+              "text": "Glossary",
+              "link": "/architecture/12-glossary"
+            },
+            {
+              "text": "Roadmap",
+              "link": "/architecture/13-roadmap"
+            }
+          ]
+        },
+        {
+          "text": "Decisions",
+          "collapsed": true,
+          "items": [
+            {
+              "text": "Overview",
+              "link": "/architecture/09-decisions/"
+            },
+            {
+              "text": "0001. Graph-RAG is a thin layer on runic",
+              "link": "/architecture/09-decisions/0001-thin-sdk-on-runic"
+            },
+            {
+              "text": "0002. Ports and adapters with Protocol interfaces",
+              "link": "/architecture/09-decisions/0002-hexagonal-ports"
+            },
+            {
+              "text": "0003. Separate the write path from the read path",
+              "link": "/architecture/09-decisions/0003-separate-ingestion-and-retrieval"
+            },
+            {
+              "text": "0004. Use the synchronous session only",
+              "link": "/architecture/09-decisions/0004-synchronous-session"
+            },
+            {
+              "text": "0005. Keep backend specifics in the graph store",
+              "link": "/architecture/09-decisions/0005-backend-specifics-in-graph-store"
+            },
+            {
+              "text": "0006. Fixed entity types, free relation types",
+              "link": "/architecture/09-decisions/0006-hard-entity-types-soft-relations"
+            },
+            {
+              "text": "0007. One RELATES_TO edge with a rel_type property",
+              "link": "/architecture/09-decisions/0007-generic-relates-to-edge"
+            },
+            {
+              "text": "0008. Declare indexes on the model fields",
+              "link": "/architecture/09-decisions/0008-schema-from-model-fields"
+            },
+            {
+              "text": "0009. Link every extracted fact to its chunk",
+              "link": "/architecture/09-decisions/0009-provenance-through-mentions"
+            },
+            {
+              "text": "0010. Use Pydantic AI for model calls",
+              "link": "/architecture/09-decisions/0010-pydantic-ai-for-model-calls"
+            },
+            {
+              "text": "0011. Build the core first, community and temporal features later",
+              "link": "/architecture/09-decisions/0011-core-first-community-and-temporal-optional"
+            },
+            {
+              "text": "0012. Vector similarity is normalised to the range 0 to 1",
+              "link": "/architecture/09-decisions/0012-normalised-similarity"
+            },
+            {
+              "text": "0013. Use graspologic for community detection",
+              "link": "/architecture/09-decisions/0013-graspologic-for-communities"
+            },
+            {
+              "text": "0014. Resolve entities in two stages",
+              "link": "/architecture/09-decisions/0014-two-stage-entity-resolution"
+            },
+            {
+              "text": "0015. Concurrency with threads and a rate limiter",
+              "link": "/architecture/09-decisions/0015-thread-pool-and-rate-limiter"
+            },
+            {
+              "text": "0016. Limit model cost with a budget and a cache",
+              "link": "/architecture/09-decisions/0016-budget-guard-and-cache"
+            },
+            {
+              "text": "0017. Hybrid retrieval fused with reciprocal rank fusion",
+              "link": "/architecture/09-decisions/0017-hybrid-retrieval-with-rrf"
+            },
+            {
+              "text": "0018. No N+1 queries in retrieval",
+              "link": "/architecture/09-decisions/0018-avoid-n-plus-one"
+            },
+            {
+              "text": "0019. An ontology file gives every relation its own edge type",
+              "link": "/architecture/09-decisions/0019-ontology-file-with-typed-edges"
+            },
+            {
+              "text": "0020. A content layer of documents, sections, pages and chunks",
+              "link": "/architecture/09-decisions/0020-content-layer"
+            },
+            {
+              "text": "0021. Search chunks directly in every mode",
+              "link": "/architecture/09-decisions/0021-search-chunks-in-every-mode"
+            },
+            {
+              "text": "0022. Plan the question and build lists from the graph",
+              "link": "/architecture/09-decisions/0022-question-plan-and-lists-from-graph"
+            },
+            {
+              "text": "0023. Import tables without a model",
+              "link": "/architecture/09-decisions/0023-tables-without-a-model"
+            },
+            {
+              "text": "0024. Keep human corrections in their own file",
+              "link": "/architecture/09-decisions/0024-corrections-file"
+            },
+            {
+              "text": "0025. Generate classes, migration and pipeline from the ontology file",
+              "link": "/architecture/09-decisions/0025-generator"
+            },
+            {
+              "text": "0026. Docling reads documents behind a DocumentReader port",
+              "link": "/architecture/09-decisions/0026-docling-behind-document-reader"
+            },
+            {
+              "text": "0027. Paragraphs, tables and figures become nodes",
+              "link": "/architecture/09-decisions/0027-elements-as-nodes"
+            },
+            {
+              "text": "0028. Extraction always runs and reports failed chunks",
+              "link": "/architecture/09-decisions/0028-extraction-reports-failed-chunks"
+            },
+            {
+              "text": "0029. Embed the title and the chapter path with each chunk",
+              "link": "/architecture/09-decisions/0029-title-and-headings-in-embedding"
+            },
+            {
+              "text": "0030. Relations between documents and versions",
+              "link": "/architecture/09-decisions/0030-document-relations-and-versions"
+            },
+            {
+              "text": "0031. An ontology only suggests document relations",
+              "link": "/architecture/09-decisions/0031-ontology-only-suggests-document-relations"
+            },
+            {
+              "text": "0032. Build communities as a separate step with graspologic-native",
+              "link": "/architecture/09-decisions/0032-communities-as-own-step"
+            },
+            {
+              "text": "0033. Keep the migration version in the graph",
+              "link": "/architecture/09-decisions/0033-version-state-in-the-graph"
+            },
+            {
+              "text": "0034. Stamp after success, snapshot where possible",
+              "link": "/architecture/09-decisions/0034-stamp-after-success"
+            },
+            {
+              "text": "0035. Put backend differences behind driver, dialect and adapter protocols",
+              "link": "/architecture/09-decisions/0035-backend-differences-behind-protocols"
+            },
+            {
+              "text": "0036. Cut runic.rag into one package per feature",
+              "link": "/architecture/09-decisions/0036-rag-slices-by-feature"
+            },
+            {
+              "text": "0037. Separate distributions for runic.rag and its add-ons",
+              "link": "/architecture/09-decisions/0037-separate-distributions"
+            }
+          ]
+        }
+      ],
+      "/safety/": [
+        {
+          "text": "Safety",
+          "items": [
+            {
+              "text": "Safety and risks",
+              "link": "/safety/safety"
+            }
+          ]
+        }
+      ],
+      "/development/": [
+        {
+          "text": "Development",
+          "items": [
+            {
+              "text": "Testing",
+              "link": "/development/testing"
+            },
+            {
+              "text": "Adding a backend",
+              "link": "/development/adding-a-backend"
+            }
+          ]
+        }
+      ]
+    },
+    "socialLinks": [
+      {
+        "icon": "github",
+        "link": "https://github.com/jenreh/runic"
+      }
+    ]
+  }
+}

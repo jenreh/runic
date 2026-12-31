@@ -8,8 +8,8 @@ from typing import Any
 
 import pytest
 
-from runic.rag.config import RagSettings
-from runic.rag.domain import (
+from runic.rag.core.config import RagSettings
+from runic.rag.core.domain import (
     Answer,
     Block,
     Chunk,
@@ -21,11 +21,13 @@ from runic.rag.domain import (
     QuestionPlan,
     RetrievalContext,
 )
-from runic.rag.exceptions import ConfigError
+from runic.rag.core.exceptions import ConfigError
 from runic.rag.facade import GraphRAG
-from runic.rag.ontology import Ontology
-from runic.rag.services.lists import same_value
+from runic.rag.ontology.ontology import Ontology
+from runic.rag.retrieval.lists import same_value
+from tests._backends import rag_connection
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
+from tests.runic.rag.settings_helpers import changed
 
 FILE = Path(__file__).parent / "data" / "pump-station.ontology.yaml"
 
@@ -104,6 +106,7 @@ class _Reader:
         self.seen: list[list[str]] = []
         self.forgets: Callable[[str], bool] = lambda _: False
         self.more: list[str] = []
+        self.chunks: list[str] = []
         self.joined: list[ItemGroup] | None = None
 
     def plan(
@@ -142,9 +145,10 @@ class _Reader:
         self,
         question: str,  # noqa: ARG002
         found: Sequence[str],
-        passages: Sequence[str],  # noqa: ARG002
+        chunks: Sequence[str],
     ) -> list[str]:
         self.first_list = list(found)
+        self.chunks = list(chunks)
         return self.more
 
 
@@ -158,17 +162,16 @@ class _Echo:
 @pytest.fixture
 def ask(graph_driver: Any, tmp_path: Path) -> Callable[..., Answer]:
     settings = RagSettings(
-        embedding_dim=16,
-        backend="falkordb",
-        openai_api_key="sk-test",
+        embedding={"dim": 16},
         cache_dir=str(tmp_path),
+        **rag_connection(graph_driver),
     )
     ready: list[bool] = []
 
     def run(reader: _Reader, question: str = "Which ones?", **options: Any) -> Answer:
         rag = GraphRAG.with_defaults(
             graph_driver,
-            settings=settings.model_copy(update=options.pop("settings", {})),
+            settings=changed(settings, **options.pop("settings", {})),
             ontology=Ontology.from_file(options.pop("ontology", FILE)),
             extractor=FakeExtractor(_read),
             embedder=FakeEmbedder(16),
@@ -254,7 +257,7 @@ def test_the_documents_themselves_can_be_the_answer(ask: Any) -> None:
     answer = ask(reader, "Where is brass?")
     assert _names(answer) == ["GB-7"]
     assert "brass" in answer.citations[0].text
-    # Each document is shown with its title, its things and its best passages.
+    # Each document is shown with its title, its things and its best chunks.
     (block,) = [block for block in reader.blocks if block.startswith("GB-7\n")]
     assert "- brass (Material): brass" in block
     assert "The fan of GB-7 is made of brass." in block
@@ -317,11 +320,30 @@ def test_a_list_is_never_only_doubtful(ask: Any) -> None:
 
 
 @pytest.mark.integration
-def test_the_passages_alone_can_make_the_list(ask: Any) -> None:
+def test_the_chunks_alone_can_make_the_list(ask: Any) -> None:
     reader = _Reader(QuestionPlan(kind="list", types=["Room"]), wanted="nothing")
     reader.more = ["lid"]
     assert _names(ask(reader, "Which parts are painted?")) == ["lid"]
     assert reader.first_list == []
+
+
+@pytest.mark.integration
+def test_a_list_takes_nothing_from_the_description_of_a_picture(ask: Any) -> None:
+    """A model wrote it, so it is no proof that the thing exists."""
+    reader = _Reader(QuestionPlan(kind="list", types=["Room"]), wanted="nothing")
+    reader.more = ["lid", "valve V9"]
+    seen = "[Description by a model] A valve V9."
+    add = [
+        f"MATCH (c:Chunk) WHERE c.text CONTAINS 'lid' SET c.own_text = c.text, "
+        f"c.text = 'The lid of P-3 is painted. {seen}'",
+        f"MATCH (c:Chunk) WHERE c.text CONTAINS 'fan' SET c.own_text = '', "
+        f"c.text = '{seen}'",
+    ]
+    answer = ask(reader, "Which parts are painted?", change=add)
+    assert _names(answer) == ["lid"]
+    assert answer.items[0].quote == "The lid of P-3 is painted."
+    assert reader.chunks
+    assert not [chunk for chunk in reader.chunks if "V9" in chunk]
 
 
 @pytest.mark.integration
@@ -345,7 +367,7 @@ def test_a_name_that_no_line_has_is_not_used(ask: Any) -> None:
 
 
 @pytest.mark.integration
-def test_the_passages_add_what_the_graph_does_not_have(ask: Any) -> None:
+def test_the_chunks_add_what_the_graph_does_not_have(ask: Any) -> None:
     reader = _Reader(QuestionPlan(kind="list", types=["Component"]))
     reader.more = ["lid", "fan"]
     answer = ask(reader, "Which parts are there?")
@@ -370,7 +392,7 @@ def test_a_thing_that_the_question_names_is_shown_as_a_link(ask: Any) -> None:
 
 
 @pytest.mark.integration
-def test_an_empty_list_is_answered_from_the_passages(ask: Any) -> None:
+def test_an_empty_list_is_answered_from_the_chunks(ask: Any) -> None:
     answer = ask(_Reader(QuestionPlan(kind="list", types=["Room"]), wanted="nothing"))
     assert answer.items is None
     assert answer.context.chunks
@@ -448,7 +470,7 @@ def test_only_the_chosen_relations_are_followed(ask: Any) -> None:
 
 @pytest.mark.integration
 def test_the_facts_that_fit_the_question_come_first(ask: Any) -> None:
-    question, limits = "What about GB-7?", {"max_facts": 2, "top_passages": 1}
+    question, limits = "What about GB-7?", {"max_facts": 2, "top_chunks": 1}
     for word in ("brass", "S235JR"):
         plan = QuestionPlan(kind="fact", words=[word])
         context = ask(_Reader(plan), question, settings=limits).context
@@ -461,7 +483,7 @@ def test_the_words_of_the_plan_are_searched_too(ask: Any) -> None:
     context = ask(
         _Reader(plan),
         "Which cover has colour?",
-        settings={"top_passages": 2, "context_hits": 0, "passages_per_document": 0},
+        settings={"top_chunks": 2, "context_hits": 0, "chunks_per_document": 0},
     ).context
     assert any("painted" in chunk.text for chunk in context.chunks)
 
@@ -482,7 +504,7 @@ def test_without_a_chosen_relation_all_are_used(ask: Any) -> None:
 @pytest.mark.integration
 def test_other_modes_do_not_ask_for_a_plan(ask: Any) -> None:
     reader = _Reader(QuestionPlan(kind="list", types=["Material"]))
-    assert ask(reader, mode="passages").items is None
+    assert ask(reader, mode="chunks").items is None
     assert reader.titles == []
 
 
@@ -497,10 +519,9 @@ def test_the_list_mode_needs_an_ontology_file(
     graph_driver: Any, tmp_path: Path
 ) -> None:
     settings = RagSettings(
-        embedding_dim=16,
-        backend="falkordb",
-        openai_api_key="sk-test",
+        embedding={"dim": 16},
         cache_dir=str(tmp_path),
+        **rag_connection(graph_driver),
     )
     rag = GraphRAG.with_defaults(
         graph_driver,
@@ -530,8 +551,8 @@ def test_a_value_has_the_unit_of_its_own_type(ask: Any, tmp_path: Path) -> None:
         text = text.replace(before, after)
     file.write_text(text, encoding="utf-8")
     powers = [
-        "MATCH (e:Equipment {name: 'GB-8'}) SET e.power = 5",
-        "MATCH (e:Component {name: 'seal'}) SET e.power = 7",
+        "MATCH (e:Entity {name: 'GB-8'}) SET e.power = 5",
+        "MATCH (e:Entity {name: 'seal'}) SET e.power = 7",
     ]
     reader = _Reader(QuestionPlan(kind="list", types=["Equipment", "Component"]))
     answer = ask(reader, ontology=file, change=powers)
@@ -554,8 +575,8 @@ PAINTED = "The lid of P-3 is painted."
 def test_the_model_reads_every_document(
     ask: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A search returns a fixed number of passages, whatever number of documents."""
-    monkeypatch.setattr("runic.rag.adapters.passages._FUSED_CANDIDATES", 1)
+    """A search returns a fixed number of chunks, whatever number of documents."""
+    monkeypatch.setattr("runic.rag.retrieval.chunk_search._FUSED_CANDIDATES", 1)
     reader = _Reader(QuestionPlan(kind="list", wants_documents=True))
     assert _names(ask(reader, PAINTED)) == ["GB-7", "P-3"]
     (block,) = [block for block in reader.blocks if block.startswith("GB-7\n")]
@@ -566,7 +587,7 @@ def test_the_model_reads_every_document(
 def test_documents_that_were_not_read_are_logged(
     ask: Any, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    monkeypatch.setattr("runic.rag.adapters.passages._FUSED_CANDIDATES", 1)
+    monkeypatch.setattr("runic.rag.retrieval.chunk_search._FUSED_CANDIDATES", 1)
     plan = QuestionPlan(kind="list", wants_documents=True)
     assert _names(ask(_Reader(plan), PAINTED, settings={"max_listed": 1})) == ["P-3"]
     assert "The model reads 1 of 2 documents for a list" in caplog.text

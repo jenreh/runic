@@ -17,8 +17,8 @@ from unittest.mock import patch
 
 import pytest
 
-from runic.rag.config import RagSettings
-from runic.rag.domain import (
+from runic.rag.core.config import RagSettings
+from runic.rag.core.domain import (
     Answer,
     Citation,
     ExtractedEntity,
@@ -27,8 +27,8 @@ from runic.rag.domain import (
     RetrievalContext,
 )
 from runic.rag.facade import GraphRAG
-from runic.rag.ontology import Ontology
-from runic.rag.store import GraphStore
+from runic.rag.graph.store import GraphStore
+from runic.rag.ontology.ontology import Ontology
 from tests._backends import enabled_backends, make_driver, random_graph_name
 
 if TYPE_CHECKING:
@@ -121,17 +121,17 @@ def _adapter_for(backend: str, driver: Any, graph_name: str) -> Any:
 
 def _build_rag(store: GraphStore, settings: RagSettings) -> GraphRAG:
     """Wire a GraphRAG over *store* with fakes (no LLM/embedding network)."""
-    from runic.rag.adapters.chunking import ParagraphChunker
-    from runic.rag.adapters.reranking import RRFReranker
-    from runic.rag.adapters.resolution import TwoStageResolver
-    from runic.rag.adapters.retrieval import (
+    from runic.rag.documents.chunking import ParagraphChunker
+    from runic.rag.extraction.resolution import TwoStageResolver
+    from runic.rag.retrieval.reranking import RRFReranker
+    from runic.rag.retrieval.retrievers import (
         FulltextRetriever,
         LocalRetriever,
         VectorRetriever,
     )
     from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
 
-    embedder = FakeEmbedder(settings.embedding_dim)
+    embedder = FakeEmbedder(settings.embedding.dim)
     return GraphRAG(
         store,
         ontology=Ontology.default(),
@@ -159,8 +159,9 @@ def backend_rag(request: pytest.FixtureRequest) -> Iterator[tuple[str, GraphRAG]
     backend: str = request.param
     graph_name = random_graph_name(prefix=f"ragbk_{backend}")
     driver, cleanup = make_driver(backend, graph_name)
-    settings = RagSettings.model_validate(
-        {"backend": backend, "embedding_dim": 16, "openai_api_key": "sk-test"}
+    settings = RagSettings(
+        database={"backend": backend},
+        embedding={"dim": 16},
     )
     store = GraphStore(
         driver,

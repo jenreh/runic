@@ -2,16 +2,24 @@
 
 from __future__ import annotations
 
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
 
-from runic.rag.adapters.ontology_extraction import attribute_names
-from runic.rag.exceptions import OntologyError
-from runic.rag.ontology import Ontology
-from runic.rag.ontology_file import Attribute, OntologyFile, load_ontology
+from runic.rag.core.exceptions import OntologyError
+from runic.rag.extraction.ontology_extractor import attribute_names
+from runic.rag.ontology.file import (
+    _RUNIC_FIELDS,
+    Attribute,
+    OntologyFile,
+    load_ontology,
+)
+from runic.rag.ontology.models import Chunk, ContentDocument, Entity, FactEdge
+from runic.rag.ontology.ontology import Ontology
+from runic.rag.versions.metadata import BUILT_IN
 
 FILE = Path(__file__).parent / "data" / "pump-station.ontology.yaml"
 
@@ -53,6 +61,48 @@ def test_the_card_names_types_relations_and_attributes() -> None:
     assert "Person" not in card
 
 
+def test_passage_is_an_older_word_for_chunk_in_a_file() -> None:
+    old = OntologyFile.model_validate(
+        _changed(lambda d: d["metadata"][0].update(applies_to=["document", "passage"]))
+    )
+    assert [field.name for field in old.metadata_for("chunk")] == ["customer"]
+    assert old.digest() == load_ontology(FILE).digest()
+
+
+def test_a_relation_can_be_one_between_documents() -> None:
+    spec = OntologyFile.model_validate(
+        _changed(lambda d: d["relations"][0].update(document_relation="annex_of"))
+    )
+    first, rejected = spec.relations[0], spec.relations[-1]
+    assert spec.document_relations() == {first.name: "annex_of"}
+    assert load_ontology(FILE).document_relations() == {}
+    # A relation that somebody rejected is never read.
+    spec = OntologyFile.model_validate(
+        _changed(
+            lambda d: d["relations"][-1].update(
+                document_relation="annex_of", status="rejected"
+            )
+        )
+    )
+    assert rejected.name not in spec.document_relations()
+
+
+def test_the_new_field_does_not_change_the_hash_of_older_files() -> None:
+    """A generated package stores this hash, and its database an index for it."""
+    old = "bffec39c30efa09c1cf00dd65b60eeed977d29e13b74e88718ac6daa1cd4a91d"
+    assert load_ontology(FILE).digest() == old
+    new = _changed(lambda d: d["relations"][0].update(document_relation="drops"))
+    assert OntologyFile.model_validate(new).digest() != old
+
+
+def _name_attribute(data: dict[str, Any], name: str) -> None:
+    data["types"][0]["attributes"][1].update(name=name)
+
+
+def _name_relation(data: dict[str, Any], name: str) -> None:
+    data["relations"][0].update(name=name)
+
+
 def test_the_hash_ignores_comments_but_not_content() -> None:
     spec = load_ontology(FILE)
     same = OntologyFile.model_validate(yaml.safe_load(FILE.read_text()))
@@ -66,13 +116,42 @@ def test_the_hash_ignores_comments_but_not_content() -> None:
         (lambda d: d["types"][0].update(name="Equip) DETACH DELETE"), "Equip"),
         (lambda d: d["relations"][0].update(name="PART OF"), "PART OF"),
         (
+            lambda d: d["relations"][0].update(document_relation="ends"),
+            "document_relation",
+        ),
+        (
             lambda d: d["types"][0]["attributes"][1].update(name="embedding"),
             "embedding",
         ),
         (lambda d: d["types"][0]["attributes"][1].update(name="sources"), "sources"),
+        (lambda d: d["types"][0]["attributes"][1].update(name="chunks"), "chunks"),
+        *(
+            (partial(_name_attribute, name=name), name)
+            for name in (
+                "passages",
+                "elements",
+                "described_by",
+                "document_relations",
+                "document_names",
+                "referenced_sections",
+                "extraction_status",
+                "extraction_subject",
+            )
+        ),
         (lambda d: d["types"][0].update(key="missing"), "missing"),
         (lambda d: d["types"][2].update(name="Chunk"), "Chunk"),
+        (lambda d: d["types"][2].update(name="ContentElement"), "ContentElement"),
         (lambda d: d["relations"][0].update(name="HAS_CHUNK"), "HAS_CHUNK"),
+        *(
+            (partial(_name_relation, name=name), name)
+            for name in (
+                "HAS_ELEMENT",
+                "NEXT_ELEMENT",
+                "NEXT_SECTION",
+                "CROSS_REFERENCES",
+                "RELATED_DOCUMENT",
+            )
+        ),
         (lambda d: d["relations"][0]["pairs"].append(["Equipment", "Pipe"]), "Pipe"),
         (lambda d: d["questions"][0].update(paths=[["Room", "MADE_OF", "Room"]]), "q1"),
         (lambda d: d["types"].append(dict(d["types"][0], id="t99")), "Equipment"),
@@ -92,6 +171,13 @@ def test_a_wrong_file_is_refused_with_a_clear_message(
         load_ontology(path)
 
 
+@pytest.mark.parametrize("model", [Chunk, ContentDocument, Entity, FactEdge])
+def test_no_attribute_can_replace_a_field_of_runic(model: type) -> None:
+    # A file may declare the metadata that every document can have.
+    metadata = {field.name for field in BUILT_IN}
+    assert set(model.__annotations__) <= _RUNIC_FIELDS | metadata
+
+
 def test_a_file_that_is_not_an_ontology_is_refused(tmp_path: Path) -> None:
     path = tmp_path / "list.yaml"
     path.write_text("- one\n- two\n")
@@ -108,7 +194,8 @@ def test_an_ontology_from_a_file_has_typed_classes() -> None:
     machine.max_pressure = 16.0
     assert machine.max_pressure == 16.0
     names = {model.__name__ for model in ontology.schema_models()}
-    assert {"Entity", "Chunk", "ContentDocument", "Room"} <= names
+    content = {"ContentDocument", "ContentSection", "ContentElement", "ContentPage"}
+    assert {"Entity", "Chunk", "Room", *content} <= names
 
 
 def test_an_ontology_without_a_file_has_no_spec() -> None:

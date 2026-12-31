@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 440" width="1040" height="440" role="img" aria-labelledby="title desc">
+  <title id="title">How runic upgrade applies revisions</title>
+  <desc id="desc">runic takes one revision at a time. If the revision asks for a snapshot and the adapter supports it, the graph is copied first. After upgrade succeeds the version is stamped and the next revision follows. If upgrade fails, the snapshot is restored and the run stops.</desc>
+  <style>
+    .bg { fill: url(#paper); stroke: #e3e6ee; }
+    .pool { fill: #ffffff; fill-opacity: .55; stroke: #a9b1c4; }
+    .task { fill: #ffffff; stroke: #7c859b; }
+    .shape { fill: #ffffff; stroke: #7c859b; stroke-width: 1.4; }
+    .end { stroke-width: 3; }
+    .fail { fill: #fdf5f4; stroke: #b8574e; }
+    .bolt { fill: #b8574e; }
+    .line { fill: none; stroke: #7c859b; stroke-width: 1.3; }
+    .bad { stroke: #b8574e; }
+    .mark { stroke: #7c859b; stroke-width: 2.4; }
+    .tip { fill: #7c859b; }
+    .tip-bad { fill: #b8574e; }
+    text { font: 12px Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #454e65; }
+    .name { font-weight: 500; fill: #182036; }
+    .lane { font-size: 12px; font-weight: 600; fill: #866a2e; }
+    @media (prefers-color-scheme: dark) {
+      .bg { stroke: #2b3040; }
+      .p1 { stop-color: #1b1f2b; }
+      .p2 { stop-color: #14171f; }
+      .pool { fill-opacity: .025; stroke: #4a5269; }
+      .task, .shape { fill: #232836; stroke: #8d97b0; }
+      .fail { fill: #35252a; stroke: #de8a82; }
+      .bolt, .tip-bad { fill: #de8a82; }
+      .line, .mark { stroke: #8d97b0; }
+      .bad { stroke: #de8a82; }
+      .tip { fill: #8d97b0; }
+      text { fill: #c3cade; }
+      .name { fill: #eef0f7; }
+      .lane { fill: #d9b978; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop class="p1" offset="0" stop-color="#fcfdfe"/><stop class="p2" offset="1" stop-color="#f3f5f9"/></linearGradient>
+    <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0 1 L10 5 L0 9 z"/></marker>
+    <marker id="tip-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip-bad" d="M0 1 L10 5 L0 9 z"/></marker>
+  </defs>
+  <rect class="bg" x=".5" y=".5" width="1039" height="439" rx="14"/>
+  <rect class="pool" x="16" y="20" width="1008" height="104"/>
+  <path class="pool" d="M44 20 V124"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 72) rotate(-90)">You</text>
+  <rect class="pool" x="16" y="124" width="1008" height="176"/>
+  <path class="pool" d="M44 124 V300"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 212) rotate(-90)">runic</text>
+  <rect class="pool" x="16" y="300" width="1008" height="120"/>
+  <path class="pool" d="M44 300 V420"/>
+  <text class="lane" text-anchor="middle" transform="translate(34 360) rotate(-90)">Graph</text>
+  <path class="line" d="M90 72 H128" marker-end="url(#tip)"/>
+  <path class="line" d="M232 72 H278 V168" marker-end="url(#tip)"/>
+  <path class="line" d="M356 196 H400" marker-end="url(#tip)"/>
+  <path class="line" d="M440 196 H592" marker-end="url(#tip)"/>
+  <path class="line" d="M420 216 V360 H468" marker-end="url(#tip)"/>
+  <path class="line" d="M572 360 H580 V212 H592" marker-end="url(#tip)"/>
+  <path class="line" d="M696 196 H768 V332" marker-end="url(#tip)"/>
+  <path class="line" d="M820 360 H880 V216" marker-end="url(#tip)"/>
+  <path class="line" d="M880 176 V142 H330 V168" marker-end="url(#tip)"/>
+  <path class="line" d="M900 196 H956" marker-end="url(#tip)"/>
+  <circle class="shape" cx="78" cy="72" r="12"/>
+  <text x="78" y="101" text-anchor="middle">Start</text>
+  <rect class="task" x="128" y="44" width="104" height="56" rx="9"/>
+  <text x="180" y="68.5" class="name" text-anchor="middle">runic</text>
+  <text x="180" y="83.5" class="name" text-anchor="middle">upgrade</text>
+  <rect class="task" x="252" y="168" width="104" height="56" rx="9"/>
+  <text x="304" y="192.5" class="name" text-anchor="middle">Take the next</text>
+  <text x="304" y="207.5" class="name" text-anchor="middle">revision</text>
+  <path class="shape" d="M420 176 L440 196 L420 216 L400 196 z"/>
+  <path class="mark" d="M414.5 190.5 L425.5 201.5 M425.5 190.5 L414.5 201.5"/>
+  <rect class="task" x="468" y="332" width="104" height="56" rx="9"/>
+  <text x="520" y="356.5" class="name" text-anchor="middle">Copy the</text>
+  <text x="520" y="371.5" class="name" text-anchor="middle">graph</text>
+  <rect class="task" x="592" y="168" width="104" height="56" rx="9"/>
+  <text x="644" y="192.5" class="name" text-anchor="middle">Run</text>
+  <text x="644" y="207.5" class="name" text-anchor="middle">upgrade()</text>
+  <rect class="task" x="716" y="332" width="104" height="56" rx="9"/>
+  <text x="768" y="356.5" class="name" text-anchor="middle">Stamp the</text>
+  <text x="768" y="371.5" class="name" text-anchor="middle">version</text>
+  <path class="shape" d="M880 176 L900 196 L880 216 L860 196 z"/>
+  <path class="mark" d="M874.5 190.5 L885.5 201.5 M885.5 190.5 L874.5 201.5"/>
+  <circle class="shape end" cx="968" cy="196" r="12"/>
+  <text x="968" y="225" text-anchor="middle">At the</text>
+  <text x="968" y="240" text-anchor="middle">target</text>
+  <text x="420" y="160" text-anchor="middle">Snapshot?</text>
+  <text x="428" y="234" text-anchor="start">yes</text>
+  <text x="446" y="189" text-anchor="start">no</text>
+  <text x="856" y="185" text-anchor="end">More?</text>
+  <text x="888" y="162" text-anchor="start">yes</text>
+  <text x="906" y="189" text-anchor="start">no</text>
+  <path class="line bad" d="M644 234 V346" marker-end="url(#tip-bad)"/>
+  <circle class="shape fail" cx="644" cy="224" r="10"/><circle class="shape fail" cx="644" cy="224" r="7.5"/>
+  <path class="bolt" transform="translate(644 224) scale(.75)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <circle class="shape end fail" cx="644" cy="360" r="12"/>
+  <path class="bolt" transform="translate(644 360)" d="M-4 5 L-1.5 -5 L1.5 0.5 L4 -5 L1.5 5 L-1.5 -0.5 z"/>
+  <text x="644" y="389" text-anchor="middle">Stops; snapshot</text>
+  <text x="644" y="404" text-anchor="middle">is restored</text>
+</svg>

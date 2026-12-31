@@ -1,0 +1,7 @@
+# Values for PROFILES=local. They win over those in config.yaml.
+profile: local
+
+app:
+  rag:
+    database:
+      graph: appkit_dev_rag

@@ -11,9 +11,10 @@ The retrieval and answer metrics are **LLM-judged**: a judge model reads the que
 Evaluation reuses the same ingest-then-query loop as the rest of the SDK, plus deepeval and a judge LLM.
 
 ```bash
-uv add "runic-py[graphrag-openai,falkordb]"   # SDK + FalkorDB driver
+uv add runic-rag runic-openai runic-docling "runic-py[falkordb]"   # SDK + FalkorDB driver
 docker run -p 6379:6379 falkordb/falkordb   # a running graph
 export OPENAI_API_KEY=sk-...                 # or put it in .env
+export RUNIC_RAG_LLM__PROVIDER=openai RUNIC_RAG_EMBEDDING__PROVIDER=openai
 ```
 
 deepeval is **not** a runtime dependency of `runic.rag` — it ships as a dev dependency (`deepeval==4.0.6`) so it is on the path when you run examples and tests with `uv run`. The LLM-judged metrics need a judge model:
@@ -87,9 +88,9 @@ Run the right metric for the failure you suspect. The first three read the retri
 
 | Metric | Answers | Reads | Catches | Knob to turn |
 | --- | --- | --- | --- | --- |
-| `ContextualRecallMetric` | Did retrieval fetch *enough* of what the answer needs? | context + `expected_output` | missing evidence, under-retrieval | raise `top_k` / `max_hops`; try `hybrid` |
-| `ContextualPrecisionMetric` | Is the *relevant* context ranked above the noise? | context + `expected_output` | good chunks buried under junk | reranker; lower `top_k`; tighter types |
-| `ContextualRelevancyMetric` | What fraction of the context is actually on-topic? | context + question | retrieving off-topic chunks | tighten ontology types; lower `top_k` |
+| `ContextualRecallMetric` | Did retrieval fetch *enough* of what the answer needs? | context + `expected_output` | missing evidence, under-retrieval | raise `retrieval.top_k` / `retrieval.max_hops`; try `hybrid` |
+| `ContextualPrecisionMetric` | Is the *relevant* context ranked above the noise? | context + `expected_output` | good chunks buried under junk | reranker; lower `retrieval.top_k`; tighter types |
+| `ContextualRelevancyMetric` | What fraction of the context is actually on-topic? | context + question | retrieving off-topic chunks | tighten ontology types; lower `retrieval.top_k` |
 | `FaithfulnessMetric` | Is every claim grounded in the context? | answer + context | hallucination, unsupported claims | synthesis prompt |
 | `AnswerRelevancyMetric` | Does the answer actually address the question? | answer + question | rambling, off-question answers | synthesis prompt |
 
@@ -155,7 +156,7 @@ There are two entry points. Use `evaluate()` for an exploratory, scored report w
 from runic.rag import GraphRAG, Ontology, RagSettings
 from deepeval import evaluate
 
-settings = RagSettings(falkordb_graph="rag_eval")
+settings = RagSettings(database={"graph": "rag_eval"})
 rag = GraphRAG.with_defaults(settings=settings, ontology=Ontology.default())
 rag.bootstrap_schema()
 rag.ingest_text(_CORPUS, source="eval-corpus")  # seed once, then evaluate
@@ -215,9 +216,8 @@ Later that year, Acme expanded into Munich.
 ACME Corporation reported record revenue.
 """
 
-settings = RagSettings(falkordb_graph="res_eval")
-driver = create_driver("falkordb", host=settings.falkordb_host,
-                       port=settings.falkordb_port, graph=settings.falkordb_graph)
+settings = RagSettings(database={"graph": "res_eval"})
+driver = create_driver("falkordb", **settings.database.connection())
 driver.execute("MATCH (n) DETACH DELETE n", {})  # start clean & comparable
 
 rag = GraphRAG.with_defaults(driver, settings=settings,
@@ -238,12 +238,7 @@ assert companies == 1, f"expected 1 canonical company, got {companies}"
 Counting `DISTINCT e.canonical_key` is the whole test: too many keys means resolution **over-split** (raise nothing — *lower* the threshold so near-duplicates merge), one key holding genuinely different entities means it **over-merged** (raise the threshold). Tune with `RagSettings`:
 
 ```python
-settings = RagSettings(
-    resolve_threshold=0.92,   # cosine sim to auto-merge a mention onto an entity
-    tiebreak_low=0.82,        # below this -> always a new entity
-    tiebreak_high=0.92,       # above this -> always merge
-    llm_tiebreak=False,       # in [low, high]: ask the LLM when True, else split
-)
+settings = RagSettings(resolution={"threshold": 0.92, "tiebreak_low": 0.82, "tiebreak_high": 0.92, "llm_tiebreak": False})
 ```
 
 ### 2. A `GEval` entity-correctness metric (answer level)
@@ -272,14 +267,14 @@ entity_correctness = GEval(
 
 ### Sweeping the knobs
 
-Resolution and retrieval each have a precision/recall trade-off. Sweep the resolution knobs (`resolve_threshold`, `tiebreak_low`, `tiebreak_high`) against the graph check, and the retrieval knobs (`top_k`, `max_hops`) against the contextual metrics, then read the grid:
+Resolution and retrieval each have a precision/recall trade-off. Sweep the resolution knobs (`resolution.threshold`, `resolution.tiebreak_low`, `resolution.tiebreak_high`) against the graph check, and the retrieval knobs (`retrieval.top_k`, `retrieval.max_hops`) against the contextual metrics, then read the grid:
 
 | Change | Effect on recall | Effect on precision |
 | --- | --- | --- |
-| `resolve_threshold` ↑ | ↓ (more over-split) | ↑ (fewer wrong merges) |
-| `resolve_threshold` ↓ | ↑ (aliases merge) | ↓ (risk over-merge) |
-| `top_k` ↑ | ↑ (more candidates) | ↓ (more noise) |
-| `max_hops` ↑ | ↑ (wider neighbourhood) | ↓ (drift to weak links) |
+| `resolution.threshold` ↑ | ↓ (more over-split) | ↑ (fewer wrong merges) |
+| `resolution.threshold` ↓ | ↑ (aliases merge) | ↓ (risk over-merge) |
+| `retrieval.top_k` ↑ | ↑ (more candidates) | ↓ (more noise) |
+| `retrieval.max_hops` ↑ | ↑ (wider neighbourhood) | ↓ (drift to weak links) |
 
 Knob definitions and their env-var forms live on the [configuration](./configuration.md) page; here you only need to know which direction each one pushes recall versus precision.
 
@@ -308,7 +303,7 @@ Evaluation is a loop, not a gate: measure, change exactly one thing, re-measure.
                                                      (the answer drifted off-question)
 ```
 
-Each leaf names the field to touch: retrieval breadth is `RagSettings.top_k` and `RagSettings.max_hops` (or `mode="hybrid"` on the query); ranking is the reranker (the default is `RRFReranker`; `CrossEncoderReranker` is an exported opt-in you wire via the [`GraphRAG`](./api.md) extension constructor); graph cleanliness is `RagSettings.resolve_threshold` and the tiebreak band; and grounding lives entirely in synthesis. The ontology is the cheapest high-leverage change of all — see [ontologies](./ontologies.md) for why tuning entity types sharpens both recall and precision at once.
+Each leaf names the field to touch: retrieval breadth is `retrieval.top_k` and `retrieval.max_hops` (or `mode="hybrid"` on the query); ranking is the reranker (the default is `RRFReranker`; `CrossEncoderReranker` is an exported opt-in you wire via the [`GraphRAG`](./api.md) extension constructor); graph cleanliness is `resolution.threshold` and the tiebreak band; and grounding lives entirely in synthesis. The ontology is the cheapest high-leverage change of all — see [ontologies](./ontologies.md) for why tuning entity types sharpens both recall and precision at once.
 
 ---
 
@@ -326,8 +321,8 @@ The LLM-judged metrics need an OpenAI key (`OPENAI_API_KEY`, the default judge) 
 
 ::: info See also
 - [examples/rag/06_evaluation.py](https://github.com/jenreh/runic/blob/main/examples/rag/06_evaluation.py) — the runnable end-to-end evaluation: ingest a corpus, score a golden set, and assert resolution quality.
-- [retrieval](./retrieval.md) — `local` / `hybrid` / `auto` modes and how `top_k` / `max_hops` shape the context you measure here.
+- [retrieval](./retrieval.md) — `local` / `hybrid` / `auto` modes and how `retrieval.top_k` / `retrieval.max_hops` shape the context you measure here.
 - [ontologies](./ontologies.md) — tuning entity types, the cheapest lever on both recall and precision.
-- [configuration](./configuration.md) — every `RagSettings` knob (`resolve_threshold`, tiebreak band, `top_k`, `max_hops`) and its `RUNIC_RAG_*` env var.
+- [configuration](./configuration.md) — every `RagSettings` knob (`resolution.threshold`, tiebreak band, `retrieval.top_k`, `retrieval.max_hops`) and its `RUNIC_RAG_*` env var.
 - [api](./api.md) — `Answer`, `RetrievalContext`, `ChunkHit`, and the `GraphRAG` extension constructor.
 :::

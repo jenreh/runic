@@ -57,7 +57,6 @@ class RelateDBDialect(Neo4jDialect):
     orders_fulltext_in_with: bool = True
 
     reserved_variable_names: frozenset[str] = UNIVERSAL_RESERVED_VARIABLES | {
-        "all",
         "distinct",
         "not",
     }

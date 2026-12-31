@@ -6,8 +6,8 @@ the single most impactful lever in Graph-RAG quality: **the ontology**.
 
 What it shows
 -------------
-1. Loading a bounded page range from a large PDF with
-   :mod:`runic.rag.adapters.documents` (``load_pdf`` / ``load_pdf_pages``).
+1. Reading a page range of a large PDF with Docling
+   (:class:`~runic_docling.DoclingSettings`), with its headings and tables.
 2. Keeping a run *cheap and bounded* with a :class:`~runic.rag.config.RagSettings`
    cost budget (``max_llm_calls`` / ``max_tokens``) that the ingestion service
    turns into a :class:`~runic.rag.concurrency.BudgetGuard`.
@@ -25,11 +25,11 @@ What it shows
 
 Running it
 ----------
-Requires ``OPENAI_API_KEY`` (the default OpenAI provider) and a reachable
-FalkorDB::
+Requires the provider ``openai`` with its key and a reachable FalkorDB::
 
     docker compose -f docker-compose.test.yml up -d falkordb
     export OPENAI_API_KEY=sk-...           # or put it in .env
+    export RUNIC_RAG_LLM__PROVIDER=openai RUNIC_RAG_EMBEDDING__PROVIDER=openai
     uv run python examples/rag/04_manager_magazin_pdf.py
 
 Cost is bounded by default: only a small page slice is ingested (see ``PAGE_*``)
@@ -53,12 +53,18 @@ from typing import TYPE_CHECKING
 from dotenv import load_dotenv
 
 from runic.ogm.driver.factory import create_driver
-from runic.rag import GraphRAG, Ontology, RagSettings, load_settings
-from runic.rag.adapters import documents
+from runic.rag import (
+    GraphRAG,
+    Ontology,
+    RagSettings,
+    load_settings,
+)
+from runic.rag.adapters.documents import read_document
+from runic_docling import DoclingReader, DoclingSettings
 
 if TYPE_CHECKING:
     from runic.ogm.driver import GraphDriver
-    from runic.rag.domain import Answer
+    from runic.rag.domain import Answer, ParsedDocument
 
 log = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -153,26 +159,14 @@ def _check_pdf_present() -> None:
     sys.exit(1)
 
 
-def _load_slice() -> tuple[str, str]:
-    """Return ``(text, label)`` for the configured page slice (or whole doc).
-
-    The label is a short human-readable description of what was loaded, used in
-    log lines and as the ingestion ``source`` so chunks stay attributable.
-    """
-    if INGEST_WHOLE_DOC:
-        log.info("Loading the ENTIRE document (this can be large)...")
-        text = documents.load_pdf(PDF_PATH)
-        return text, "manager-magazin:all-pages"
-
-    log.info("Loading pages %d-%d ...", PAGE_FIRST, PAGE_LAST)
-    # load_pdf_pages keeps page boundaries so we can report how much we read; we
-    # then join into one string for ingestion (the chunker re-splits anyway).
-    pages = documents.load_pdf_pages(
-        PDF_PATH, first_page=PAGE_FIRST, last_page=PAGE_LAST
-    )
-    text = "\n\n".join(page_text for _, page_text in pages)
-    log.info("Loaded %d page(s), %d characters of text", len(pages), len(text))
-    return text, f"manager-magazin:pages-{PAGE_FIRST}-{PAGE_LAST}"
+def _read_slice() -> ParsedDocument:
+    """Read the configured pages, or the whole magazine, with their structure."""
+    pages = None if INGEST_WHOLE_DOC else (PAGE_FIRST, PAGE_LAST)
+    log.info("Reading %s ...", f"pages {pages}" if pages else "all pages")
+    reader = DoclingReader(DoclingSettings(page_range=pages))
+    document = read_document(PDF_PATH, reader=reader)
+    log.info("Found %d headings, paragraphs and tables", len(document.blocks))
+    return document
 
 
 def _make_settings(graph: str) -> RagSettings:
@@ -183,13 +177,11 @@ def _make_settings(graph: str) -> RagSettings:
     every run of this example is affordable by default.
     """
     base = load_settings()
-    return base.model_copy(
-        update={
-            "falkordb_graph": graph,
-            "max_llm_calls": MAX_LLM_CALLS,
-            "max_tokens": MAX_TOKENS,
-        }
+    database = base.database.model_copy(update={"graph": graph})
+    limits = base.limits.model_copy(
+        update={"max_llm_calls": MAX_LLM_CALLS, "max_tokens": MAX_TOKENS}
     )
+    return base.model_copy(update={"database": database, "limits": limits})
 
 
 def _reset_graph(driver: GraphDriver) -> None:
@@ -223,10 +215,10 @@ def _typed_coverage(counts: dict[str, int], vocabulary: list[str]) -> float:
     return typed / total
 
 
-def _ingest(rag: GraphRAG, text: str, source: str) -> None:
-    """Bootstrap the schema then ingest *text*, logging the write report."""
+def _ingest(rag: GraphRAG, document: ParsedDocument) -> None:
+    """Bootstrap the schema then ingest *document*, logging the write report."""
     rag.bootstrap_schema()
-    report = rag.ingest_text(text, source=source)
+    report = rag.ingest_parsed(document)
     log.info(
         "  ingested: %d chunks, %d entities, %d relations, %d mentions",
         report.chunks,
@@ -334,9 +326,9 @@ def _print_comparison(
 
 
 def _run_one(
-    *, graph: str, ontology: Ontology, text: str, source: str, banner: str
+    *, graph: str, ontology: Ontology, document: ParsedDocument, banner: str
 ) -> tuple[dict[str, int], Answer]:
-    """Ingest *text* into *graph* under *ontology*, then answer QUESTION.
+    """Ingest *document* into *graph* under *ontology*, then answer QUESTION.
 
     Returns the per-type entity histogram and the synthesized answer so the
     caller can build the side-by-side comparison.
@@ -346,16 +338,11 @@ def _run_one(
     _emit("=" * 78)
 
     settings = _make_settings(graph)
-    driver = create_driver(
-        "falkordb",
-        host=settings.falkordb_host,
-        port=settings.falkordb_port,
-        graph=graph,
-    )
+    driver = create_driver("falkordb", **settings.database.connection())
     try:
         _reset_graph(driver)
         rag = _build_rag(driver, settings, ontology)
-        _ingest(rag, text, source)
+        _ingest(rag, document)
         counts = _entity_counts_by_type(driver)
         # 'hybrid' fans out across vector + fulltext + graph expansion — the best
         # mode for a broad, thematic business question like ours.
@@ -373,17 +360,16 @@ def main() -> None:
     _require_openai_key()
     _check_pdf_present()
 
-    text, source = _load_slice()
-    if not text.strip():
-        log.error("Loaded text is empty — nothing to ingest. Check the page range.")
+    document = _read_slice()
+    if not document.blocks:
+        log.error("The pages have no text. Check the page range.")
         sys.exit(1)
 
     # Pass 1: the generic, batteries-included ontology.
     default_counts, default_answer = _run_one(
         graph=GRAPH_DEFAULT,
         ontology=Ontology.default(),
-        text=text,
-        source=source,
+        document=document,
         banner="PASS 1/2 — generic ontology  (graph: mm_default)",
     )
 
@@ -391,8 +377,7 @@ def main() -> None:
     tuned_counts, tuned_answer = _run_one(
         graph=GRAPH_TUNED,
         ontology=Ontology.from_types(TUNED_TYPES),
-        text=text,
-        source=source,
+        document=document,
         banner="PASS 2/2 — tuned business/finance ontology  (graph: mm_tuned)",
     )
 

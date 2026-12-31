@@ -41,6 +41,14 @@ class TestCreateFalkordbDriver:
 
         mock_cls.assert_called_once_with(host="redis.example.com", port=1234)
 
+    def test_passes_the_login_if_it_is_set(self) -> None:
+        with patch("falkordb.FalkorDB") as mock_cls:
+            create_falkordb_driver(
+                host="h", port=1, graph="g", username="u", password="pw"
+            )
+
+        mock_cls.assert_called_once_with(host="h", port=1, username="u", password="pw")
+
     def test_selects_correct_graph(self) -> None:
         with patch("falkordb.FalkorDB") as mock_cls:
             mock_db = mock_cls.return_value

@@ -58,7 +58,7 @@ relations:
     status: agreed
 
 metadata:
-  - {name: customer, type: text, applies_to: [document, passage]}
+  - {name: customer, type: text, applies_to: [document, chunk]}
   - {name: cost_center, type: text, applies_to: [thing]}
 
 content: {chunk_size: 1200, before: 1, after: 1, language: en}
@@ -73,9 +73,10 @@ content: {chunk_size: 1200, before: 1, after: 1, language: en}
 | `types[].within` | The name is only unique inside this other type, e.g. the output Q1 of one device. |
 | `types[].pattern` | A regular expression for names that code can find without a model, e.g. the numbers of standards. |
 | `relations[].pairs` | The pairs of types that the relation may connect. |
+| `relations[].document_relation` | The relation also says what one document is for another. See [Relations between documents](#relations-between-documents). |
 | `attributes` | Values of a thing or a relation. The type is `text`, `number`, `date` or `yes_no`. A number can have a `unit`. See [Numbers and units](#numbers-and-units). |
 | `metadata` | Fields of your project that no document states. See [Metadata](#metadata). |
-| `content` | How passages are cut, how much text is shown around a hit, and the language of the word index. |
+| `content` | How chunks are cut, how much text is shown around a hit, and the language of the word index. |
 | `status` | A type or relation with the status `rejected` stays in the file but is not used. |
 
 `load_ontology()` checks the file when it reads it. A wrong file raises an
@@ -99,6 +100,32 @@ stored as `1`. A number without a unit in the text counts in the unit of the att
 A value is left out and reported if its unit does not fit, e.g. "5 kW" for an attribute
 in bar, or if runic does not know the unit. The same is true for text that is not a
 clear number, e.g. the version "1.2.3".
+
+### Relations between documents
+
+Some relations between things also say what one document is for another, e.g. a contract that
+ends an annex. Name the [kind](./versions.md#state-other-relations) in `document_relation`:
+
+```yaml
+relations:
+  - id: r03
+    name: ENDS
+    label: {en: ends, de: hebt auf}
+    pairs: [[Contract, Annex]]
+    definition: The source no longer uses the target.
+    document_relation: drops
+    status: agreed
+```
+
+The kind is `replaces`, `annex_of`, `amends`, `drops` or `references`. The model reads the
+relation as before, so there is no further call. If the names of both things fit the titles of
+two documents, runic [suggests](./versions.md#suggestions-from-an-ontology-file) the relation
+between these documents, and a person confirms it.
+
+The direction must fit the kind. The source of `annex_of` is the annex, so a relation
+`BELONGS_TO` from the annex to the contract fits, and `HAS_ANNEX` does not.
+
+An older version of runic refuses a file with this field.
 
 ---
 
@@ -148,18 +175,33 @@ without an ontology file.
 
 | Node | Content | Edges from this node |
 | --- | --- | --- |
-| `ContentDocument` | Source, title, language, a hash of the text and the metadata. | `HAS_SECTION`, `HAS_PAGE`, `HAS_CHUNK` |
-| `ContentSection` | A heading with its level. | `HAS_SECTION`, `HAS_CHUNK` |
+| `ContentDocument` | Source, title, language, a hash of the text and the metadata. | `HAS_SECTION`, `HAS_ELEMENT`, `HAS_PAGE`, `HAS_CHUNK`, `RELATED_DOCUMENT` |
+| `ContentSection` | A heading with its level, its number, e.g. `4.2`, and its chapter. | `HAS_SECTION`, `HAS_ELEMENT`, `HAS_CHUNK`, `NEXT_SECTION` |
+| `ContentElement` | What the author wrote. `kind` is `text` for a paragraph or a list, `table` or `figure`. It has the text, the caption with its number, the page and the place on the page. A figure can have a `description`, and `described_by` names the model that wrote it. | `HAS_CHUNK`, `NEXT_ELEMENT` |
 | `ContentPage` | A page, if the document has pages. | `HAS_CHUNK` |
-| `Chunk` | A passage with its embedding, section and page. | `NEXT_CHUNK`, `MENTIONS` |
+| `Chunk` | The text that a search finds, with its embedding, section and page. | `NEXT_CHUNK`, `CROSS_REFERENCES`, `MENTIONS` |
 
-Every thing leads to its passages through `MENTIONS`, and this edge has the quote.
-Every relation lists the ids of its passages in `sources`, with one quote for each.
-So a search can start at a passage and use the graph, or start at a thing and read
+An element and a chunk are not the same. Short paragraphs share a chunk, and a long table
+has several chunks. A figure without a caption and without a
+[description](./docling.md#descriptions-of-pictures) is an element without a chunk, because
+it has no text that a search could find. `report.left_out` lists it.
+
+`NEXT_SECTION` connects the sections under the same heading. `NEXT_ELEMENT` and
+`NEXT_CHUNK` go through the whole document in reading order. An element that stands before
+the first heading belongs to the document itself. `RELATED_DOCUMENT` leads from a document to
+another one, e.g. from a new version to the [version that it replaces](./versions.md) or from
+an annex to its contract. `CROSS_REFERENCES` leads from a chunk to the section or the element
+that its text refers to, e.g. with "see section 4.2", and it has the quote.
+
+Every thing leads to its chunks through `MENTIONS`, and this edge has the quote.
+Every relation lists the ids of its chunks in `sources`, with one quote for each.
+So a search can start at a chunk and use the graph, or start at a thing and read
 the text.
 
-`rag.find_gaps()` checks this. It returns the number of things, relations and
-passages without their connection, and an empty dictionary if there are none.
+`rag.find_gaps()` checks this. It returns the number of things, relations, elements
+and chunks without their connection, and the number of chunks that the model
+[could not read](./ingestion.md#if-the-model-fails). The dictionary is empty if there are
+none.
 
 runic also sets these fields on things and relations:
 
@@ -168,7 +210,7 @@ runic also sets these fields on things and relations:
 | `method` | Who found it: `model`, `table`, `pattern` or `person`. |
 | `model` | The model, if a model found it. |
 | `ontology_version` | The version of the ontology file. |
-| `value_sources` | Which document or correction states which value. |
+| `value_sources` | Which document or correction states which value or description. |
 | `review` | `open`, or `confirmed` after a correction by hand. |
 | `created_at`, `updated_at` | When it was written first and last. |
 
@@ -180,15 +222,20 @@ changed:
 - the version of the ontology
 - the model or its prompt
 
-runic then removes the old passages, and all facts and values that only this document
+runic then removes the old chunks, and all facts and values that only this document
 supports. If another document states another value for the same attribute, that value
-comes back. The old version is only removed after all requests to the models have
-succeeded, so it stays in the graph if a request fails. If the document has no text any
+comes back. The old version is only removed after the model has read every new chunk. If a
+chunk fails, a complete old version stays in the graph. If the document has no text any
 more, runic removes it.
 
 ### Metadata
 
-Metadata are fields of your project, e.g. the customer. Name them in the ontology
+Every document can have a `product`, a `version`, a `language` and the dates `valid_from`
+and `valid_to`, see [Versions of documents](./versions.md#values-without-an-ontology-file).
+You do not have to declare them. If you do, your declaration decides which of them runic
+stores on the document and on its chunks. `valid_from` and `valid_to` need the type `date`.
+
+Other metadata are fields of your project, e.g. the customer. Name them in the ontology
 file and pass their values with the document:
 
 ```python
@@ -201,26 +248,27 @@ report = rag.ingest_document(
 )
 ```
 
-A field that applies to `document` and `passage` is copied to the passages, so a
-search can filter by it:
+A field that applies to `document` and `chunk` is copied to the chunks, so a
+search can filter by it. Older files say `passage` in place of `chunk`, and both mean
+the same.
 
 ```python
 rag.query("How often is the guard checked?", only={"customer": "Pump Works"})
 ```
 
-`subject` says what the document is about. A passage often only says "the device",
+`subject` says what the document is about. A chunk often only says "the device",
 and the model then uses the name of the subject. Use `Subject(name=..., many=True)`
 for a document about many things.
 
 ### Two readings and exact quotes
 
-The model reads each passage twice. The second time it is asked for what it missed, and
+The model reads each chunk twice. The second time it is asked for what it missed, and
 the things that have no relation yet are named. This doubles the calls of the model. Set
-`RUNIC_RAG_GLEANING_PASSES=0` to read each passage once.
+`RUNIC_RAG_EXTRACTOR__GLEANING_PASSES=0` to read each chunk once.
 
-A fact is only written if its quote is in the passage. Small models often join two parts
+A fact is only written if its quote is in the chunk. Small models often join two parts
 of a sentence with "..." or correct a misspelled word. Then runic stores the words that
-stand in the passage. It does not accept a quote with another number, with a word more or
+stand in the chunk. It does not accept a quote with another number, with a word more or
 less, or with its parts in another order, because it could say something else.
 It also leaves a fact out if a word that it would replace is part of a name or a value of
 that fact.
@@ -278,7 +326,7 @@ report = rag.ingest_rows("machines.csv", mapping="tables.yaml")
 | `layout` | Use `columns` if the table has one thing in each column. | `rows` |
 | `delimiter` | The character between the cells of a CSV file. | Found in the header |
 
-The rows are also stored as passages, so you can search them. A column with an empty
+The rows are also stored as chunks, so you can search them. A column with an empty
 header, or with a header that exists twice, is not clear. runic does not guess its
 meaning. The report names the column, and its values are not written as facts.
 
@@ -286,7 +334,7 @@ A cell that only has a dash or dots counts as empty. A thing keeps the descripti
 a text if a table only repeats its name.
 
 CSV files need no further package. For `.xlsx` files, install the extra
-`graphrag-tables`. runic reads the stored result of a formula, and a merged cell
+`runic-rag[tables]`. runic reads the stored result of a formula, and a merged cell
 counts for all cells that it covers.
 
 ---
@@ -297,16 +345,16 @@ With an ontology file, the mode `auto` first asks the model for a plan. The mode
 chooses the kind of the question and the types and relations that fit, and it can
 only choose names from the file.
 
-- **A question for a fact** is answered from the best passages. The model also reads
-  the facts along the chosen relations and the passages around the best hits.
+- **A question for a fact** is answered from the best chunks. The model also reads
+  the facts along the chosen relations and the chunks around the best hits.
 - **A question for a list or a count** is answered from the graph. Code collects all
   things of the chosen types, compares exact values and counts. The model only
   chooses the lines that fit and joins two spellings of one thing. Then it reads 30
-  passages, adds things that the graph does not have, and checks the finished list.
+  chunks, adds things that the graph does not have, and checks the finished list.
   Entries that probably do not belong there, e.g. a general term, are not deleted. You
   find them in `answer.doubtful` and at the end of the text under "Not certain".
 - **A question for the documents that fit** is answered document by document. The model
-  reads the best passages of each document and decides if the document fits. A document
+  reads the best chunks of each document and decides if the document fits. A document
   without a hit gets a search of its own, so none is skipped without notice. This is
   also used if every document describes one thing and the question asks which of these
   things fit, e.g. "Which machines have an emergency stop?".
@@ -319,12 +367,12 @@ for item in answer.items or []:
 
 `values` holds the attributes of the thing, `quote` the words from which it was read, and
 `answer.items` is `None` for a fact. Use `mode="list"` if you know that you need a
-complete list. Set `RUNIC_RAG_PLAN_QUESTIONS=false` to save the additional model call.
+complete list. Set `RUNIC_RAG_RETRIEVAL__PLAN_QUESTIONS=false` to save the additional model call.
 See [Retrieval & answers](./retrieval.md) for the other modes.
 
 A list needs several model calls, because the model reads all things of a type in
 parts of 40 lines, and every part twice. For documents, it reads four documents in
-one call. `RUNIC_RAG_MAX_LISTED` limits the number of things or documents. If there are
+one call. `RUNIC_RAG_RETRIEVAL__MAX_LISTED` limits the number of things or documents. If there are
 more, runic keeps the ones that fit the question best and logs a warning, so the list can
 then be incomplete.
 
@@ -373,8 +421,10 @@ then apply the corrections again.
 
 ## Limits
 
-- The typed graph is tested with FalkorDB. Apache AGE stores only one label for each
-  node, so a thing there has the label `Entity` and its type in the property `type`.
+- The typed graph is tested with FalkorDB, Neo4j, Memgraph, ArcadeDB, Apache AGE and
+  RelateDB, but not with the two Neptune backends. Apache AGE stores only one label
+  for each node, so a thing there has the label `Entity` and its type in the property
+  `type`. A query with `{type: 'Pump'}` works on all of them.
 - An existing graph with `RELATES_TO` edges is not converted. Ingest the documents
   again into a new graph.
 

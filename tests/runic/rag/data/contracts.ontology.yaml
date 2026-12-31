@@ -1,0 +1,17 @@
+# All content is invented.
+format: runic-ontology/1
+id: contracts
+version: 0.1.0
+main: Paper
+languages: [en, de]
+
+types:
+  - {id: t01, name: Paper, label: {en: Paper, de: Schriftstück}, definition: A contract or an annex., examples: [Contract B], status: agreed}
+  - {id: t02, name: Place, label: {en: Place, de: Ort}, definition: A named place., examples: [hall 7], status: agreed}
+
+relations:
+  - {id: r01, name: SUPERSEDES, label: {en: supersedes, de: ersetzt}, pairs: [[Paper, Paper]], definition: The source is the new version of the target., document_relation: replaces, status: agreed}
+  - {id: r02, name: BELONGS_TO, label: {en: belongs to, de: gehört zu}, pairs: [[Paper, Paper]], definition: The source is an annex of the target., document_relation: annex_of, status: agreed}
+  - {id: r03, name: ENDS, label: {en: ends, de: hebt auf}, pairs: [[Paper, Paper]], definition: The source no longer uses the target., document_relation: drops, status: agreed}
+  - {id: r04, name: CITES, label: {en: cites, de: nennt}, pairs: [[Paper, Paper]], definition: The source mentions the target., document_relation: references, status: agreed}
+  - {id: r05, name: APPLIES_IN, label: {en: applies in, de: gilt in}, pairs: [[Paper, Place]], definition: Where the source applies., status: agreed}

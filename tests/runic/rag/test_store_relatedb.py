@@ -9,9 +9,10 @@ import pytest
 
 from runic.migrate.adapters.relatedb import RelateDBAdapter
 from runic.ogm.driver.relatedb import RelateDBDialect
-from runic.rag.config import RagSettings
+from runic.rag.core.config import RagSettings
 from runic.rag.facade import GraphRAG
-from runic.rag.store import GraphStore, _is_index_missing
+from runic.rag.graph.store import GraphStore, _is_index_missing
+from tests.runic.rag.settings_helpers import grouped
 
 
 class _Result:
@@ -35,9 +36,8 @@ class _Driver:
 
 
 def _settings(**overrides: Any) -> RagSettings:
-    return RagSettings.model_validate(
-        {"backend": "relatedb", "embedding_dim": 3, "openai_api_key": "sk-test"}
-        | overrides
+    return RagSettings(
+        **grouped(**{"backend": "relatedb", "embedding_dim": 3} | overrides)
     )
 
 
@@ -139,13 +139,13 @@ class TestFulltextSearch:
         assert store.fulltext_search(label="Entity", prop="name", query=raw, k=4) == []
         assert driver.calls == []
 
-    def test_other_backends_send_the_query_unchanged(self) -> None:
+    def test_neo4j_gets_plain_words_too(self) -> None:
         driver = _Driver()
         store = GraphStore(driver, _settings(backend="neo4j"))
 
         store.fulltext_search(label="Entity", prop="name", query="a AND (b)", k=4)
 
-        assert driver.calls[0][1] == {"q": "a AND (b)"}
+        assert driver.calls[0][1] == {"q": "a and b"}
 
 
 class TestIndexMissing:

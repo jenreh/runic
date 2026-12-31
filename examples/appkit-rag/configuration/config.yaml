@@ -1,0 +1,34 @@
+profile: default
+
+app:
+  name: appkit-rag
+  version: "0.1.0"
+  logging: logging.yaml
+
+  # RagSettings: which model does which work, the database and the pipeline.
+  # A setting that is not here has its default.
+  rag:
+    llm:
+      provider: anthropic
+      model: claude-sonnet-5-6
+    embedding:
+      provider: openai
+      model: text-embedding-3-small
+      dim: 1536 # must fit the model
+    database:
+      backend: falkordb
+      host: localhost
+      port: 6379
+      graph: appkit_rag
+    limits:
+      concurrency: 4
+      max_llm_calls: 100 # stops a run that gets too expensive; 0 means unlimited
+    retrieval:
+      top_k: 10
+
+  # The accounts of the providers. The keys come from the secret store of appkit,
+  # by default from the variables in .env when using the local secret provider.
+  anthropic:
+    api_key: secret:anthropic-api-key
+  openai:
+    api_key: secret:openai-api-key

@@ -7,16 +7,14 @@ from itertools import pairwise
 
 import pytest
 
-from runic.rag.adapters.chunking import ParagraphChunker
-from runic.rag.config import RagSettings
-from runic.rag.domain import Chunk
+from runic.rag.core.config import RagSettings
+from runic.rag.core.domain import Chunk
+from runic.rag.documents.chunking import ParagraphChunker
 
 
 def _settings(*, chunk_size: int, chunk_overlap: int) -> RagSettings:
     return RagSettings(
-        chunk_size=chunk_size,
-        chunk_overlap=chunk_overlap,
-        openai_api_key="sk-test",
+        chunking={"size": chunk_size, "overlap": chunk_overlap},
     )
 
 

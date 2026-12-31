@@ -1,0 +1,33 @@
+[project]
+name = "appkit-rag"
+version = "0.1.0"
+description = "Example: Graph-RAG with runic in an appkit application."
+readme = "README.md"
+requires-python = ">=3.14"
+license = "Apache-2.0"
+dependencies = [
+    "appkit-commons>=2.1.0",
+    "runic-anthropic",
+    "runic-openai",
+    "runic-py[falkordb]",
+    "runic-rag",
+    "typer>=0.26.0",
+]
+
+[project.scripts]
+appkit-rag = "appkit_rag.main:app"
+
+# The example uses the packages of this repository. In a project of your own, remove
+# this section to get them from PyPI.
+[tool.uv.sources]
+runic-anthropic = { path = "../../packages/runic-anthropic", editable = true }
+runic-openai = { path = "../../packages/runic-openai", editable = true }
+runic-py = { path = "../..", editable = true }
+runic-rag = { path = "../../packages/runic-rag", editable = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/appkit_rag"]

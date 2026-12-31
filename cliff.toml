@@ -50,7 +50,7 @@ conventional_commits = true
 filter_unconventional = true
 # A breaking change is listed even when its type is skipped below.
 protect_breaking_commits = true
-# Anchored, so the runic-rag-docling-v* tags of the sibling package don't match.
+# Anchored, so the old runic-rag-docling-v* tags don't match.
 tag_pattern = "^v[0-9]"
 sort_commits = "oldest"
 # Issue and PR numbers from "(#N)" or "closes/fixes/resolves #N".

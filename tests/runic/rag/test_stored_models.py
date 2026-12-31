@@ -6,7 +6,7 @@ import logging
 
 import pytest
 
-from runic.rag.services.compat import StoredModelCheck
+from runic.rag.core.model_check import StoredModelCheck
 
 
 class _Store:

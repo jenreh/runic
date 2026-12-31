@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1376 700" width="1376" height="700" role="img" aria-labelledby="title desc" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <title id="title">The annexes of a new contract</title>
+  <desc id="desc">Contract B replaces Contract A from 1 May. Annex C is an annex of Contract A, and Annex D is an annex of Contract B. A dashed line shows that Contract B takes over Annex C, which runic computes for each day and does not store.</desc>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      [fill="#ffffff"] { fill: #12151c; }
+      [fill="#f8fafc"] { fill: #191e29; }
+      [fill="#111827"] { fill: #e8ebf4; }
+      [fill="#dbe7fb"] { fill: #26344f; }
+      [fill="#a9c4f0"] { fill: #3f5c9c; }
+      [fill="#b7a7e6"] { fill: #5d4c99; }
+      [fill="#86d0d0"] { fill: #2c7676; }
+      [fill="#1f3550"] { fill: #e8ebf4; }
+      [stroke="#c3cad5"] { stroke: #353d4f; }
+      [stroke="#2f4a7c"] { stroke: #a9c1f2; }
+      [stroke="#1f3550"] { stroke: #aab6d2; }
+      marker path[fill="#1f3550"] { fill: #aab6d2; }
+    }
+  </style>
+  <defs><marker id="a1f3550" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f3550"/></marker></defs>
+  <rect width="1376" height="700" rx="16" fill="#ffffff"/>
+  <rect x="38" y="30" width="1300" height="640" rx="22" fill="#f8fafc" stroke="#c3cad5" stroke-width="1.5"/>
+  <text x="68" y="74" font-size="28" fill="#111827" text-anchor="start" font-weight="700" xml:space="preserve">ANNEXES OF A NEW CONTRACT</text>
+  <text x="68" y="108" font-size="21" fill="#111827" text-anchor="start" xml:space="preserve">Contract B takes over Annex C from Contract A</text>
+  <g transform="translate(300 210) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M-26 -36h34l18 18v54h-52z" fill="#dbe7fb"/><path d="M8 -36v18h18" fill="#a9c4f0"/><path d="M-14 -4h28M-14 10h28M-14 24h18"/></g>
+  <text x="300" y="283" font-size="23" fill="#111827" text-anchor="middle" font-weight="700" xml:space="preserve">Contract A</text>
+  <text x="300" y="312" font-size="19" fill="#111827" text-anchor="middle" xml:space="preserve">valid until 30 April</text>
+  <g transform="translate(1076 210) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M-26 -36h34l18 18v54h-52z" fill="#dbe7fb"/><path d="M8 -36v18h18" fill="#a9c4f0"/><path d="M-14 -4h28M-14 10h28M-14 24h18"/></g>
+  <text x="1076" y="283" font-size="23" fill="#111827" text-anchor="middle" font-weight="700" xml:space="preserve">Contract B</text>
+  <text x="1076" y="312" font-size="19" fill="#111827" text-anchor="middle" xml:space="preserve">valid from 1 May</text>
+  <g transform="translate(300 530) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M-26 -36h34l18 18v54h-52z" fill="#dbe7fb"/><path d="M8 -36v18h18" fill="#86d0d0"/><path d="M-14 -4h28M-14 10h28M-14 24h18"/></g>
+  <text x="300" y="603" font-size="23" fill="#111827" text-anchor="middle" font-weight="700" xml:space="preserve">Annex C</text>
+  <text x="300" y="632" font-size="19" fill="#111827" text-anchor="middle" xml:space="preserve">used by A, then by B</text>
+  <g transform="translate(1076 530) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M-26 -36h34l18 18v54h-52z" fill="#dbe7fb"/><path d="M8 -36v18h18" fill="#86d0d0"/><path d="M-14 -4h28M-14 10h28M-14 24h18"/></g>
+  <text x="1076" y="603" font-size="23" fill="#111827" text-anchor="middle" font-weight="700" xml:space="preserve">Annex D</text>
+  <text x="1076" y="632" font-size="19" fill="#111827" text-anchor="middle" xml:space="preserve">new in B</text>
+  <path d="M1036 192H342" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+  <text x="688" y="176" font-size="20" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" xml:space="preserve">replaces</text>
+  <path d="M300 480V328" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+  <text x="318" y="410" font-size="20" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">annex_of</text>
+  <path d="M1076 480V328" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+  <text x="1094" y="410" font-size="20" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">annex_of</text>
+  <path d="M340 530H688V228H1034" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" stroke-dasharray="9 7" marker-end="url(#a1f3550)"/>
+  <text x="706" y="402" font-size="19" fill="#111827" text-anchor="start" xml:space="preserve">taken over,</text>
+  <text x="706" y="428" font-size="19" fill="#111827" text-anchor="start" xml:space="preserve">computed for each day</text>
+</svg>

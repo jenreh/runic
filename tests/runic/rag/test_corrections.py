@@ -9,9 +9,8 @@ from typing import Any
 
 import pytest
 
-from runic.rag.config import RagSettings
-from runic.rag.corrections import load_corrections
-from runic.rag.domain import (
+from runic.rag.core.config import RagSettings
+from runic.rag.core.domain import (
     Block,
     Chunk,
     ExtractedEntity,
@@ -19,10 +18,12 @@ from runic.rag.domain import (
     Extraction,
     ParsedDocument,
 )
-from runic.rag.exceptions import CorrectionError
+from runic.rag.core.exceptions import CorrectionError
+from runic.rag.corrections.schema import load_corrections
 from runic.rag.facade import GraphRAG
-from runic.rag.ontology import Ontology
-from runic.rag.ontology_file import OntologyFile, load_ontology
+from runic.rag.ontology.file import OntologyFile, load_ontology
+from runic.rag.ontology.ontology import Ontology
+from tests._backends import rag_connection
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
 
 FILE = Path(__file__).parent / "data" / "pump-station.ontology.yaml"
@@ -91,10 +92,9 @@ class _Project:
         self.path = folder / "corrections.jsonl"
         self.entries: list[dict[str, Any]] = []
         settings = RagSettings(
-            embedding_dim=16,
-            backend="falkordb",
-            openai_api_key="sk-test",
+            embedding={"dim": 16},
             cache_dir=str(folder / "cache"),
+            **rag_connection(driver),
         )
         self.readings = 0
         self.extractor: Any = FakeExtractor(self.reader)
@@ -142,12 +142,15 @@ class _Project:
     def links(self, relation: str) -> list[list[Any]]:
         return self.rows(
             f"MATCH (a:Entity)-[r:{relation}]->(b:Entity) "
-            "RETURN a.name, b.name ORDER BY a.name, b.name"
+            "RETURN a.name AS a, b.name AS b ORDER BY a, b"
         )
 
-    def names(self, label: str) -> list[str]:
+    def names(self, type_name: str) -> list[str]:
         return [
-            n for (n,) in self.rows(f"MATCH (e:{label}) RETURN e.name ORDER BY e.name")
+            n
+            for (n,) in self.rows(
+                f"MATCH (e:Entity {{type: '{type_name}'}}) RETURN e.name ORDER BY e.name"
+            )
         ]
 
 
@@ -193,10 +196,10 @@ def test_an_added_relation_is_there_once_after_each_reading(project: _Project) -
         assert project.links("MADE_OF") == [["guard", "steel"]]
         project.read()
     project.correct()
-    ((documents, method, passages),) = project.rows(
-        "MATCH (:Component)-[r:MADE_OF]->() RETURN r.documents, r.method, size(r.sources)"
+    ((documents, method, chunks),) = project.rows(
+        "MATCH (:Entity {type: 'Component'})-[r:MADE_OF]->() RETURN r.documents, r.method, size(r.sources)"
     )
-    assert (documents, method, passages) == (["docs/manual.pdf"], "person", 1)
+    assert (documents, method, chunks) == (["docs/manual.pdf"], "person", 1)
     assert project.rag.find_gaps() == {}
 
 
@@ -231,7 +234,7 @@ def test_the_value_of_a_person_wins_and_a_third_value_is_a_question(
         "new": _thing("GB-7", max_pressure=10),
         "source": _place(HALL),
     }
-    pressure = "MATCH (e:Equipment {name: 'GB-7'}) RETURN e.max_pressure, e.review"
+    pressure = "MATCH (e:Entity {name: 'GB-7'}) RETURN e.max_pressure, e.review"
     assert project.correct("change", **change).questions == []
     assert project.rows(pressure) == [[10.0, "confirmed"]]
 
@@ -457,7 +460,7 @@ def test_two_joined_things_are_one_with_the_sources_of_both(twins: _Project) -> 
     twins.correct("merge", kind="thing", old=FANS, new=FANS[0])
     for _ in range(2):
         fans = twins.rows(
-            "MATCH (e:Component)<-[:MENTIONS]-(c:Chunk) "
+            "MATCH (e:Entity {type: 'Component'})<-[:MENTIONS]-(c:Chunk) "
             "RETURN e.canonical_key, count(c) ORDER BY e.canonical_key"
         )
         assert fans == [["Component:gb 7/fan", 1], ["Component:gb 8/fan", 2]]
@@ -487,7 +490,7 @@ def test_a_withdrawn_entry_leaves_no_trace_after_a_new_reading(twins: _Project) 
     )
     twins.correct()
     keys = twins.rows(
-        "MATCH (e:Component) RETURN e.canonical_key ORDER BY e.canonical_key"
+        "MATCH (e:Entity {type: 'Component'}) RETURN e.canonical_key ORDER BY e.canonical_key"
     )
     assert keys == [["Component:gb 8/fan"], ["Component:station/fan"]]
 
@@ -533,9 +536,9 @@ def snapshot(graph_driver: Any) -> Callable[[], Any]:
             for cypher in (
                 "MATCH (e:Entity) RETURN e.canonical_key, e.name, labels(e), e.review, "
                 "e.corrections ORDER BY e.canonical_key",
-                "MATCH (a:Entity)-[r]->(b:Entity) RETURN a.canonical_key, type(r), "
-                "b.canonical_key, r.sources, r.quotes, r.corrections "
-                "ORDER BY a.canonical_key, type(r), b.canonical_key",
+                "MATCH (a:Entity)-[r]->(b:Entity) RETURN a.canonical_key AS a, type(r), "
+                "b.canonical_key AS b, r.sources, r.quotes, r.corrections "
+                "ORDER BY a, type(r), b",
                 "MATCH (c:Chunk)-[m:MENTIONS]->(e:Entity) RETURN c.id, "
                 "e.canonical_key, m.quote ORDER BY c.id, e.canonical_key",
             )
@@ -547,7 +550,7 @@ def snapshot(graph_driver: Any) -> Callable[[], Any]:
 
 # ── What a withdrawal leaves behind ─────────────────────────────────────────
 
-PRESSURE = "MATCH (e:Equipment {name: 'GB-7'}) RETURN e.max_pressure, e.review"
+PRESSURE = "MATCH (e:Entity {name: 'GB-7'}) RETURN e.max_pressure, e.review"
 LIST = "docs/list.pdf"
 
 
@@ -701,6 +704,7 @@ def special(graph_driver: Any, tmp_path: Path) -> _Project:
 
 
 @pytest.mark.integration
+@pytest.mark.requires_multi_label
 def test_a_corrected_type_replaces_the_label_of_the_old_one(special: _Project) -> None:
     labels = "MATCH (e:Entity {name: 'hall 7'}) RETURN labels(e), e.type"
     special.correct(
@@ -725,9 +729,9 @@ def test_a_correction_uses_the_units_and_the_types_above(special: _Project) -> N
         "add", new=_link("r02", _thing("P-9", "t11"), _thing("hall 7", "t05"))
     )
     assert (report.applied, report.left_out) == (2, [])
-    assert special.rows("MATCH (e:Pump) RETURN e.name, e.max_pressure") == [
-        ["P-9", 1.0]
-    ]
+    assert special.rows(
+        "MATCH (e:Entity {type: 'Pump'}) RETURN e.name, e.max_pressure"
+    ) == [["P-9", 1.0]]
     assert ["P-9", "hall 7"] in special.links("LOCATED_IN")
 
 

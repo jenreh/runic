@@ -12,27 +12,46 @@ import logging
 import os
 import secrets
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 
-from runic.rag.config import RagSettings
+from runic.rag.core.config import RagSettings
 
 __all__ = ["falkordb_driver", "rag_settings"]
 
 
+def pytest_runtest_setup(item: pytest.Item) -> None:
+    """Skip a test that would have to download the models of Docling."""
+    if item.get_closest_marker("docling_models") and not _has_docling_models():
+        pytest.skip("the models of Docling are not on this machine")
+
+
+def _has_docling_models() -> bool:
+    if os.environ.get("DOCLING_ARTIFACTS_PATH"):
+        return True
+    from huggingface_hub.constants import HF_HUB_CACHE
+
+    names = ("docling-layout-heron", "docling-models")
+    folders = [Path(HF_HUB_CACHE, f"models--docling-project--{n}") for n in names]
+    return all(folder.exists() for folder in folders)
+
+
 @pytest.fixture
-def rag_settings() -> RagSettings:
+def rag_settings(tmp_path: Path) -> RagSettings:
     """A small, deterministic settings object for unit tests (no network)."""
     graph = f"rag_test_{secrets.token_hex(8)}"
     return RagSettings(
-        _env_file=None,  # a developer's .env must not change what the tests see
-        gleaning_passes=0,  # a scripted model has one answer per passage
-        embedding_dim=16,
-        backend="falkordb",
-        falkordb_host="localhost",
-        falkordb_port=6379,
-        falkordb_graph=graph,
-        openai_api_key="sk-test",
+        _env_file=None,
+        cache_dir=str(tmp_path / "rag-cache"),
+        extractor={"gleaning_passes": 0},
+        embedding={"dim": 16},
+        database={
+            "backend": "falkordb",
+            "host": "localhost",
+            "port": 6379,
+            "graph": graph,
+        },
     )
 
 
@@ -67,13 +86,20 @@ def falkordb_driver() -> Iterator[object]:
             close()
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 def clean_rag_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Remove the RUNIC_RAG_* / OPENAI / OLLAMA variables and ignore ``.env``."""
+    """Remove the variables of the settings and ignore ``.env``."""
+    others = {"OPENAI_API_KEY", "ANTHROPIC_API_KEY", "OLLAMA_BASE_URL"}
+    prefixes = ("RUNIC_RAG_", "RUNIC_OPENAI_", "RUNIC_OLLAMA_", "RUNIC_ANTHROPIC_")
     for key in list(os.environ):
-        if key.startswith("RUNIC_RAG_") or key in {"OPENAI_API_KEY", "OLLAMA_BASE_URL"}:
+        if key.startswith(prefixes) or key in others:
             monkeypatch.delenv(key, raising=False)
+    # No provider is a default, and most tests do not care which one it is.
+    monkeypatch.setenv("RUNIC_RAG_LLM__PROVIDER", "openai")
+    monkeypatch.setenv("RUNIC_RAG_EMBEDDING__PROVIDER", "openai")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     monkeypatch.setattr(
-        "runic.rag.config.RagSettings.model_config",
+        "runic.rag.core.config.RagSettings.model_config",
         {**RagSettings.model_config, "env_file": None},
     )
+    monkeypatch.setattr("runic.rag.core.config._base.dotenv_values", lambda _path: {})

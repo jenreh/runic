@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1376 914" width="1376" height="914" role="img" aria-labelledby="title desc" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
   <title id="title">Ingest and query pipelines</title>
-  <desc id="desc">rag.ingest_text chunks text, extracts entities and relations, resolves duplicates and writes the graph into the graph database and vector store. rag.query has the modes auto, passages, local, hybrid and list. Every mode searches the passages; local and hybrid add entities and relations, the results are fused, a model synthesizes and returns text with citations. list returns a complete list or a count directly.</desc>
+  <desc id="desc">rag.ingest_text chunks text, extracts entities and relations, resolves duplicates and writes the graph into the graph database and vector store. rag.query has the modes auto, chunks, local, hybrid and list. Every mode searches the chunks; local and hybrid add entities and relations, the results are fused, a model synthesizes and returns text with citations. list returns a complete list or a count directly.</desc>
   <style>
     @media (prefers-color-scheme: dark) {
       [fill="#ffffff"] { fill: #12151c; }
@@ -49,8 +49,8 @@
   <path d="M1180 324V393H1000" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
   <text x="69" y="479" font-size="28" fill="#111827" font-weight="700" text-anchor="start" xml:space="preserve">QUERY</text>
   <text x="69" y="514" font-size="22" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">rag.query(q, mode="auto")</text>
-  <text x="1307" y="479" font-size="24" fill="#111827" text-anchor="end" xml:space="preserve"># auto | passages | local | hybrid | list</text>
-  <text x="1307" y="514" font-size="19" fill="#111827" text-anchor="end" xml:space="preserve">every mode searches the passages</text>
+  <text x="1307" y="479" font-size="24" fill="#111827" text-anchor="end" xml:space="preserve"># auto | chunks | local | hybrid | list</text>
+  <text x="1307" y="514" font-size="19" fill="#111827" text-anchor="end" xml:space="preserve">every mode searches the chunks</text>
   <path d="M533 420V528" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
   <path d="M849 420V470H533V500" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round"/>
   <g transform="translate(120 640) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><rect x="-36" y="-30" width="72" height="60" rx="5" fill="#dbe7fb"/><path d="M-36 -16h72"/><text x="0" y="18" font-size="30" font-weight="700" text-anchor="middle" stroke="none" fill="#1f3550">Q</text></g>
@@ -62,8 +62,8 @@
   <path d="M377 626Q377 641 392 640H420" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
   <path d="M345 641H362Q377 641 377 656V705Q377 720 392 720H420" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
   <path d="M377 705V785Q377 800 392 800H420" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
-  <text x="545" y="568" font-size="24" fill="#111827" font-weight="700" text-anchor="middle" xml:space="preserve">mode="passages"</text>
-  <text x="545" y="596" font-size="18" fill="#111827" text-anchor="middle" xml:space="preserve">passage search only</text>
+  <text x="545" y="568" font-size="24" fill="#111827" font-weight="700" text-anchor="middle" xml:space="preserve">mode="chunks"</text>
+  <text x="545" y="596" font-size="18" fill="#111827" text-anchor="middle" xml:space="preserve">chunk search only</text>
   <text x="545" y="648" font-size="24" fill="#111827" font-weight="700" text-anchor="middle" xml:space="preserve">mode="local"</text>
   <text x="545" y="676" font-size="18" fill="#111827" text-anchor="middle" xml:space="preserve">+ entity neighbourhood walk</text>
   <text x="545" y="728" font-size="24" fill="#111827" font-weight="700" text-anchor="middle" xml:space="preserve">mode="hybrid"</text>

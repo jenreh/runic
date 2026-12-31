@@ -339,7 +339,7 @@ alias or `"n.<field>"`).
 ```python
 from runic.ogm.driver.factory import create_driver
 
-create_driver("falkordb", host="localhost", port=6379, graph="app")
+create_driver("falkordb", host="localhost", port=6379, graph="app")  # also username, password
 create_driver("neo4j",    host="localhost", port=7687, database="neo4j",
               username="neo4j", password="…")          # encrypted=True default
 create_driver("memgraph", host="localhost", port=7687, database="memgraph",

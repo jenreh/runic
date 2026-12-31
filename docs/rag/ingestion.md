@@ -3,50 +3,70 @@
 Ingestion is how `runic.rag` turns raw text into a knowledge graph. Each
 document is chunked, the chunks are mined for entities and relations, those
 entities are deduplicated against what is already in the graph, and the whole
-result is written as one unit of work. Every write is an idempotent `MERGE`, so
+result is written in one writer session. New data is written with `MERGE`, so
 re-ingesting the same text never creates duplicates and shared entities collapse
 onto one canonical node — even across documents.
 
 This page covers the pipeline, the two ingest verbs (`ingest_text()` vs
 `ingest_document()`), building one graph from many documents, loading bounded
-PDF page ranges, and the cost/performance knobs that keep large runs affordable.
+PDF page ranges, what happens if the model fails, and the cost/performance knobs that
+keep large runs affordable.
 
 ---
 
 ## The ingestion pipeline
 
 `ingest_text()` and `ingest_document()` both run the same four-stage write
-pipeline. Stages 1–3 fan out and are cached/budgeted; stage 4 commits
-everything in a single writer transaction.
+pipeline. Stages 1–3 fan out and are cached/budgeted; stage 4 writes
+everything in a single writer session.
 
 ![Text is chunked, extracted, resolved and written to the knowledge graph](../public/diagrams/ingest.svg)
 
-1. **Chunk.** The text is split into overlapping paragraphs
-   (`chunk_size` / `chunk_overlap`). Each chunk keeps its `source` tag and a
-   sequence number.
-2. **Extract.** Every chunk is sent to the LLM in parallel to extract entities
-   and relations, constrained to the [ontology](./ontologies.md)'s entity types.
-   Chunk texts are then embedded in one batched pass.
+1. **Chunk.** Short paragraphs of the same section and page are joined into chunks of
+   about `chunk_size` characters. Tables get chunks of their own. Each chunk keeps its
+   `source` tag and a sequence number.
+2. **Extract.** The chunk texts are embedded in batches, each together with the title of its
+   document and its headings. Then every chunk is sent to the
+   LLM in parallel, together with its headings, to extract entities and relations. The
+   [ontology](./ontologies.md) says which entity types are allowed.
 3. **Resolve.** Each extracted entity is mapped to a canonical key — a
    deterministic key plus vector dedup against the store — so surface variants
    ("Ada Lovelace", "Lovelace") collapse onto one node.
-4. **Write.** Inside one `GraphStore.writer()` transaction the service writes
-   `Chunk` nodes (with embeddings), upserts `Entity` nodes, creates `RELATES_TO`
+4. **Write.** In one `GraphStore.writer()` session the service first removes the stored
+   version of the document, if its text, metadata, model or ontology has changed. Then it
+   writes `Chunk` nodes (with embeddings), upserts `Entity` nodes, creates `RELATES_TO`
    edges between entities, and records `Chunk-[:MENTIONS]->Entity` provenance.
-   Every statement is a `MERGE`, which is what makes ingestion idempotent.
+   These writes are `MERGE` statements, which is what makes ingestion idempotent.
 
 With an [ontology file](./ontology-file.md), step 2 may only use the types and
 relations of the file, step 3 uses fixed rules for the identity of a thing, and step 4
 writes each relation with its own edge type.
 
+::: warning Not one transaction on every backend
+On a backend with transactions (see the [feature matrix](../ogm/drivers.md#feature-matrix)),
+step 4 is stored as a whole or not at all. FalkorDB, the default, and Neptune Analytics
+have none: each statement takes effect at once. If step 4 fails there, the graph holds a
+mix of the old and the new version. Ingest the document again to complete the new one.
+The result can still differ from a clean ingestion, because entities of the old version
+can remain. `rag.find_gaps()` counts those that no chunk mentions.
+:::
+
 ### The content layer
 
-Every document also gets the nodes `ContentDocument`, `ContentSection` and, if it has
-pages, `ContentPage`. Every `Chunk` belongs to them and leads to the next one through
-`NEXT_CHUNK`. A search uses these edges to show the text around a hit. See
-[What is stored](./ontology-file.md#what-is-stored) for all nodes and edges.
+runic also stores the structure of every document. A `ContentDocument` has sections, and
+a `ContentSection` has elements. A `ContentElement` is a paragraph, a list, a table or a
+figure. If the document has pages, each page is a `ContentPage`. Every `Chunk` belongs to
+these nodes and leads to the next chunk through `NEXT_CHUNK`. A search uses these edges to
+show the text around a hit. See [What is stored](./ontology-file.md#what-is-stored) for all
+nodes and edges.
 
-![A document has sections, pages and chunks, chunks mention entities and entities relate to each other](../public/diagrams/rag-graph-model.svg)
+If a text refers to another part of its document, e.g. "see section 4.2", the chunk leads to this
+part through `CROSS_REFERENCES`.
+
+A figure is found by its caption. A chat model can also
+[describe the pictures](./docling.md#descriptions-of-pictures), which is off by default.
+
+![A document has sections and pages, a section has elements, elements have chunks, chunks mention entities and entities relate to each other](../public/diagrams/rag-graph-model.svg)
 
 The `MENTIONS` edge is the provenance backbone: it records which chunk (and
 therefore which `source`) mentioned each entity, so an answer can cite the
@@ -87,25 +107,41 @@ print(
 )
 ```
 
-`ingest_document(path)` loads a file and dispatches by extension before running
-the same pipeline. `source` is set to the string form of `path`.
-
-| Extension | Loader |
-| --- | --- |
-| `.pdf` | `documents.load_pdf` |
-| `.md` / `.markdown` | `documents.load_markdown` |
-| anything else | `documents.load_text` |
+`ingest_document(path)` reads a file with its headings, tables and pages before it runs the
+same pipeline. It reads PDF, Office, HTML and Markdown files with Docling, and every other
+file as plain text. `source` is the string form of `path`, unless you pass another one, e.g.
+for an upload with a temporary name.
 
 ```python
 report = rag.ingest_document("docs/whitepaper.pdf")
+report = rag.ingest_document("/tmp/upload-7f3a.pdf", source="whitepaper.pdf")
 ```
 
-With an ontology file you can also pass `subject`, which says what the document is
-about, and `metadata`, e.g. the customer. See
-[Metadata](./ontology-file.md#metadata).
+`source` identifies the document. If you ingest a changed text with the same `source`, runic
+deletes the old text. To keep the old version, give the new one a `source` of its own and
+state what it replaces. See [Versions and relations of documents](./versions.md).
+
+[Reading documents](./docling.md) lists the file types and the settings.
+
+`metadata` holds values that are not in the text, e.g. the version and the dates of a
+document:
+
+```python
+report = rag.ingest_document(
+    "manual-v2.pdf",
+    metadata={"version": "2", "valid_from": "2026-05-01"},
+    replaces="manual-v1.pdf",
+)
+```
+
+Every document can have [some of these values](./versions.md#values-without-an-ontology-file)
+without an ontology file. An [ontology file](./ontology-file.md#metadata) can add others, e.g.
+the customer. With an ontology file you can also pass `subject`, which says what the
+document is about.
 
 If your own reader already knows the sections, pages and tables of a document, pass
-them as blocks. runic then stores the right section and page for every passage:
+them as [blocks](./api.md#parseddocument-and-block). runic then stores the right section and
+page for every chunk. Each block becomes one element, so use one block for each paragraph:
 
 ```python
 from runic.rag import Block, ParsedDocument
@@ -115,7 +151,13 @@ document = ParsedDocument(
     title="Gearbox GB-7",
     blocks=[
         Block(text="The guard is made of S235JR.", headings=("2 Parts",), page=4),
-        Block(text="Tag | Hall\nGB-7 | hall 7", headings=("3 Site",), page=5, kind="table"),
+        Block(
+            text="Tag | Hall\nGB-7 | hall 7",
+            caption="Table 1: Machines",
+            headings=("3 Site",),
+            page=5,
+            kind="table",
+        ),
     ],
 )
 report = rag.ingest_parsed(document)
@@ -124,14 +166,7 @@ report = rag.ingest_parsed(document)
 To read tables without a model, use `rag.ingest_rows()`. See
 [Tables without a model](./ontology-file.md#tables-without-a-model).
 
-::: tip
-For structure-aware parsing — complex PDFs, tables, scanned pages, or Office
-formats — the optional [Docling add-on](./docling.md) implements the
-file-oriented `DocumentParser` / `DocumentChunker` ports and plugs straight into
-`ingest_document()`, while the core stays dependency-light for plain text.
-:::
-
-Both verbs return an `IngestionReport` — a frozen value object with the counts
+Every verb returns an `IngestionReport` — a frozen value object with the counts
 written this run:
 
 | Field | Meaning |
@@ -142,20 +177,93 @@ written this run:
 | `mentions` | `Chunk-[:MENTIONS]->Entity` provenance edges |
 | `left_out` | what was read but not written, with the reason |
 | `facts` | the values and relations that were written, only with an ontology file |
+| `complete` | `True` if the model has read every chunk |
+| `failed` | the chunks that the model could not read, with the reason |
+| `old_version_kept` | `True` if nothing was written, because a chunk or all pictures failed and an old version is in the graph |
+| `missing_documents` | documents that this one names in a [relation](./versions.md#state-other-relations) or in its [text](./versions.md#references-that-runic-finds-in-the-text) and that are not in the graph yet |
 
 Because every write is a `MERGE`, the report counts *distinct* graph elements,
 not raw operations. Re-ingesting identical text yields identical counts and adds
 nothing to the graph.
 
 If the text of a `source`, the model or the prompt has changed, runic replaces the old
-passages and all entities and relations that only they support. The old version stays in
-the graph if a request to a model fails. If the text is empty now, runic removes the old
-version. `rag.remove_document(source)` does the same without a new ingestion.
+chunks and all entities and relations that only they support. If the text is empty now,
+runic removes the old version. `rag.remove_document(source)` does the same without a new
+ingestion.
+
+If you use an ontology file later, ingest the same files again. The typed entities then
+replace the generic ones.
 
 ::: info
 `with_defaults(settings=...)` is the driverless form: it builds a FalkorDB
-driver on `localhost:6379` from `settings.backend`. To target a different
+driver on `localhost:6379` from `settings.database.backend`. To target a different
 backend or an existing driver, see [configuration](./configuration.md).
+:::
+
+---
+
+## If the model fails
+
+runic treats an error of the model by its kind:
+
+| Error | What runic does |
+| --- | --- |
+| A temporary error, e.g. a rate limit or a timeout | It tries again with growing waits, up to `RUNIC_RAG_EXTRACTOR__RETRIES` times. If the provider asks for a wait of more than 90 seconds, the chunk fails. |
+| An answer in the wrong format | It sends the error to the model, up to three times. |
+| A chunk or an answer that is too long | It reads the chunk in two halves. |
+| A relation that names an entity which is not in the answer | It asks once more. If the entity is still missing, the relation is listed in `left_out`. |
+| A wrong key or an unknown model | It raises a `ConfigError` and stores nothing. |
+| A used up budget or quota | It makes no more calls. The remaining chunks count as failed. |
+
+A chunk that fails in the end does not stop the others. runic stores a new document with
+its structure, its embeddings and everything that the model has read. Check the report:
+
+```python
+report = rag.ingest_document("manual.pdf")
+if not report.complete:
+    for chunk in report.failed:
+        print(f"{chunk.source}, chunk {chunk.chunk_id}: {chunk.reason}")
+```
+
+Read the missing chunks later. This works without the files, because runic takes the text
+from the graph:
+
+```python
+report = rag.extract_missing()
+```
+
+- `extract_missing()` reads the missing chunks of all documents. The command
+  `python -m runic.rag extract` does the same.
+- `report.failed` then lists every chunk that is still missing.
+- If you change the version of your ontology file, ingest an incomplete document again.
+  `extract_missing()` leaves it out, because one document must not mix two versions.
+- With [corrections by hand](./ontology-file.md#corrections-by-hand), call
+  `rag.apply_corrections()` afterwards, as after each ingestion.
+
+runic never replaces a complete document with an incomplete one. If a chunk of a changed
+document fails, the old version stays and `report.old_version_kept` is `True`. Ingest the
+file again in this case. The cache holds the chunks that were read, so the model only
+gets the failed ones. The same happens if the new version has only pictures and
+[none could be described](./docling.md#descriptions-of-pictures).
+
+Each chunk in the graph has the field `extraction_status`, which is `done`, `failed` or
+`off`. `rag.find_gaps()` counts the failed ones.
+
+If the model finds no entity in a whole document, runic logs a warning. Some small models
+cannot answer in the format that the extraction needs.
+
+### Without entities
+
+Set `RUNIC_RAG_EXTRACTOR__ENABLED=false` to store only the structure and the embeddings. runic then
+calls no chat model during an ingestion, except for the
+[descriptions of pictures](./docling.md#descriptions-of-pictures) if you turned them on, and the mode `auto` only searches the chunks.
+
+You can add the entities at any time with `rag.extract_missing()`. It also works while the
+setting is `false`. Set it back to `true` afterwards, so that questions use the entities.
+
+::: warning
+An ingestion without the extraction replaces a document whose text, model or ontology has
+changed. The new version then has no entities until you call `extract_missing()`.
 :::
 
 ---
@@ -222,70 +330,26 @@ The full runnable version is
 
 ---
 
-## Loading PDFs
+## Reading a part of a PDF
 
-For text/Markdown/PDF on disk, `ingest_document()` is the one-liner. When you
-need a **bounded** slice of a large PDF — to keep a run cheap or to ingest one
-section — use the loaders in `runic.rag.adapters.documents` directly and feed the
-text to `ingest_text()`.
+To keep a run cheap, read only some pages of a large PDF. The reader has an option for it:
 
 ```python
-from runic.rag.adapters import documents
+from runic.rag import GraphRAG, RagSettings
+from runic_docling import DoclingReader, DoclingSettings
 
-# 1-based, inclusive page range; out-of-range bounds are clamped to the doc.
-pages = documents.load_pdf_pages(
-    "BusinessMagazin.pdf", first_page=1, last_page=8
-)
-text = "\n\n".join(page_text for _, page_text in pages)
-
-report = rag.ingest_text(text, source="manager-magazin:pages-1-8")
+reader = DoclingReader(DoclingSettings(page_range=(1, 8)))
+rag = GraphRAG.with_defaults(settings=RagSettings(), reader=reader)
+report = rag.ingest_document("BusinessMagazin.pdf")
 ```
 
-`load_pdf_pages(path, *, first_page=None, last_page=None, reader=None)` returns a
-`list[tuple[int, str]]` of `(page_number, text)` pairs, page numbers 1-based, so
-you can report or process pages individually. `first_page` / `last_page` are
-1-based and inclusive; `None` means "from the start" / "to the end".
-
-To load an entire PDF as one string, use `load_pdf(path)`:
-
-```python
-text = documents.load_pdf("BusinessMagazin.pdf")
-report = rag.ingest_text(text, source="manager-magazin:all-pages")
-```
-
-## Choosing the PDF reader
-
-A `PdfReader` reads the text of a PDF page by page. runic ships two:
-
-| `RUNIC_RAG_PDF_BACKEND` | Extra | Licence of the library |
-| --- | --- | --- |
-| `pypdfium2` (default) | `graphrag` | Apache-2.0 or BSD-3-Clause, with PDFium |
-| `pymupdf` | `graphrag-pymupdf` | AGPL-3.0 or commercial |
-
-Install the second one only if its licence fits your project:
-
-```bash
-uv add "runic-py[graphrag-openai,graphrag-pymupdf]"
-export RUNIC_RAG_PDF_BACKEND=pymupdf
-```
-
-The setting applies to `ingest_document()` and the CLI. The functions in `documents`
-use pypdfium2 unless you pass `reader=`:
-
-```python
-from runic.rag.adapters import PyMuPDFReader, documents
-
-pages = documents.load_pdf_pages("manual.pdf", reader=PyMuPDFReader())
-```
-
-For another library, write a class with `read_pages(path, *, first_page=None,
-last_page=None)` that returns `(page_number, text)` pairs, and pass it as
-`GraphRAG.with_defaults(pdf_reader=...)`.
+Both numbers belong to the range, and the first page is 1. For all options see
+[Reading documents](./docling.md#settings).
 
 ::: info
-The flagship PDF walkthrough is
+The PDF walkthrough is
 [examples/rag/04_manager_magazin_pdf.py](https://github.com/jenreh/runic/blob/main/examples/rag/04_manager_magazin_pdf.py),
-which ingests the same slice under two ontologies and compares the results.
+which ingests the same pages under two ontologies and compares the results.
 :::
 
 ---
@@ -293,32 +357,34 @@ which ingests the same slice under two ontologies and compares the results.
 ## Controlling cost & performance
 
 Ingestion calls the LLM once per chunk and the embedder in batches, so a large
-corpus can be expensive. `RagSettings` exposes four levers. Override them on a
-loaded settings object with `model_copy`, then pass it to `with_defaults`:
+corpus can be expensive. `RagSettings` exposes four levers. Change the group that
+holds them with `model_copy`, then pass the settings to `with_defaults`:
 
 ```python
 from runic.rag import GraphRAG, load_settings
 
-settings = load_settings().model_copy(
+settings = load_settings()
+limits = settings.limits.model_copy(
     update={
-        "max_llm_calls": 300,   # hard cap on LLM calls (0 = unlimited)
-        "max_tokens": 0,        # hard cap on estimated tokens (0 = unlimited)
-        "embed_batch_size": 128,
+        "max_llm_calls": 300,  # hard cap on LLM calls (0 = unlimited)
+        "max_tokens": 0,  # hard cap on estimated tokens (0 = unlimited)
         "concurrency": 8,
         "requests_per_minute": 0,
-        "cache_dir": ".cache/runic-rag",
     }
+)
+embedding = settings.embedding.model_copy(update={"batch_size": 128})
+settings = settings.model_copy(
+    update={"limits": limits, "embedding": embedding, "cache_dir": ".cache/runic-rag"}
 )
 rag = GraphRAG.with_defaults(settings=settings)
 ```
 
-**`BudgetGuard` (`max_llm_calls` / `max_tokens`).** A hard ceiling on spend.
+**`BudgetGuard` (`limits.max_llm_calls` / `limits.max_tokens`).** A hard ceiling on spend.
 `with_defaults` builds **one shared** `BudgetGuard` that spans ingestion *and*
 the query path, so the caps cover the whole run rather than each component in
-isolation. The guard checks *before* each request and records usage only after a
-call succeeds (so failed calls cost nothing); exceeding a limit raises
-`BudgetExceededError`. `0` means unlimited. Tokens are a tiktoken estimate, not a
-provider's billed usage.
+isolation. The guard checks *before* each request and counts every answer of the
+model, also one in the wrong format. `0` means unlimited. Tokens are a tiktoken
+estimate, not a provider's billed usage.
 
 **Content cache (`cache_dir`).** Extractions and embeddings are memoised in a
 content-addressed cache keyed by content hash. Re-ingesting unchanged text — or
@@ -327,24 +393,26 @@ Point `cache_dir` at a persistent path to make re-ingestion nearly free. The key
 holds what decides the result. For an extraction this is the provider, the model,
 the prompt and the ontology. For an embedding it is the model, the endpoint and the
 document prefix, and for a local model also the dimension. runic logs a warning if
-the graph holds passages that another embedding model wrote.
+the graph holds chunks that another embedding model wrote.
 
-**Batched embeddings (`embed_batch_size`).** Chunk and entity texts are embedded
-in one `embed_batch` request per group of `embed_batch_size` texts instead of
+**Batched embeddings (`embedding.batch_size`).** Chunk and entity texts are embedded
+in one `embed_batch` request per group of `embedding.batch_size` texts instead of
 one request per text, so a document with K distinct texts issues
 `ceil(K / embed_batch_size)` requests. Each batch counts as a single budget /
 rate-limit unit.
 
-**Concurrency & throttling (`concurrency` / `requests_per_minute`).**
-Per-chunk extraction runs in parallel across `concurrency` workers.
-`requests_per_minute` rate-limits every LLM/embedder request (`0` disables the
+**Concurrency & throttling (`limits.concurrency` / `limits.requests_per_minute`).**
+Per-chunk extraction runs in parallel across `limits.concurrency` workers.
+`limits.requests_per_minute` rate-limits every LLM/embedder request (`0` disables the
 limit) — raise concurrency for speed, set a rate limit to stay under a provider
 quota.
 
 ::: warning
-A run that exceeds `max_llm_calls` or `max_tokens` raises
-`BudgetExceededError` mid-ingest. Set caps generously enough to cover the
-document, or leave them at `0` and rely on the cache to avoid repeat spend.
+If `limits.max_llm_calls` or `limits.max_tokens` is reached while the model reads the chunks, the
+remaining chunks [count as failed](#if-the-model-fails). If it is reached before, the
+ingestion raises `BudgetExceededError` and stores nothing. A cap can be passed by a few
+calls, because the chunks that are read at the same time still finish and the names of
+the entities found so far are embedded.
 :::
 
 The full environment-variable table (`RUNIC_RAG_*`) lives in
@@ -359,8 +427,10 @@ The full environment-variable table (`RUNIC_RAG_*`) lives in
 - **Tag a meaningful `source` per document.** It is what shows up in citations
   (`Citation.source`) and on every `MENTIONS` edge — a stable, human-readable id
   pays off when you trace an answer back to its origin.
-- **Cap cost on big PDFs.** Set `max_llm_calls` before ingesting a large
-  document so a runaway extraction fails fast instead of draining your quota.
+- **Cap cost on big PDFs.** Set `limits.max_llm_calls` before ingesting a large
+  document, so that the extraction stops there instead of draining your quota.
+- **Check `report.complete` after each ingestion.** If it is `False`, call
+  `rag.extract_missing()` later.
 - **Make re-ingestion cheap.** Set `RUNIC_RAG_CACHE_DIR` (or `cache_dir`) to a
   persistent path; repeated and overlapping ingests then skip the LLM and
   embedder via the content cache.
@@ -379,7 +449,7 @@ The full environment-variable table (`RUNIC_RAG_*`) lives in
 - [Document parsing with Docling](./docling.md) — structure-aware parsing of complex PDFs, tables, and scans
 - [Designing & optimizing ontologies](./ontologies.md) — tune what the extractor pulls out of each chunk
 - [Configuration & deployment](./configuration.md) — the full `RUNIC_RAG_*` settings reference
-- [API Reference](./api.md) — `IngestionReport`, `documents.load_pdf_pages`, and the rest of the surface
+- [API Reference](./api.md) — `IngestionReport`, `DoclingReader`, and the rest of the surface
 - [examples/rag/03_multiple_documents.py](https://github.com/jenreh/runic/blob/main/examples/rag/03_multiple_documents.py) — multi-document ingestion + dedup proof
 - [examples/rag/04_manager_magazin_pdf.py](https://github.com/jenreh/runic/blob/main/examples/rag/04_manager_magazin_pdf.py) — bounded PDF ingestion with a cost budget
 :::

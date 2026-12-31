@@ -1,7 +1,7 @@
 [project]
 name = "runic-py"
 version = "0.11.0"
-description = "Python OGM and schema migrations for Neo4j, FalkorDB, Memgraph, ArcadeDB, Apache AGE and Amazon Neptune graph databases, with a Graph-RAG SDK."
+description = "Python OGM and schema migrations for Neo4j, FalkorDB, Memgraph, ArcadeDB, Apache AGE and Amazon Neptune graph databases."
 readme = "README.md"
 requires-python = ">=3.14"
 license = "Apache-2.0"
@@ -23,10 +23,6 @@ keywords = [
     "relatedb",
     "schema-migration",
     "database-migrations",
-    "graphrag",
-    "graph-rag",
-    "knowledge-graph",
-    "vector-search",
     "asyncio",
 ]
 classifiers = [
@@ -64,32 +60,6 @@ all = [
     "botocore>=1.34,<2.0",
     "boto3>=1.34,<2.0",
 ]
-graphrag = [
-    # The SDK imports Agent; the provider extras add the client libraries.
-    "pydantic-ai-slim>=2.84.0",
-    "pydantic-settings>=2.16.4",
-    "pypdfium2>=5.0.0,<6.0.0",
-    "pyyaml>=6.0.2",
-]
-graphrag-openai = [
-    "runic-py[graphrag]",
-    "pydantic-ai-slim[openai]>=2.84.0",
-]
-# Embeddings that run on the own machine; combine with any model provider.
-graphrag-local-embeddings = [
-    "runic-py[graphrag]",
-    "sentence-transformers>=5.0,<7.0",
-    # Older versions are affected by GHSA-p9cj-vqc4-6qf6.
-    "transformers>=5.25.0",
-]
-# Anthropic has no embedding model, so Claude comes with local embeddings.
-graphrag-anthropic = [
-    "runic-py[graphrag-local-embeddings]",
-    "pydantic-ai-slim[anthropic]>=2.84.0",
-]
-# PyMuPDF is AGPL-3.0 or commercial, so it is never part of another extra.
-graphrag-pymupdf = ["pymupdf>=2.3"]
-graphrag-tables = ["openpyxl>=3.1"]
 neptune = [
     "botocore>=1.34,<2.0",
     "neo4j>=6.2.0,<7.0.0",
@@ -104,22 +74,23 @@ relatedb = [
 dev = [
     "aiohttp==3.14.5",
     "anyio==4.16.0",
-    "boto3==1.45.8",
-    "bump-my-version==1.9.0",
+    "boto3==1.45.10",
+    "bump-my-version==1.9.1",
     "certifi==2026.11.20",
     "deepeval==4.3.7",
     "detect-secrets==1.5.0",
+    "docling==2.159.2",
     "falkordb==1.8.2",
     "falkordblite==1.0.0",
     "furo==2025.12.19",
+    "httpx==0.29.0",
+    "import-linter==2.18",
     "neo4j==6.4.1",
     "openpyxl==3.1.5",
     "pre-commit==4.7.0",
     "psycopg[binary]==3.3.11",
-    "pydantic-ai-slim[anthropic,openai]==2.84.0",
+    "pydantic-ai-slim[anthropic,openai]==2.85.0",
     "pydantic-settings==2.16.4",
-    "pymupdf==2.3",
-    "pypdfium2==5.16.1",
     "pypress-toolkit==1.1.1",
     "pytest-asyncio==1.5.0",
     "pytest-cov==7.1.0",
@@ -127,24 +98,52 @@ dev = [
     "pytest==9.2.0",
     "python-dotenv==1.2.5",
     "ruff==0.17.8",
+    "runic-anthropic",
+    "runic-docling",
+    "runic-local",
+    "runic-openai",
+    "runic-rag[tables]",
     "setuptools==84.2.1",
     "tiktoken==0.14.0",
     # Listed so that [tool.uv.sources] can pick the CPU build on Linux.
     "torch==2.16.0",
+    "torchvision==0.29.2",
     "ty==1.5.0",
     "virtualenv==21.19.0",
+]
+
+[tool.uv.workspace]
+members = [
+    "packages/runic-anthropic",
+    "packages/runic-docling",
+    "packages/runic-local",
+    "packages/runic-openai",
+    "packages/runic-rag",
 ]
 
 [tool.uv]
 # deepeval caps rich below 15, but pypress-toolkit needs 15.
 # deepeval caps click below 8.4, but the patched transformers needs 8.4.2
 # (GHSA-p9cj-vqc4-6qf6).
-override-dependencies = ["click>=8.4.2", "rich==15.0.0"]
+# docling caps typer below 0.28, but pypress-toolkit needs 0.30.1.
+override-dependencies = ["click>=8.4.2", "rich==15.0.0", "typer>=0.30.1,<0.31"]
 
-# The default Linux build of torch brings gigabytes of CUDA libraries, which CI
-# does not need. This changes this repository only, not the published package.
+[tool.uv.audit]
+# Pillow comes with Docling and has a flaw in its module ImageMath, which nothing
+# here uses (CVE-2026-137940). uv reports it again when a fixed version exists.
+ignore-until-fixed = ["GHSA-rr9w-vmjp-9cg9"]
+
+# The default Linux builds of torch and torchvision bring gigabytes of CUDA
+# libraries, which CI does not need. This changes this repository only, not the
+# published package.
 [tool.uv.sources]
+runic-anthropic = { workspace = true }
+runic-docling = { workspace = true }
+runic-local = { workspace = true }
+runic-openai = { workspace = true }
+runic-rag = { workspace = true }
 torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+torchvision = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 
 [[tool.uv.index]]
 name = "pytorch-cpu"
@@ -206,8 +205,21 @@ search = '![Version](https://img.shields.io/badge/version-{current_version}-blue
 replace = '![Version](https://img.shields.io/badge/version-{new_version}-blue)'
 
 
+# Every distribution has the same version and pins the others to it.
+[[tool.bumpversion.files]]
+glob = "packages/*/pyproject.toml"
+search = 'version = "{current_version}"'
+replace = 'version = "{new_version}"'
+
+[[tool.bumpversion.files]]
+glob = "packages/*/pyproject.toml"
+search = '=={current_version}"'
+replace = '=={new_version}"'
+
+
 [tool.ruff]
 cache-dir = ".cache/ruff"
+src = [".", "packages/runic-rag", "packages/*/src"]
 indent-width = 4
 line-length = 88
 target-version = "py314"
@@ -221,7 +233,6 @@ extend-exclude = [
     "build",
     "dist",
     "docs",
-    "packages",
     "skill",
 ]
 
@@ -305,6 +316,8 @@ select = [
 # A command line tool that runs git and reports to the terminal.
 "scripts/check_commit_msg.py" = ["S603", "T201"]
 "scripts/github_harden.py" = ["S603", "T201"]
+"scripts/check_installs.py" = ["S603", "S607", "T201"]
+"scripts/lint_imports.py" = ["S603"]
 "test_**.py" = [
     "S101",
     "PLR2004",
@@ -334,6 +347,8 @@ exclude = ["*.pyi"]
 [tool.pytest.ini_options]
 cache_dir = ".cache/pytest"
 testpaths = ["tests"]
+# The tests of the example projects import them from their folders.
+pythonpath = ["examples/appkit-rag/src"]
 # Evals (tests/evals) are excluded from the default suite; run explicitly with
 # `uv run pytest tests/evals`.
 addopts = "--ignore=tests/evals"
@@ -341,11 +356,21 @@ asyncio_mode = "auto"
 markers = [
     "integration: requires a live graph backend (embedded FalkorDB via redislite by default; other backends via RUNIC_TEST_BACKENDS env var + docker-compose.test.yml)",
     "requires_multi_label: test requires multi-label node support (not available on Apache AGE)",
+    "docling_models: test converts a PDF, so it needs the models of Docling (skipped if they are not on this machine)",
     "requires_geo_update: test requires SET n.prop = point() support (not available on ArcadeDB via Bolt)",
 ]
 
 [tool.ty.environment]
 python-version = "3.14"
+root = [
+    ".",
+    "packages/runic-rag",
+    "packages/runic-anthropic/src",
+    "packages/runic-docling/src",
+    "packages/runic-local/src",
+    "packages/runic-openai/src",
+    "examples/appkit-rag/src",
+]
 
 [tool.ty.src]
 # Not part of the shipped package. "docs" carries PEP 723 standalone scripts
@@ -361,7 +386,6 @@ exclude = [
     "dist",
     "docs",
     "examples",
-    "packages",
     "skill",
     "tests/evals",
 ]
@@ -370,9 +394,102 @@ exclude = [
 import-not-found = "error"
 missing-argument = "error"
 
+[tool.importlinter]
+root_packages = ["runic", "runic_anthropic", "runic_docling", "runic_local", "runic_openai"]
+include_external_packages = false
+
+# runic.rag is cut by feature.  A feature imports only the features below it.
+[[tool.importlinter.contracts]]
+name = "runic.rag: features point one way"
+type = "layers"
+containers = ["runic.rag"]
+layers = [
+    "cli",
+    "facade",
+    "retrieval | ingestion | corrections | graph",
+    "communities",
+    "versions",
+    "extraction",
+    "documents | ontology",
+    "core",
+]
+
+# These modules only keep an old public path for users of the library.
+[[tool.importlinter.contracts]]
+name = "runic.rag: features do not import the public aliases"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = [
+    "runic.rag.core",
+    "runic.rag.communities",
+    "runic.rag.ontology",
+    "runic.rag.documents",
+    "runic.rag.extraction",
+    "runic.rag.versions",
+    "runic.rag.ingestion",
+    "runic.rag.retrieval",
+    "runic.rag.corrections",
+    "runic.rag.graph",
+]
+forbidden_modules = [
+    "runic.rag.adapters",
+    "runic.rag.concurrency",
+    "runic.rag.config",
+    "runic.rag.domain",
+    "runic.rag.exceptions",
+    "runic.rag.models",
+    "runic.rag.ontology_file",
+    "runic.rag.ports",
+    "runic.rag.services",
+    "runic.rag.store",
+]
+
+# A plugin is optional, so the core finds it through its entry point only.
+[[tool.importlinter.contracts]]
+name = "runic.rag does not import a plugin"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = [
+    "runic.rag.core",
+    "runic.rag.communities",
+    "runic.rag.ontology",
+    "runic.rag.documents",
+    "runic.rag.extraction",
+    "runic.rag.versions",
+    "runic.rag.ingestion",
+    "runic.rag.retrieval",
+    "runic.rag.corrections",
+    "runic.rag.graph",
+    "runic.rag.adapters",
+    "runic.rag.facade",
+    "runic.rag.cli",
+]
+forbidden_modules = [
+    "runic_anthropic",
+    "runic_docling",
+    "runic_local",
+    "runic_openai",
+]
+
+[[tool.importlinter.contracts]]
+name = "The plugins do not import each other"
+type = "independence"
+modules = [
+    "runic_anthropic",
+    "runic_docling",
+    "runic_local",
+    "runic_openai",
+]
+
+[[tool.importlinter.contracts]]
+name = "The mapper and the migrations do not import runic.rag"
+type = "forbidden"
+source_modules = ["runic.cypher", "runic.ogm", "runic.migrate"]
+forbidden_modules = ["runic.rag"]
+
 [tool.coverage.run]
 branch = true
-source = ["runic"]
+source = ["runic", "packages"]
 
 [tool.coverage.report]
 exclude_lines = ["if TYPE_CHECKING:", "if __name__ == .__main__.:", "pragma: no cover"]

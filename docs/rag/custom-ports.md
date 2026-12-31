@@ -13,15 +13,16 @@ keep in mind so your adapter behaves like the one it replaces.
 The constructor of [`GraphRAG`](./api.md#graphrag-facade) is the **extension
 seam**: every collaborator is an injected argument. `with_defaults()` is just
 the batteries-included path that builds the production adapters for you. To swap
-a stage you call the constructor directly with your own port in its place.
+a stage, pass your own port to `with_defaults()` or to the constructor, or register it in the
+[service registry](./configuration.md#in-an-appkit-application) of appkit-commons.
 
 ---
 
 ![ingest and query call the SDK services, which depend on ports that adapters implement on top of runic.ogm](../public/diagrams/ports-architecture.svg)
 
-The picture shows the main ports only. The sections below cover the others, such as the document ports.
+The picture shows the main ports only. The sections below cover the others, such as the reader for files.
 
-## The eleven ports
+## The ten ports
 
 All ports live in `runic.rag.ports` and are exported from `runic.rag`. Each is
 `@runtime_checkable`, so `isinstance(obj, Chunker)` works as a coarse sanity
@@ -38,31 +39,15 @@ check (it tests for method *presence*, not signatures).
 | `Synthesizer` | `synthesize(query, context) -> Answer` | change the answer prompt, model, or format |
 | `GraphStore` | `bootstrap_schema()`, `writer()`, `vector_search()`, `fulltext_search()`, `get_entities()`, `expand()`, `chunks_for_entities()` | an entirely different persistence layer (rarely needed) |
 | `Writer` | `add_chunk()`, `upsert_entity()`, `relate()`, `mention()` | the unit-of-work yielded by a custom `GraphStore` |
-| `DocumentParser` | `supports(source)`; `parse(path) -> str` | a structure-aware parse of a document *file* into text/markdown, which then feeds the existing `Chunker` |
-| `DocumentChunker` | `supports(source)`; `chunk_document(path, *, source) -> list[Chunk]` | a fused parse + chunk of a document *file*, fully structure-aware |
+| `DocumentReader` | `supports(source)`; `read(path) -> DocumentLayout`; `fingerprint` | another library or service that reads files in `ingest_document` |
 
 The full method signatures and the value objects they exchange are in the
-[API reference](./api.md#ports).
+[API reference](./api.md#ports). It also lists the smaller ports, e.g. `ChunkSearch`, or
+`FigureDescriber` for [descriptions of pictures](./docling.md#descriptions-of-pictures).
 
-The last two ports are **optional** and **file-oriented**, and they behave
-differently from the other nine. Both default to `None`, so the stock pipeline
-never has them; you opt in by injecting one through the constructor. They are
-consulted **only by `ingest_document(path)`** — the `ingest_text(text, *,
-source)` path always uses the plain `Chunker` and is completely unchanged.
-When you supply them, `ingest_document` tries them in a fixed order: the
-`DocumentChunker` first (fused parse + chunk), then the `DocumentParser` (parse
-to text, then hand off to the `Chunker`), and finally the built-in loader for
-any path neither `supports`. Each `supports(source)` decides per file extension
-(`.pdf`, `.docx`, …) whether that adapter claims the file; unclaimed suffixes
-fall through to the next stage, so wiring one in never disturbs the formats it
-does not handle.
-
-::: info
-`DocumentParser` and `DocumentChunker` exist because some parsers are natively
-*document → text* or *document → chunks*, not *text → chunks* like `Chunker`.
-The next section shows the canonical case — Docling — and why forcing it through
-`Chunker` would throw away the very structure it extracts.
-:::
+The `DocumentReader` works only for files, so `ingest_text(text, *, source)` never uses it.
+If your reader does not support a file type, the installed reader reads the file, or the
+one that `settings.reader` names. If it does not know the type either, runic reads the file as plain text.
 
 ---
 
@@ -146,10 +131,53 @@ the graph fills with duplicates. Derive the id from the content (and `source` +
 
 ::: warning
 A chunker that emits very large sections can hand text to the embedder that
-exceeds the embedding model's token limit. The default `ParagraphChunker`
+exceeds the embedding model's token limit. The default `BlockChunker`
 respects `chunk_size` for exactly this reason. If your strategy can produce big
 chunks, cap their size or split oversized sections further.
 :::
+
+### A chunker that uses the structure
+
+A chunker with the method `split` gets the whole text of a document, with its headings and
+captions. runic then looks for the text of each chunk in the document to find its sections
+and pages. If your chunker changes the text, e.g. shortens it, runic may not find the right
+place.
+
+Add the method `split_document` to get the [blocks](./api.md#parseddocument-and-block) of the
+document instead. runic uses this method if it exists. Name the blocks of each chunk in
+`blocks`:
+
+```python
+from runic.rag import Chunk, ParsedDocument
+
+
+class BlockByBlock(HeadingChunker):
+    """Make one chunk from each paragraph and each table."""
+
+    def split_document(self, document: ParsedDocument) -> list[Chunk]:
+        return [
+            Chunk(
+                id=_chunk_id(document.source, position, block.full_text),
+                text=block.full_text,
+                seq=position,
+                source=document.source,
+                title=document.title,
+                headings=block.headings,
+                page=block.page,
+                kind=block.kind,
+                blocks=(position,),
+            )
+            for position, block in enumerate(document.blocks)
+            if block.kind != "heading" and block.full_text
+        ]
+```
+
+`full_text` is the text of a block with its caption above it. It does not contain
+`block.description`, which a model wrote about a picture. If you add this text to a chunk, set
+`own_text` to the text without it. runic then takes no facts from the words of the model. A
+chunker with only the method `split` never gets the descriptions. The default `BlockChunker`
+works the same way. It joins short paragraphs of the same
+section and page, and repeats the header of a long table.
 
 ---
 
@@ -201,123 +229,95 @@ def synthesize(self, query: str, context: RetrievalContext) -> Answer:
 
 ---
 
-## Example: document-aware ports with Docling
+## Example: a reader for a cloud service
 
-The two document ports are not academic — they exist for exactly one shape of
-problem, and [Docling](https://github.com/docling-project/docling) is the
-canonical case. Docling parses PDF, DOCX, PPTX, XLSX, HTML, and images into a
-structured `DoclingDocument` — preserving layout, tables, and heading hierarchy
-— and then chunks *that structure* with its `HybridChunker`. It is natively
-*document → chunks*, never *text → chunks*.
+A `DocumentReader` turns a file into a [`DocumentLayout`](./api.md#documentlayout-and-layoutitem),
+which is a list of items such as a heading or a table. It only says what it found. runic
+decides for every reader in the same way what becomes a section, a caption or a table, see
+[From a file to blocks](./docling.md#from-a-file-to-blocks). So a new reader needs no change
+in the rest of runic.
 
-That is why it needs `DocumentChunker` rather than the text `Chunker`. To drive
-Docling through `Chunker.split(text)` you would first flatten the
-`DoclingDocument` to Markdown, then re-parse that Markdown back into chunks —
-discarding the table and heading structure Docling just worked to recover, and
-parsing the document twice. The dedicated port lets Docling parse the original
-**once** and emit `Chunk` objects **directly** from the structured document, with
-no round-trip. (See ADR-019 for the port decision and ADR-021 for the fused,
-no-re-parse adapter.)
-
-Here is the shape of a `DocumentChunker` backed by Docling. It claims files by
-suffix, parses each one once into a `DoclingDocument`, walks the
-`HybridChunker`, contextualizes every raw chunk (headings and captions are
-prepended), and wraps the result in a domain `Chunk` with the same stable,
-content-addressed id the built-in chunker uses:
+This example shows the shape of a reader for a service that works with jobs. `client` stands
+for the library of the service:
 
 ```python
-import logging
+import time
 from pathlib import Path
 from typing import Any
 
-from runic.rag import Chunk, RagError
+from runic.rag import DocumentLayout, LayoutItem, ReadingError
 
-log = logging.getLogger(__name__)
-
-# Lowercase suffixes Docling parses structure-aware; `str.endswith` takes a tuple.
-_SUPPORTED_SUFFIXES = (".pdf", ".docx", ".pptx", ".xlsx", ".html", ".md")
-_ID_TEXT_PREFIX = 64
+_ROLES = {"sectionHeading": "heading", "pageHeader": "page_header"}
 
 
-class DoclingChunker:
-    """Fused parse + chunk via Docling. Implements runic.rag DocumentChunker."""
+class CloudReader:
+    """Reads PDF files with a cloud service. Implements DocumentReader."""
 
-    def __init__(self, *, converter: Any, hybrid_chunker: Any) -> None:
-        self._converter = converter        # injected: DoclingDocument from a path (DIP)
-        self._hybrid = hybrid_chunker      # injected: Docling HybridChunker
+    def __init__(self, client: Any, *, model: str = "layout-2") -> None:
+        self._client = client
+        self._model = model
+
+    @property
+    def fingerprint(self) -> str:
+        return f"cloud|{self._model}"  # a new model reads the files again
 
     def supports(self, source: str) -> bool:
-        return source.lower().endswith(_SUPPORTED_SUFFIXES)
+        return source.lower().endswith(".pdf")
 
-    def chunk_document(self, path: str | Path, *, source: str | None = None) -> list[Chunk]:
-        src = source or str(path)
+    def read(self, path: str | Path) -> DocumentLayout:
         try:
-            doc = self._converter.document_from_path(path)  # ORIGINAL → DoclingDocument
-        except Exception as exc:  # wrap provider failures as a typed error
-            raise RagError(f"docling failed to parse {src}") from exc
-        chunks: list[Chunk] = []
-        for seq, raw in enumerate(self._hybrid.chunk(doc)):  # directly on the structure
-            body = self._hybrid.contextualize(raw)           # prepend headings/captions
-            chunks.append(
-                Chunk(id=_make_chunk_id(src, seq, body), text=body, seq=seq, source=src)
-            )
-        log.debug("docling chunked %s into %d chunks", src, len(chunks))
-        return chunks
-
-
-def _make_chunk_id(source: str, seq: int, text: str) -> str:
-    """Mirror the runic.rag default id scheme byte-for-byte → idempotent re-ingest."""
-    import hashlib
-
-    payload = f"{source}|{seq}|{text[:_ID_TEXT_PREFIX]}"
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+            job = self._client.start(Path(path).read_bytes(), model=self._model)
+            while not job.done():
+                time.sleep(1)
+            paragraphs = job.result().paragraphs
+        except Exception as error:
+            raise ReadingError(path, str(error)) from error
+        return DocumentLayout(
+            media_type="application/pdf",
+            items=[
+                LayoutItem(
+                    role=_ROLES.get(paragraph.role, "paragraph"),
+                    text=paragraph.content,
+                    page=paragraph.page,
+                )
+                for paragraph in paragraphs
+            ],
+        )
 ```
 
-This reuses the same contract points as every other port on this page: a
-**stable, content-addressed id** (identical to the default formula, so a
-re-ingested file `MERGE`s onto the same chunk nodes instead of duplicating),
-chunks emitted in **reading order**, sizes bounded by the chunker's
-`max_tokens`, **typed errors** (`RagError`, wrapping the provider exception),
-and house style throughout — annotated methods, `logger.debug`, no f-strings in
-log calls.
-
-You wire it in through the same constructor seam, but as the `document_chunker`
-argument rather than `chunker`. The plain `Chunker` stays in place for the
-`ingest_text` path; `DoclingChunker` is consulted only when you call
-`ingest_document` with a file it `supports`:
+Pass it to the default stack or to the constructor:
 
 ```python
-rag = GraphRAG(
-    store,
-    ontology=ontology,
-    chunker=ParagraphChunker(settings),            # ingest_text path (raw strings) — unchanged
-    document_chunker=DoclingChunker(               # ← opt-in, file path → structure-aware chunks
-        converter=converter,
-        hybrid_chunker=hybrid,
-    ),
-    extractor=PydanticAIExtractor(settings),
-    embedder=embedder,
-    resolver=TwoStageResolver(settings),
-    retrievers=retrievers,
-    reranker=RRFReranker(),
-    synthesizer=PydanticAISynthesizer(settings, budget=budget),
-    settings=settings,
-    budget=budget,
-)
-rag.bootstrap_schema()
-report = rag.ingest_document("whitepaper.pdf")     # Docling parses + chunks the original directly
+rag = GraphRAG.with_defaults(settings=settings, reader=CloudReader(client))
 ```
 
-::: tip
-You do not have to write this adapter yourself. It ships, production-ready, as
-the optional **`runic-rag-docling`** package — including a `DoclingParser`
-(the `DocumentParser` variant for *parse-only* use with the built-in
-`ParagraphChunker`), a local-or-server converter strategy, and a
-`build_graphrag(...)` one-liner that wires Docling into the default stack. The
-sketch above is deliberately trimmed to show the *port contract*; see
-[Docling integration](./docling.md) for setup, the local-vs-server modes, and
-operational best practices.
-:::
+Keep these rules in mind:
+
+- Return the items in reading order and the complete document. If a page is missing, raise a
+  `ReadingError`.
+- Leave a field empty if the service does not provide it, and do not guess. runic takes a
+  missing heading level from the number of the heading and looks for a missing caption beside
+  the table.
+- Give positions as shares of the page from 0 to 1, because each service uses its own units.
+- Change `fingerprint` when the version or an option changes the result. Never put a key in it.
+- Import the library only in your adapter, and keep keys as `SecretStr` in settings of your own.
+- runic uses a reader that sends files to a provider only if your application names it. Check
+  that your documents may leave your machine.
+
+The neutral items fit other services too. This table shows where the values come from. The
+names of the two cloud services are from their documentation, and runic has no adapter for
+them:
+
+| Neutral item | Docling | Azure Document Intelligence | Amazon Textract |
+| --- | --- | --- | --- |
+| `heading` | `SectionHeaderItem` with a level | paragraph role `title` or `sectionHeading`, nested in `sections` | `LAYOUT_TITLE`, `LAYOUT_SECTION_HEADER`, no level found |
+| `page_header`, `page_footer` | content layer `furniture` | `pageHeader`, `pageFooter`, `pageNumber` | `LAYOUT_HEADER`, `LAYOUT_FOOTER`, `LAYOUT_PAGE_NUMBER` |
+| `header_rows` | `column_header` of a cell | cell kind `columnHeader` | cell type `COLUMN_HEADER` |
+| `figure` | `PictureItem`, `caption_text()` | `figures` with `caption` | `LAYOUT_FIGURE`, no caption found |
+| File types | PDF, Office, HTML, Markdown, pictures | PDF, Office, HTML, pictures | PDF, pictures |
+
+If your application already has the text with its headings and pages, you do not need a
+reader. Pass a [`ParsedDocument`](./api.md#parseddocument-and-block) to `ingest_parsed()`.
 
 ---
 
@@ -337,7 +337,6 @@ from runic.rag import (
     HighLevelRetriever,
     LocalRetriever,
     Ontology,
-    OpenAIEmbedder,
     PydanticAIExtractor,
     RagSettings,
     RRFReranker,
@@ -345,22 +344,18 @@ from runic.rag import (
     VectorRetriever,
 )
 from runic.rag.concurrency import BudgetGuard
+from runic_openai import OpenAIEmbedder
 
-settings = RagSettings(falkordb_graph="custom_demo")
+settings = RagSettings(database={"graph": "custom_demo"})
 ontology = Ontology.default()
 
 # Build the store once and share it with every retriever.
-driver = create_driver(
-    "falkordb",
-    host=settings.falkordb_host,
-    port=settings.falkordb_port,
-    graph=settings.falkordb_graph,
-)
+driver = create_driver("falkordb", **settings.database.connection())
 store = GraphStoreAdapter(driver, settings, schema_models=ontology.schema_models())
-embedder = OpenAIEmbedder(settings)
+embedder = OpenAIEmbedder(settings.embedding)
 
 # One budget spans ingestion AND the query path (see below).
-budget = BudgetGuard(max_llm_calls=settings.max_llm_calls, max_tokens=settings.max_tokens)
+budget = BudgetGuard(max_llm_calls=settings.limits.max_llm_calls, max_tokens=settings.limits.max_tokens)
 
 rag = GraphRAG(
     store,
@@ -390,10 +385,89 @@ A few things this scaffold makes explicit:
   *could* pass the bare driver as the first argument and let the facade wrap it,
   but then you have no store reference to give the retrievers.
 - **Share one `BudgetGuard`** across ingestion and the query path so
-  `max_llm_calls` / `max_tokens` cap the whole run rather than each component in
+  `limits.max_llm_calls` / `limits.max_tokens` cap the whole run rather than each component in
   isolation — exactly what `with_defaults()` does internally.
 - Everything you don't customize is the stock adapter, constructed the same way
   `with_defaults()` constructs it.
+
+---
+
+## Ship an adapter as a plugin
+
+A chat model, an embedder or a reader can also live in a package of its own. runic finds it
+through an entry point, and users choose it by its name in the settings. `runic-openai`,
+`runic-anthropic`, `runic-local` and `runic-docling` work this way.
+
+| Group of the entry point | Setting | Object |
+| --- | --- | --- |
+| `runic.rag.chat_models` | `llm.provider` | `ChatPlugin` |
+| `runic.rag.embedders` | `embedding.provider` | `EmbedderPlugin` |
+| `runic.rag.readers` | `reader` | a function `(*, pictures: bool) -> DocumentReader` |
+
+The package also owns the configuration of its adapter. Make it an appkit-commons section with
+variables of its own. `injected` returns the section if an application has registered one:
+
+```python
+# acme_rag/configuration.py
+from appkit_commons.configuration.base import BaseConfig
+from pydantic import SecretStr
+from pydantic_settings import SettingsConfigDict
+from runic.rag.config import environment_field
+from runic.rag.core.injection import injected
+
+
+class AcmeSettings(BaseConfig):
+    model_config = SettingsConfigDict(env_prefix="ACME_RAG_", env_file=".env", extra="ignore")
+
+    api_key: SecretStr | None = environment_field("ACME_API_KEY", SecretStr)
+    region: str = "eu"
+
+
+def acme_settings() -> AcmeSettings:
+    return injected(AcmeSettings) or AcmeSettings()
+```
+
+Describe the plugin in another module:
+
+```python
+# acme_rag/plugin.py
+from runic.rag import Embedder
+from runic.rag.config import EmbeddingSettings
+from runic.rag.core.plugins import EmbedderPlugin
+
+
+def _build(embedding: EmbeddingSettings) -> Embedder:
+    from acme_rag.configuration import acme_settings
+    from acme_rag.embedder import AcmeEmbedder
+
+    return AcmeEmbedder(embedding.model, embedding.dim, acme_settings())
+
+
+EMBEDDER = EmbedderPlugin(model="acme-embed-1", dim=768, build=_build)
+```
+
+Then name it in `pyproject.toml`:
+
+```toml
+[project.entry-points."runic.rag.embedders"]
+acme = "acme_rag.plugin:EMBEDDER"
+```
+
+After the installation, `RUNIC_RAG_EMBEDDING__PROVIDER=acme` uses it. runic has no list of
+providers, so nothing else has to change.
+
+- `model` and `dim` are the defaults. Users change them with `RUNIC_RAG_EMBEDDING__MODEL` and
+  `RUNIC_RAG_EMBEDDING__DIM`, as for every provider.
+- runic does not know your section. Users set `ACME_RAG_REGION=us`, or put `AcmeSettings` next to
+  `RagSettings` in the [configuration of their application](./configuration.md#in-an-appkit-application).
+- `environment_field` reads another variable if the field has no value. Use it for the variable
+  that the client of your provider knows.
+- A `ChatPlugin` works in the same way: `build` gets the `LLMSettings`. Its `output_form` can
+  change how the model is asked for a structured answer.
+- Read your section inside `build` and not when the module is imported, because the
+  application registers it later.
+- Import large libraries inside `build`, as above. runic already loads the module when it
+  reads the settings.
 
 ---
 
@@ -411,9 +485,9 @@ recognise is silently skipped:
   so it never runs. Hook a new strategy in by registering it under one of the
   four planned keys (or by composing it into one).
 
-The passages do not come from these retrievers. `RetrievalService` takes them from its
-`PassageSearch`, which `with_defaults` fills with `PassageRetriever`. If you call the
-constructor without `passages`, the passages of the found entities are used, as before.
+The chunks do not come from these retrievers. `RetrievalService` takes them from its
+`ChunkSearch`, which `with_defaults` fills with `ChunkRetriever`. If you call the
+constructor without `chunk_search`, the chunks of the found entities are used, as before.
 With an ontology file, `auto` does not run the four retrievers but follows the planned
 relations.
 
@@ -433,7 +507,7 @@ so a swapped-in reranker still behaves.
 `GraphStore` and `Writer` are the only **backend-aware** ports — they hide the
 dialect differences between FalkorDB, Neo4j, and the other drivers. You almost
 never need to reimplement them: the store is *already* swappable by changing
-`RUNIC_RAG_BACKEND` or passing a different driver, which gives you all five
+`RUNIC_RAG_DATABASE__BACKEND` or passing a different driver, which gives you all five
 supported backends for free. See [configuration](./configuration.md#switching-backends).
 
 Reimplement `GraphStore` only to target persistence the OGM does not cover. If
@@ -443,6 +517,17 @@ you do, honour these contracts so the ingestion pipeline keeps working:
   `Writer`. Every `add_chunk` / `upsert_entity` / `relate` / `mention` stages a
   change; commit them when the context exits cleanly and roll back on exception.
   Ingestion wraps a whole document in one writer.
+- **Store who states a description.** `upsert_entity` and `relate` get the `source` of the
+  document. Without it, a description from an [old version](./versions.md) can reach an
+  answer.
+- **Know the documents.** Old versions are left out only if the store also implements
+  `DocumentStore`, and [relations between documents](./versions.md#state-other-relations) only
+  work if the writer implements `DocumentWriter`. Without `DocumentStore`, every question uses
+  all documents, and `as_of`, `include_outdated`, `include_related`, `replaces=` and
+  `relations=` raise a `ConfigError`.
+- **Know the structure.** `chunks_around` of `ChunkStore` gets `chapter=True` or `document=True`
+  if a question [widens its hits](./retrieval.md#show-the-text-around-a-hit). The setting
+  `retrieval.context_references` needs a store that implements `ReferenceStore`.
 - **Writes are idempotent.** Re-ingesting the same content must not duplicate
   nodes or edges — implement upserts as `MERGE`-equivalent operations keyed on
   the canonical key / id.
@@ -450,7 +535,7 @@ you do, honour these contracts so the ingestion pipeline keeps working:
   normalised `[0, 1]` similarity; `get_entities` may hydrate with a placeholder
   score that retrievers overlay with the real seed score.
 - **`bootstrap_schema()` is idempotent** and must size the vector index to the
-  real `embedding_dim`.
+  real `embedding.dim`.
 - **Quote the `label` and `prop` you are handed.** Both are interpolated into
   Cypher, so a graph whose embedding property is called `count` — or whose label
   is `Match` — must still work. The built-in store backtick-quotes them for
@@ -473,7 +558,7 @@ The checklist that separates a drop-in port from a subtly-broken one:
   idempotent `MERGE` writes never duplicate on re-ingest. Random or sequential
   ids defeat the cache and the dedup.
 - **Match the embedder dimension.** A custom `Embedder` must return vectors whose
-  length equals `settings.embedding_dim`, and its `dimension` property must agree
+  length equals `settings.embedding.dim`, and its `dimension` property must agree
   — the vector index is sized to that number at bootstrap. A mismatch surfaces as
   a vector error at query time.
 - **Mind the cross-cutting concerns.** The services wrap extraction and embedding
@@ -488,6 +573,16 @@ The checklist that separates a drop-in port from a subtly-broken one:
   `FulltextRetriever` takes no embedder; the resolver depends on the slim
   `VectorSearcher` slice of the store, not the whole surface. Narrow ports are
   easier to fake and harder to misuse.
+- **Leave out old versions in a chunk search.** `ChunkSearch.retrieve` gets `without`, the
+  sources of the documents that a question must not use. Remove them before you take the
+  best `top_k`, or a question gets too few chunks. A `Retriever` does not get them. runic
+  asks it for twice as many hits and removes what only these documents state.
+- **Let the extractor say why it fails.** Raise an `ExtractionError` with the reason if it
+  cannot read one chunk. runic then stores the document without the facts of this chunk
+  and [reports it](./ingestion.md#if-the-model-fails). Raise a `BudgetExceededError` if no
+  more calls are possible, and a `ConfigError` if a person must change a setting. Every
+  other error stops the ingestion, and nothing is stored. Try temporary errors again in
+  your extractor, because runic calls it only once for each chunk.
 - **Raise typed errors.** Surface failures as `RagError` (or `ConfigError` /
   `BudgetExceededError`) and wrap provider exceptions —
   `raise RagError(...) from exc` — the way the built-in adapters do. Don't
@@ -539,9 +634,32 @@ guarantee comes from asserting the contract, as above.
 ::: info See also
 
 - [API Reference](./api.md#ports) — every port's exact signature and the value objects they exchange.
-- [Docling integration](./docling.md) — the document ports in production: structure-aware parsing, local vs. server, best practices.
+- [Reading documents](./docling.md) — what the default reader finds in a file, and its settings.
 - [Ingesting documents](./ingestion.md) — how the chunker, extractor, embedder, and resolver compose at ingest time.
 - [Retrieval & answers](./retrieval.md) — how the retrievers, reranker, and synthesizer compose at query time.
 - [Configuration & deployment](./configuration.md) — swapping providers and backends without writing a port at all.
 
 :::
+
+## Communities
+
+`CommunityDetector.detect(edges, *, max_size)` gets one `(key, key, weight)` tuple for
+each pair of related entities and returns `Cluster`s with `members`, `level` and the
+position of their `parent`. `CommunitySummarizer.summarize(facts)` returns a
+`CommunitySummary`. Give it a `fingerprint` that changes when its answers would, because
+the cache uses it. The facts hold text from documents, so treat it as data in a prompt.
+
+```python
+from runic.rag import CommunityFacts, CommunitySummary, GraphRAG
+
+
+class FirstNames:
+    fingerprint = "first-names|1"
+
+    def summarize(self, facts: CommunityFacts) -> CommunitySummary:
+        names = ", ".join(line.split(" (")[0] for line in facts.entities)
+        return CommunitySummary(title=names, summary=names)
+
+
+rag = GraphRAG.with_defaults(summarizer=FirstNames())
+```

@@ -6,16 +6,17 @@ answers natural-language questions with citations, using the
 [`GraphRAG`](../../runic/rag/facade.py) facade.
 
 The design, decisions, and architecture behind these examples are documented in
-the concept spec: [`spec/runic-graph-rag-concept.md`](../../spec/runic-graph-rag-concept.md).
+the concept spec: [`spec/10-rag-concept.md`](../../spec/10-rag-concept.md).
 
 ---
 
 ## Prerequisites
 
-1. **An OpenAI API key.** Extraction, embedding, and answer synthesis call the
-   OpenAI API by default. Put it in your shell or in a `.env` at the repo root:
+1. **A provider and its key.** The examples are written for OpenAI. Put the variables
+   in your shell or in a `.env` at the repo root:
 
    ```bash
+   export RUNIC_RAG_LLM__PROVIDER=openai RUNIC_RAG_EMBEDDING__PROVIDER=openai
    export OPENAI_API_KEY=sk-...
    # or:  cp .env.example .env   &&   edit .env
    ```
@@ -33,7 +34,7 @@ the concept spec: [`spec/runic-graph-rag-concept.md`](../../spec/runic-graph-rag
    Each example uses its own graph name, so they never clobber one another.
 
 3. **Dependencies installed.** The Graph-RAG extras (`pydantic-ai-slim[openai]`,
-   `pydantic-settings`, `pypdfium2`, `tiktoken`) are part of the project. Run
+   `pydantic-settings`, `docling`, `tiktoken`) are part of the project. Run
    examples with `uv` so they resolve against the project environment:
 
    ```bash
@@ -45,19 +46,21 @@ Configuration is driven by `RUNIC_RAG_*` environment variables (see
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `RUNIC_RAG_LLM_MODEL` | Chat model for extraction + synthesis | `gpt-5.4-nano` |
-| `RUNIC_RAG_EMBEDDING_MODEL` | Embedding model | `text-embedding-3-small` |
-| `RUNIC_RAG_EMBEDDING_DIM` | Embedding dimension (must match the model) | `1536` |
-| `RUNIC_RAG_EMBED_BATCH_SIZE` | Texts per `embed_batch` request at ingest | `128` |
-| `RUNIC_RAG_MAX_LLM_CALLS` | Hard cap on LLM calls per ingest (`0` = ∞) | `0` |
-| `RUNIC_RAG_TOP_K` | Retrieval breadth | `10` |
-| `RUNIC_RAG_MAX_HOPS` | Graph-expansion depth | `2` |
+| `RUNIC_RAG_LLM__PROVIDER`, `RUNIC_RAG_EMBEDDING__PROVIDER` | The providers, by the names of installed plugins | none |
+| `RUNIC_RAG_LLM__MODEL` | Chat model for extraction + synthesis | `gpt-5.4-nano` |
+| `RUNIC_RAG_EMBEDDING__MODEL` | Embedding model | `text-embedding-3-small` |
+| `RUNIC_RAG_EMBEDDING__DIM` | Embedding dimension (must match the model) | `1536` |
+| `RUNIC_RAG_EMBEDDING__BATCH_SIZE` | Texts per `embed_batch` request at ingest | `128` |
+| `RUNIC_RAG_LIMITS__MAX_LLM_CALLS` | Hard cap on LLM calls per ingest (`0` = ∞) | `0` |
+| `RUNIC_RAG_EXTRACTOR__ENABLED` | Read entities and relations; `false` stores only the structure and the embeddings | `true` |
+| `RUNIC_RAG_RETRIEVAL__TOP_K` | Retrieval breadth | `10` |
+| `RUNIC_RAG_RETRIEVAL__MAX_HOPS` | Graph-expansion depth | `2` |
 
-> **Optional local mode.** Set `RUNIC_RAG_LLM_PROVIDER=ollama` **and**
-> `RUNIC_RAG_EMBEDDING_PROVIDER=ollama` (plus `RUNIC_RAG_EMBEDDING_MODEL`/`_DIM`
+> **Optional local mode.** Set `RUNIC_RAG_LLM__PROVIDER=ollama` **and**
+> `RUNIC_RAG_EMBEDDING__PROVIDER=ollama` (plus `RUNIC_RAG_EMBEDDING__MODEL`/`_DIM`
 > for a local embedder, e.g. `nomic-embed-text` / `768`) to run fully offline
-> against an Ollama endpoint — no OpenAI key required. Embeddings default to
-> OpenAI, so the embedding provider must be switched too. See `.env.example`.
+> against an Ollama endpoint — no OpenAI key required. The two providers are
+> independent, so set both. See `.env.example`.
 
 ---
 
@@ -74,16 +77,20 @@ Run any of them with `uv run python examples/rag/<file>`.
 | 5 | [`05_hybrid_retrieval.py`](05_hybrid_retrieval.py) | Contrast the retrieval modes (`local` vs `hybrid` vs `auto`) on the same graph and question. |
 | 6 | [`06_evaluation.py`](06_evaluation.py) | Score answer + retrieval quality with [deepeval](https://github.com/confident-ai/deepeval) (faithfulness, answer relevancy, contextual recall) over a small golden set. |
 | 7 | [`07_ontology_file.py`](07_ontology_file.py) | Describe the domain in an ontology file: typed relations, a table that is read without a model, complete lists, and corrections by hand. The data in [`pump_station/`](pump_station) is invented. |
+| 8 | [`08_communities.py`](08_communities.py) | Ingest a document, complete failed chunks, build communities, ask a `global` question and show the graphs behind the answer. |
+
+[`examples/appkit-rag`](../appkit-rag) is a project of its own: an appkit application that a
+YAML file configures, with Claude Sonnet 5.6 and the embeddings of OpenAI.
 
 ### Flagship: `04_manager_magazin_pdf.py`
 
 This is the example to read if you only read one. It:
 
-- Loads a **bounded page range** of a large PDF
-  (`runic.rag.adapters.documents.load_pdf_pages`), defaulting to a modest
+- Reads a **page range** of a large PDF with Docling
+  (`DoclingSettings(page_range=...)`), defaulting to a modest
   ~8-page slice so a run is cheap; a clearly-commented switch
   (`INGEST_WHOLE_DOC` / `MM_INGEST_WHOLE_DOC=1`) ingests the whole magazine.
-- Caps cost with a `BudgetGuard` (via `RUNIC_RAG_MAX_LLM_CALLS` / the
+- Caps cost with a `BudgetGuard` (via `RUNIC_RAG_LIMITS__MAX_LLM_CALLS` / the
   `MM_MAX_LLM_CALLS` override), so it stays affordable by default.
 - Ingests the **same slice twice** — once with `Ontology.default()` into graph
   `mm_default`, once with a tuned business/finance ontology (Company, Executive,
@@ -151,7 +158,7 @@ the same retrieval code works across backends.
 - **Connection refused / FalkorDB unreachable** — start it with
   `docker compose -f docker-compose.test.yml up -d falkordb` and confirm it
   listens on `localhost:6379`.
-- **`Vector dimension mismatch`** — `RUNIC_RAG_EMBEDDING_DIM` must match your
+- **`Vector dimension mismatch`** — `RUNIC_RAG_EMBEDDING__DIM` must match your
   embedding model (1536 for `text-embedding-3-small`). The examples create the
   vector index with the real dimension on bootstrap.
 - **A run feels expensive** — lower the page range / `MAX_LLM_CALLS`, or set a

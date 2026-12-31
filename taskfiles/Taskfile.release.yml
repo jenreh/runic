@@ -10,8 +10,6 @@ vars:
   RUNNER: uv run
   # Run through uvx, so release notes don't depend on the project lock.
   CLIFF: uvx git-cliff@2.14.2
-  DOCLING_CLIFF: >-
-    --tag-pattern "^runic-rag-docling-v[0-9]" --include-path "packages/runic-rag-docling/**"
 
 tasks:
   default:
@@ -19,16 +17,16 @@ tasks:
     cmd: task --list
 
   # ----------------------------------------------------------------------------
-  # Release Commands (runic-py)
+  # Release Commands (all distributions share one version and tag)
   # ----------------------------------------------------------------------------
 
   suggest:
-    desc: Show the next runic-py version and release notes, from the commits
+    desc: Show the next version and release notes, from the commits
     cmds:
       # Releases are tagged on GitHub, so the tags may be missing here.
       - git fetch --tags --quiet
-      - '{{.CLIFF}} --exclude-path "packages/**" --bumped-version'
-      - '{{.CLIFF}} --exclude-path "packages/**" --unreleased --bump --strip all'
+      - '{{.CLIFF}} --bumped-version'
+      - '{{.CLIFF}} --unreleased --bump --strip all'
 
   build:
     desc: |
@@ -39,8 +37,6 @@ tasks:
       - git fetch --tags --quiet
       - task: '{{if .CLI_ARGS}}bump-part{{else}}bump-suggested{{end}}'
       - uv sync
-      # The sibling package locks runic-py by path, so its lock follows the version.
-      - uv lock --directory packages/runic-rag-docling
       # Only the bumped, tracked files: never sweep stray untracked files into a release.
       - git add -u
       # A separate task, so VERSION is read after the bump.
@@ -54,7 +50,7 @@ tasks:
     internal: true
     vars:
       NEXT:
-        sh: uvx git-cliff@2.14.2 --exclude-path "packages/**" --bumped-version
+        sh: uvx git-cliff@2.14.2 --bumped-version
     preconditions:
       - sh: test "{{.NEXT}}" != "v$(uv version --short)"
         msg: Nothing to release since {{.NEXT}}.
@@ -70,46 +66,8 @@ tasks:
       - 'git diff --cached --quiet || git commit -m "chore: release v{{.VERSION}}"'
       # Written before the push, so a failure here publishes nothing.
       - >-
-        {{.CLIFF}} --exclude-path "packages/**" --unreleased
+        {{.CLIFF}} --unreleased
         --tag v{{.VERSION}} --strip all --output .cache/release-notes.md
       - git push
       # Tag the commit just pushed, not whatever the default branch points to.
       - gh release create v{{.VERSION}} --notes-file .cache/release-notes.md --target "$(git rev-parse HEAD)"
-
-  # ----------------------------------------------------------------------------
-  # Release Commands (runic-rag-docling)
-  # ----------------------------------------------------------------------------
-
-  suggest-docling:
-    desc: Show the release notes of runic-rag-docling, from the commits
-    cmds:
-      - git fetch --tags --quiet
-      - '{{.CLIFF}} {{.DOCLING_CLIFF}} --unreleased --bump --strip all'
-
-  build-docling:
-    desc: |
-      Usage: task release:build-docling -- [major|minor|patch], defaults to 'patch'.
-      Bumps the runic-rag-docling version, commits, and creates a package-scoped
-      GitHub release with notes from the commits.
-    cmds:
-      - git fetch --tags --quiet
-      - cd packages/runic-rag-docling && uvx bump-my-version bump {{.CLI_ARGS | default "patch"}} && uv lock
-      - task: github-release-docling
-
-  github-release-docling:
-    internal: true
-    vars:
-      VERSION:
-        sh: uv version --short --directory packages/runic-rag-docling
-      FILES: packages/runic-rag-docling/pyproject.toml packages/runic-rag-docling/uv.lock
-    cmds:
-      # Only these two files, even if other changes are staged.
-      - 'git commit -m "chore: release runic-rag-docling v{{.VERSION}}" -- {{.FILES}}'
-      - >-
-        {{.CLIFF}} {{.DOCLING_CLIFF}} --unreleased
-        --tag runic-rag-docling-v{{.VERSION}} --strip all --output .cache/release-notes-docling.md
-      - git push
-      # --latest=false keeps the runic-py release marked as "Latest".
-      - >-
-        gh release create runic-rag-docling-v{{.VERSION}} --title "runic-rag-docling v{{.VERSION}}"
-        --notes-file .cache/release-notes-docling.md --target "$(git rev-parse HEAD)" --latest=false

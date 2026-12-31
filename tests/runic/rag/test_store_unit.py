@@ -1,4 +1,4 @@
-"""Pure-unit tests for :mod:`runic.rag.store` (no live backend).
+"""Pure-unit tests for :mod:`runic.rag.graph.store` (no live backend).
 
 These cover the dialect-independent logic added for robustness: the
 missing-index classifier, the bolt-URI parser, the loud bootstrap error when no
@@ -10,8 +10,8 @@ a scripted fake driver, so no FalkorDB/Neo4j is required.
 from __future__ import annotations
 
 import secrets
-from typing import TYPE_CHECKING, Any
-from unittest.mock import MagicMock
+from typing import Any
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -19,11 +19,11 @@ from runic.migrate.adapters.falkordb import FalkorDBAdapter
 from runic.ogm.core.descriptors import Field
 from runic.ogm.core.models import Node
 from runic.ogm.schema.index_manager import IndexSpec
-from runic.rag.exceptions import ConfigError
-from runic.rag.store import GraphStore, _is_index_missing, _parse_bolt_uri
-
-if TYPE_CHECKING:
-    from runic.rag.config import RagSettings
+from runic.rag.core.addresses import parse_bolt_uri
+from runic.rag.core.config import RagSettings
+from runic.rag.core.exceptions import ConfigError
+from runic.rag.facade import GraphRAG
+from runic.rag.graph.store import GraphStore, _is_index_missing
 
 
 class _FakeResult:
@@ -77,7 +77,7 @@ def test_is_index_missing_false_for_hard_errors(message: str) -> None:
     assert _is_index_missing(Exception(message)) is False
 
 
-# ── _parse_bolt_uri ────────────────────────────────────────────────────────────
+# ── parse_bolt_uri ────────────────────────────────────────────────────────────
 
 
 @pytest.mark.parametrize(
@@ -90,8 +90,52 @@ def test_is_index_missing_false_for_hard_errors(message: str) -> None:
         ("bolt://localhost:notaport", ("localhost", 7687)),
     ],
 )
-def test_parse_bolt_uri(uri: str, expected: tuple[str, int]) -> None:
-    assert _parse_bolt_uri(uri) == expected
+def testparse_bolt_uri(uri: str, expected: tuple[str, int]) -> None:
+    assert parse_bolt_uri(uri) == expected
+
+
+@pytest.mark.parametrize("backend", ["neo4j", "memgraph", "relatedb"])
+@pytest.mark.parametrize(
+    ("uri", "expected"),
+    [
+        (None, "bolt://localhost:7687"),
+        ("bolt://db.internal:7690", "bolt://db.internal:7690"),
+        ("neo4j://db.internal:7690", "bolt://db.internal:7690"),
+        ("bolt+s://db.internal:7690", "bolt+s://db.internal:7690"),
+        ("neo4j+s://db.internal:7690", "bolt+s://db.internal:7690"),
+        # The certificate is checked here too.
+        ("bolt+ssc://db.internal:7690", "bolt+s://db.internal:7690"),
+    ],
+)
+def test_the_address_decides_about_tls(
+    backend: str, uri: str | None, expected: str
+) -> None:
+    assert _addresses(backend, uri) == [expected, expected]
+
+
+@pytest.mark.parametrize(
+    ("backend", "expected"),
+    [
+        ("neo4j", "bolt+s://db.internal:7690"),
+        ("memgraph", "bolt://db.internal:7690"),
+        ("relatedb", "bolt://db.internal:7690"),
+    ],
+)
+def test_an_address_that_does_not_mention_tls_changes_nothing(
+    backend: str, expected: str
+) -> None:
+    assert _addresses(backend, "db.internal:7690") == [expected, expected]
+
+
+def _addresses(backend: str, uri: str | None) -> list[str]:
+    """Return where the driver and the connection for the indexes go."""
+    settings = RagSettings(
+        database={"backend": backend, "uri": uri},
+    )
+    with patch("neo4j.GraphDatabase.driver", return_value=MagicMock()) as bolt:
+        GraphRAG._build_driver(settings)
+        GraphStore(MagicMock(), settings)._build_adapter()
+    return [call.args[0] for call in bolt.call_args_list]
 
 
 # ── bootstrap_schema fails loudly without an adapter ──────────────────────────

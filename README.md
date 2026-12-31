@@ -282,16 +282,14 @@ from runic.ogm import create_driver
 from runic.rag import GraphRAG, Ontology, RagSettings
 
 settings = RagSettings()
-driver = create_driver(
-    "falkordb", host="localhost", port=6379, graph=settings.falkordb_graph
-)
+driver = create_driver("falkordb", **settings.database.connection())
 
 # with_defaults() wires the full adapter stack from your environment:
-# paragraph chunker, extractor, embedder, resolver, retrievers, reranker, synthesizer.
+# block chunker, extractor, embedder, resolver, retrievers, reranker, synthesizer.
 rag = GraphRAG.with_defaults(driver, settings=settings, ontology=Ontology.default())
 rag.bootstrap_schema()  # create entity types + indexes (idempotent)
 
-# Ingest: chunk -> extract entities/relations -> embed -> resolve -> write the graph.
+# Ingest: chunk -> embed -> extract entities/relations -> resolve -> write the graph.
 rag.ingest_text(
     "Ada Lovelace worked with Charles Babbage on the Analytical Engine in London.",
     source="inline-demo",
@@ -313,17 +311,19 @@ classes and migrations from the file:
 python -m runic.rag generate ontology.yaml my_graph
 ```
 
-Every stage is a port with a default adapter you can swap — custom ontologies, chunkers,
-extractors, or retrievers — and the optional **`runic-rag-docling`** add-on plugs Docling in for
-layout-aware parsing and chunking of PDFs and office documents.
+runic reads PDF, Office, HTML and Markdown files with
+[Docling](https://github.com/docling-project/docling), so every chunk knows its chapter and page, and
+tables keep their rows. Every stage is a port with a default adapter you can swap, e.g. the reader, the
+ontology, the extractor or a retriever.
 
 ```bash
-uv add "runic-py[graphrag-openai,falkordb]"   # Graph-RAG extras + a backend driver
+uv add runic-rag runic-openai runic-docling "runic-py[falkordb]"   # Graph-RAG with a backend driver
 ```
 
 > [!NOTE]
-> Set `OPENAI_API_KEY` (or place it in a local `.env`) before running, or set
-> `RUNIC_RAG_LLM_PROVIDER=ollama` and `RUNIC_RAG_EMBEDDING_PROVIDER=ollama` to run fully local.
+> Choose the providers before running, in the shell or in a local `.env`:
+> `RUNIC_RAG_LLM__PROVIDER=openai`, `RUNIC_RAG_EMBEDDING__PROVIDER=openai` and `OPENAI_API_KEY`.
+> With `ollama` for both, runic runs fully local.
 
 ---
 
@@ -346,11 +346,23 @@ dependency** — you only pull in what you use.
 | Amazon Neptune Analytics | `neptune-analytics` | `boto3` |
 | RelateDB | `relatedb` | `neo4j` (Bolt) |
 | All backends | `all` | all of the above |
-| Graph-RAG with OpenAI or Ollama | `graphrag-openai` | `graphrag`, `pydantic-ai` with `openai` (combine with a backend) |
-| PyMuPDF as PDF reader (AGPL) | `graphrag-pymupdf` | `pymupdf` (combine with `graphrag-openai`) |
-| Graph-RAG with Claude | `graphrag-anthropic` | `graphrag-local-embeddings`, `pydantic-ai` with `anthropic` (combine with a backend) |
-| Graph-RAG with local embeddings | `graphrag-local-embeddings` | `graphrag`, `sentence-transformers` (combine with `graphrag-openai`) |
-| Graph-RAG with `.xlsx` tables | `graphrag-tables` | `openpyxl` (combine with `graphrag-openai`) |
+
+Graph-RAG comes in packages of its own, so you install only what you use. All of them have
+the same version.
+
+| You want | Package | Imported as |
+| --- | --- | --- |
+| Graph-RAG | `runic-rag` | `runic.rag` |
+| Models of OpenAI or Ollama | `runic-openai` | `runic_openai` |
+| Claude | `runic-anthropic` | `runic_anthropic` |
+| To read PDF, Office, HTML and Markdown files | `runic-docling` | `runic_docling` |
+| Embeddings and reranking on your own machine | `runic-local` | `runic_local` |
+| Tables from `.xlsx` files | `runic-rag[tables]` | |
+| [Communities](https://github.com/jenreh/runic/blob/main/docs/rag/communities.md?raw=true) | `runic-rag[communities]` | |
+
+`runic.rag` finds an installed package by itself. Claude has no embedding model, so add
+`runic-local` or `runic-openai` to `runic-anthropic`. Without `runic-docling`, runic
+reads plain text only.
 
 ```bash
 uv add "runic-py[falkordb]"   # FalkorDB
@@ -362,7 +374,7 @@ uv add "runic-py[neptune]"    # Amazon Neptune Database (Bolt + IAM auth)
 uv add "runic-py[neptune-analytics]"   # Amazon Neptune Analytics (HTTPS)
 uv add "runic-py[relatedb]"   # RelateDB (Bolt)
 uv add "runic-py[all]"        # everything
-uv add "runic-py[graphrag-openai,falkordb]"   # Graph-RAG SDK + a backend driver
+uv add runic-rag runic-openai runic-docling "runic-py[falkordb]"   # Graph-RAG with OpenAI
 ```
 
 > [!NOTE]

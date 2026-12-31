@@ -623,7 +623,7 @@ a live graph — Neptune Analytics has no local emulator.
 
 [RelateDB](https://relatedb.ai/docs/) is an embedded Cypher graph database that
 `relate serve --bolt PORT` serves over the **Bolt protocol**. runic connects with
-the `neo4j` Python driver (6.x) and was verified against RelateDB **1.4.0**.
+the `neo4j` Python driver (6.x) and was verified against RelateDB **1.7.0**.
 Install it with `uv add "runic-py[relatedb]"`.
 
 ```python

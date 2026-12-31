@@ -25,34 +25,28 @@ jobs:
         with:
           version: "0.14.0"
 
-      # The tag decides the package: v* is runic-py, runic-rag-docling-v* the add-on.
-      - name: Select the package and check its version against the tag
+      # One tag releases every distribution, so all of them must have its version.
+      - name: Check the versions against the tag
         env:
           TAG: ${{ github.event.release.tag_name }}
         run: |
-          case "$TAG" in
-            runic-rag-docling-v*) dir=packages/runic-rag-docling; prefix=runic-rag-docling-v; flags="" ;;
-            v*) dir=.; prefix=v; flags="--locked --all-extras" ;;
-            *) echo "::error::Unknown release tag ${TAG}"; exit 1 ;;
-          esac
-          version="$(uv version --short --directory "$dir")"
-          if [ "${prefix}${version}" != "$TAG" ]; then
-            echo "::error::Tag ${TAG} does not match the version ${version} in ${dir}/pyproject.toml"
-            exit 1
-          fi
-          echo "PACKAGE_DIR=${dir}" >> "$GITHUB_ENV"
-          echo "SYNC_FLAGS=${flags}" >> "$GITHUB_ENV"
+          for dir in . packages/*; do
+            version="$(uv version --short --directory "$dir")"
+            if [ "v${version}" != "$TAG" ]; then
+              echo "::error::Tag ${TAG} does not match the version ${version} in ${dir}/pyproject.toml"
+              exit 1
+            fi
+          done
 
       - name: Run tests
         env:
           RUNIC_TEST_BACKENDS: falkordb
         run: |
-          cd "$PACKAGE_DIR"
-          uv sync $SYNC_FLAGS
+          uv sync --locked --all-extras --all-packages
           uv run pytest
 
       - name: Build
-        run: uv build --directory "$PACKAGE_DIR" --out-dir "$GITHUB_WORKSPACE/dist"
+        run: uv build --all-packages --out-dir dist
 
       - name: Upload the distributions
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

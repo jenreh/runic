@@ -53,6 +53,7 @@ def graph_driver(request: pytest.FixtureRequest) -> Iterator[Any]:
     backend: str = request.param
     graph_name = random_graph_name(prefix=f"test_{backend}")
     driver, cleanup = make_driver(backend, graph_name)
+    driver.test_connection = (backend, graph_name)
     if request.node.get_closest_marker("requires_multi_label") and not getattr(
         driver, "supports_multi_label", True
     ):

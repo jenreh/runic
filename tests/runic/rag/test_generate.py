@@ -17,9 +17,8 @@ from runic.migrate.adapters.falkordb import FalkorDBAdapter
 from runic.migrate.context import Runic
 from runic.ogm import Session, select
 from runic.rag import cli
-from runic.rag.adapters.ontology_extraction import output_model
-from runic.rag.config import RagSettings
-from runic.rag.domain import (
+from runic.rag.core.config import RagSettings
+from runic.rag.core.domain import (
     Answer,
     Block,
     ExtractedEntity,
@@ -28,10 +27,12 @@ from runic.rag.domain import (
     ParsedDocument,
     RetrievalContext,
 )
-from runic.rag.exceptions import OntologyError
-from runic.rag.generate import generate, index_specs, outdated
-from runic.rag.ontology import Ontology
-from runic.rag.ontology_file import load_ontology
+from runic.rag.core.exceptions import OntologyError
+from runic.rag.extraction.ontology_extractor import output_model
+from runic.rag.ontology.file import load_ontology
+from runic.rag.ontology.generate import generate, index_specs, outdated
+from runic.rag.ontology.ontology import Ontology
+from tests._backends import rag_connection
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
 
 FILE = Path(__file__).parent / "data" / "pump-station.ontology.yaml"
@@ -233,10 +234,9 @@ def _create(package: Any, driver: Any, tmp_path: Path) -> Any:
         )
 
     settings = RagSettings(
-        embedding_dim=16,
-        backend="falkordb",
-        openai_api_key="sk-test",
+        embedding={"dim": 16},
         cache_dir=str(tmp_path / "cache"),
+        **rag_connection(driver),
     )
     rag = package.create(
         driver,
@@ -266,12 +266,13 @@ def test_the_package_ingests_and_answers(
 ) -> None:
     rag = _create(package, graph_driver, tmp_path)
     context = rag.query(
-        "Is the oil new?", mode="passages", only={"customer": "Acme"}
+        "Is the oil new?", mode="chunks", only={"customer": "Acme"}
     ).context
     assert "The oil is new." in {chunk.text for chunk in context.chunks}
 
 
 @pytest.mark.integration
+@pytest.mark.requires_multi_label
 def test_a_thing_leads_over_typed_classes_to_its_text(
     package: Any, graph_driver: Any, tmp_path: Path
 ) -> None:
@@ -283,10 +284,16 @@ def test_a_thing_leads_over_typed_classes_to_its_text(
         (machine,) = shaft.part_of
         assert isinstance(machine, models.Equipment)
         assert machine.max_pressure == 16.0
-        (passage,) = machine.passages
-        assert isinstance(passage, models.Chunk)
-        assert (passage.customer, passage.page) == ("Acme", 1)
-        assert passage.following.text == "The oil is new."
+        (chunk,) = machine.chunks
+        assert isinstance(chunk, models.Chunk)
+        assert (chunk.customer, chunk.page) == ("Acme", 1)
+        assert chunk.following.text == "The oil is new."
+        (document,) = session.scalars(select(models.ContentDocument))
+        section = min(document.sections, key=lambda s: s.seq)
+        (element,) = section.elements
+        assert isinstance(element, models.ContentElement)
+        assert [c.id for c in element.chunks] == [chunk.id]
+        assert isinstance(section.following.elements[0].chunks[0], models.Chunk)
         ((_, edge, _),) = session.all_with_edges(
             select(models.Component)
             .traverse(models.Component.part_of, to="m", edge="r")
@@ -301,7 +308,7 @@ def test_a_thing_leads_over_typed_classes_to_its_text(
 def test_the_project_names_what_a_document_is_about(
     package: Any, graph_driver: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from runic.rag.domain import Subject
+    from runic.rag.core.domain import Subject
 
     custom = importlib.import_module(f"{package.__name__}.custom")
     monkeypatch.setattr(custom, "subject_of", lambda document: Subject(name="GB-99"))

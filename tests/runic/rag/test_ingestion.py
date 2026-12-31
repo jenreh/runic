@@ -1,4 +1,4 @@
-"""Tests for :class:`runic.rag.services.ingestion.IngestionService`.
+"""Tests for :class:`runic.rag.ingestion.service.IngestionService`.
 
 The unit tests exercise the parallel extract+embed and caching path with a fake
 store (no network, no DB). The integration tests run the full pipeline against a
@@ -14,21 +14,31 @@ from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
-from runic.rag.adapters.resolution import TwoStageResolver
-from runic.rag.domain import (
+from runic.rag.core.domain import (
     Chunk,
     ExtractedEntity,
     ExtractedRelation,
     Extraction,
     ScoredKey,
 )
-from runic.rag.ontology import Ontology
-from runic.rag.services.ingestion import IngestionReport, IngestionService
+from runic.rag.extraction.resolution import TwoStageResolver
+from runic.rag.ingestion.service import IngestionReport, IngestionService
+from runic.rag.ontology.ontology import Ontology
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
+from tests.runic.rag.settings_helpers import changed
 
 if TYPE_CHECKING:
-    from runic.rag.config import RagSettings
-    from runic.rag.ports import Chunker, Embedder, Extractor, GraphStore
+    from runic.rag.core.config import RagSettings
+    from runic.rag.core.ports import (
+        Embedder,
+        GraphStore,
+    )
+    from runic.rag.documents.ports import (
+        Chunker,
+    )
+    from runic.rag.extraction.ports import (
+        Extractor,
+    )
 
 # ── Shared corpus ──────────────────────────────────────────────────────────────
 
@@ -139,6 +149,8 @@ class _RecordingWriter:
         type: str,  # noqa: A002 - mirrors port signature
         description: str,
         embedding: list[float] | None,
+        *,
+        source: str = "",  # noqa: ARG002 - unused here
     ) -> None:
         self.entities[key] = (name, type, description)
         self.embeddings[key] = embedding
@@ -152,6 +164,7 @@ class _RecordingWriter:
         confidence: float,
         *,
         source_chunk: str,
+        source: str = "",
     ) -> None:
         self.relations.append((src_key, rel_type, dst_key))
 
@@ -200,7 +213,7 @@ def _make_chunker(chunks: list[Chunk]) -> object:
 
 
 def _chunks_for(text: str, source: str, settings: RagSettings) -> list[Chunk]:
-    from runic.rag.adapters.chunking import ParagraphChunker
+    from runic.rag.documents.chunking import ParagraphChunker
 
     return ParagraphChunker(settings).split(text, source=source)
 
@@ -212,8 +225,8 @@ def test_ingest_caches_and_parallelizes(
     rag_settings: RagSettings, tmp_path: object
 ) -> None:
     """Extraction runs once per distinct chunk; re-ingest hits the cache."""
-    settings = rag_settings.model_copy(
-        update={"cache_dir": str(tmp_path), "chunk_size": 16, "chunk_overlap": 4}
+    settings = changed(
+        rag_settings, cache_dir=str(tmp_path), chunk_size=16, chunk_overlap=4
     )
     chunks = _chunks_for(_TEXT, _SOURCE, settings)
     assert len(chunks) >= 2, "corpus should split into multiple chunks"
@@ -223,7 +236,7 @@ def test_ingest_caches_and_parallelizes(
         store=cast("GraphStore", store),
         chunker=cast("Chunker", _make_chunker(chunks)),
         extractor=cast("Extractor", extractor),
-        embedder=FakeEmbedder(settings.embedding_dim),
+        embedder=FakeEmbedder(settings.embedding.dim),
         resolver=TwoStageResolver(settings),
         settings=settings,
     )
@@ -251,8 +264,8 @@ def test_ingest_caches_and_parallelizes(
 def test_a_new_embedder_fingerprint_is_not_served_from_the_cache(
     rag_settings: RagSettings, tmp_path: object
 ) -> None:
-    embedder = _CountingEmbedder(rag_settings.embedding_dim)
-    settings = rag_settings.model_copy(update={"cache_dir": str(tmp_path)})
+    embedder = _CountingEmbedder(rag_settings.embedding.dim)
+    settings = changed(rag_settings, cache_dir=str(tmp_path))
     for fingerprint in ("a", "b", "b"):
         embedder.fingerprint = fingerprint
         service = IngestionService(
@@ -283,8 +296,8 @@ def test_ingest_batches_entity_embeddings(
     """
     entity_count = 40
     batch_size = 16
-    settings = rag_settings.model_copy(
-        update={"cache_dir": str(tmp_path), "embed_batch_size": batch_size}
+    settings = changed(
+        rag_settings, cache_dir=str(tmp_path), embed_batch_size=batch_size
     )
     # Two chunks share the same text → it must collapse to a SINGLE embedding
     # (dedup), so only the one distinct chunk text is batched.
@@ -297,7 +310,7 @@ def test_ingest_batches_entity_embeddings(
         for i in range(entity_count)
     ]
     canned = {"doc": Extraction(entities=entities)}
-    embedder = _CountingEmbedder(settings.embedding_dim)
+    embedder = _CountingEmbedder(settings.embedding.dim)
     store = _FakeStore()
     service = IngestionService(
         store=cast("GraphStore", store),
@@ -323,7 +336,7 @@ def test_ingest_batches_entity_embeddings(
     assert embedder.batch_calls == expected_batches
     assert embedder.batch_calls < entity_count
     # Batched vectors are distributed back to the right entity by text identity.
-    expected_vec = FakeEmbedder(settings.embedding_dim).embed("E0: desc 0")
+    expected_vec = FakeEmbedder(settings.embedding.dim).embed("E0: desc 0")
     assert store.writer_recorder.embeddings["person:e0"] == expected_vec
 
     # Re-ingesting identical text serves every embedding from the cache, so the
@@ -341,7 +354,7 @@ def test_ingest_empty_text_returns_zero(rag_settings: RagSettings) -> None:
         store=cast("GraphStore", store),
         chunker=cast("Chunker", _make_chunker([])),
         extractor=cast("Extractor", FakeExtractor({})),
-        embedder=FakeEmbedder(rag_settings.embedding_dim),
+        embedder=FakeEmbedder(rag_settings.embedding.dim),
         resolver=TwoStageResolver(rag_settings),
         settings=rag_settings,
     )
@@ -370,7 +383,7 @@ def test_ingest_skips_relations_with_unknown_endpoints(
         store=cast("GraphStore", store),
         chunker=cast("Chunker", _make_chunker([chunk])),
         extractor=cast("Extractor", FakeExtractor(canned)),
-        embedder=FakeEmbedder(rag_settings.embedding_dim),
+        embedder=FakeEmbedder(rag_settings.embedding.dim),
         resolver=TwoStageResolver(rag_settings),
         settings=rag_settings,
     )
@@ -393,10 +406,10 @@ def ingestion_service(
     falkordb_driver: object, rag_settings: RagSettings, tmp_path: object
 ) -> IngestionService:
     """A fully wired IngestionService over a bootstrapped live FalkorDB."""
-    from runic.rag.store import GraphStore
+    from runic.rag.graph.store import GraphStore
 
-    settings = rag_settings.model_copy(
-        update={"cache_dir": str(tmp_path), "chunk_size": 16, "chunk_overlap": 4}
+    settings = changed(
+        rag_settings, cache_dir=str(tmp_path), chunk_size=16, chunk_overlap=4
     )
     ontology = Ontology.default()
     store = GraphStore(
@@ -408,7 +421,7 @@ def ingestion_service(
         store=store,
         chunker=cast("Chunker", chunker),
         extractor=cast("Extractor", FakeExtractor(_content_extractor())),
-        embedder=FakeEmbedder(settings.embedding_dim),
+        embedder=FakeEmbedder(settings.embedding.dim),
         resolver=TwoStageResolver(settings),
         settings=settings,
         ontology=ontology,

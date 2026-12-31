@@ -9,14 +9,15 @@ from typing import Any
 
 import pytest
 
-from runic.rag.config import RagSettings
-from runic.rag.domain import Answer, Chunk, Extraction, RetrievalContext
-from runic.rag.exceptions import ConfigError, OntologyError
+from runic.rag.core.config import RagSettings
+from runic.rag.core.domain import Answer, Chunk, Extraction, RetrievalContext
+from runic.rag.core.exceptions import ConfigError, OntologyError
+from runic.rag.extraction.facts import convert
+from runic.rag.extraction.tables import load_tables, read_table
 from runic.rag.facade import GraphRAG
-from runic.rag.facts import convert
-from runic.rag.ontology import Ontology
-from runic.rag.ontology_file import load_ontology
-from runic.rag.tables import load_tables, read_table
+from runic.rag.ontology.file import load_ontology
+from runic.rag.ontology.ontology import Ontology
+from tests._backends import rag_connection
 from tests.runic.rag.fakes import FakeEmbedder, FakeExtractor
 
 FILE = Path(__file__).parent / "data" / "pump-station.ontology.yaml"
@@ -55,10 +56,9 @@ class _Echo:
 def load(graph_driver: Any, tmp_path: Path) -> Callable[..., Any]:
     """Load one table and return the project and the report."""
     settings = RagSettings(
-        embedding_dim=16,
-        backend="falkordb",
-        openai_api_key="sk-test",
+        embedding={"dim": 16},
         cache_dir=str(tmp_path / "cache"),
+        **rag_connection(graph_driver),
     )
     rag = GraphRAG.with_defaults(
         graph_driver,
@@ -93,7 +93,7 @@ def test_rows_become_things_with_values_and_relations(
     rag, _ = load()
     machines = _rows(
         graph_driver,
-        "MATCH (e:Equipment) RETURN e.name, e.max_pressure, e.method, e.model "
+        "MATCH (e:Entity {type: 'Equipment'}) RETURN e.name, e.max_pressure, e.method, e.model "
         "ORDER BY e.name",
     )
     assert machines == [
@@ -103,10 +103,14 @@ def test_rows_become_things_with_values_and_relations(
     ]
     assert _rows(
         graph_driver,
-        "MATCH (a:Equipment)-[r:LOCATED_IN]->(b:Room) "
-        "RETURN a.name, b.name, r.method ORDER BY a.name",
+        "MATCH (a:Entity {type: 'Equipment'})-[r:LOCATED_IN]->(b:Entity {type: 'Room'}) "
+        "RETURN a.name AS a, b.name AS b, r.method AS method ORDER BY a",
     ) == [["GB-7", "hall 7", "table"], ["GB-8", "hall 7", "table"]]
     assert rag.find_gaps() == {}
+    # A table needs no model, so no chunk is left for extract_missing().
+    status = "MATCH (c:Chunk) RETURN DISTINCT c.extraction_status AS status"
+    assert _rows(graph_driver, status) == [["done"]]
+    assert rag.extract_missing().chunks == 0
 
 
 @pytest.mark.integration
@@ -121,12 +125,34 @@ def test_what_has_no_clear_place_is_reported_and_not_written(
         ("row without a name", "row 5: Pressure: 12 bar; Hall: hall 9"),
         ("value that does not fit its attribute", "P-3: max_pressure = high"),
     }
-    assert _rows(graph_driver, "MATCH (e:Entity) RETURN e.name ORDER BY e.name") == [
+    assert sorted(_rows(graph_driver, "MATCH (e:Entity) RETURN e.name")) == [
         ["GB-7"],
         ["GB-8"],
         ["P-3"],
         ["hall 7"],
     ]
+
+
+@pytest.mark.integration
+def test_each_table_is_one_element_with_all_its_chunks(
+    load: Any, graph_driver: Any
+) -> None:
+    table = "\n".join(MAPPING.splitlines()[2:])
+    rows = [f"M-{n};{n} bar;hall {n}" for n in range(100)]
+    rag, _ = load("\n".join(["", "Tag;Pressure;Hall", *rows]), f"{MAPPING}{table}\n")
+    first, second = _rows(
+        graph_driver,
+        "MATCH (d:ContentDocument)-[:HAS_ELEMENT]->(e:ContentElement) "
+        "-[:HAS_CHUNK]->(c:Chunk) "
+        "RETURN e.seq AS seq, e.kind AS kind, e.text AS text, count(c) AS chunks "
+        "ORDER BY seq",
+    )
+    assert (first[0], second[0]) == (0, 1)
+    assert first[1:] == second[1:]
+    assert first[1] == "table"
+    assert len(first[2].splitlines()) == 100
+    assert first[3] > 1
+    assert rag.find_gaps() == {}
 
 
 @pytest.mark.integration
@@ -138,13 +164,15 @@ def test_a_header_that_exists_twice_is_not_clear(load: Any, graph_driver: Any) -
         "column 2: 1 values, e.g. 16",
         "column 3: 1 values, e.g. 20",
     ]
-    assert _rows(graph_driver, "MATCH (e:Equipment) RETURN e.max_pressure") == [[None]]
+    assert _rows(
+        graph_driver, "MATCH (e:Entity {type: 'Equipment'}) RETURN e.max_pressure"
+    ) == [[None]]
 
 
 @pytest.mark.integration
 def test_the_rows_can_be_searched_as_text(load: Any) -> None:
     rag, _ = load()
-    context = rag.query("Which machine is loud?", mode="passages").context
+    context = rag.query("Which machine is loud?", mode="chunks").context
     (chunk,) = context.chunks
     assert "Tag: GB-7; Pressure: 16 bar; Hall: hall 7" in chunk.text
     assert "Remark: loud" in chunk.text
@@ -165,7 +193,7 @@ tables:
     load("Tag,GB-7,GB-8\nPressure,16,10\n", mapping)
     assert _rows(
         graph_driver,
-        "MATCH (e:Equipment) RETURN e.name, e.max_pressure ORDER BY e.name",
+        "MATCH (e:Entity {type: 'Equipment'}) RETURN e.name, e.max_pressure ORDER BY e.name",
     ) == [["GB-7", 16.0], ["GB-8", 10.0]]
 
 
@@ -181,7 +209,7 @@ tables:
     load("Tag;Fan\nGB-7;fan\nGB-8;fan\n", mapping)
     keys = _rows(
         graph_driver,
-        "MATCH (e:Component) RETURN e.canonical_key ORDER BY e.canonical_key",
+        "MATCH (e:Entity {type: 'Component'}) RETURN e.canonical_key ORDER BY e.canonical_key",
     )
     assert keys == [["Component:gb 7/fan"], ["Component:gb 8/fan"]]
 
@@ -216,10 +244,13 @@ def test_the_same_table_twice_changes_nothing(load: Any, graph_driver: Any) -> N
     assert _rows(graph_driver, count) == before
     load(mapping=MAPPING.replace("{attribute: max_pressure}", "{attribute: tag}"))
     assert ["16 bar", None] in _rows(
-        graph_driver, "MATCH (e:Equipment) RETURN e.tag, e.max_pressure"
+        graph_driver,
+        "MATCH (e:Entity {type: 'Equipment'}) RETURN e.tag, e.max_pressure",
     )
     load("\nTag;Pressure;Hall\nGB-7;16;hall 7\n")
-    assert _rows(graph_driver, "MATCH (e:Equipment) RETURN e.name") == [["GB-7"]]
+    assert _rows(
+        graph_driver, "MATCH (e:Entity {type: 'Equipment'}) RETURN e.name"
+    ) == [["GB-7"]]
 
 
 @pytest.mark.integration
@@ -255,8 +286,8 @@ tables:
     load("", mapping, name="machines.xlsx")
     assert _rows(
         graph_driver,
-        "MATCH (a:Equipment)-[:LOCATED_IN]->(b:Room) RETURN a.name, b.name "
-        "ORDER BY a.name",
+        "MATCH (a:Entity {type: 'Equipment'})-[:LOCATED_IN]->(b:Entity {type: 'Room'}) "
+        "RETURN a.name AS a, b.name AS b ORDER BY a",
     ) == [["GB-7", "hall 7"], ["GB-8", "hall 7"], ["P-3", "9"]]
 
 
@@ -323,7 +354,7 @@ def test_a_cell_with_only_a_dash_is_empty(
 ) -> None:
     rows = f"Tag;Pressure;Hall\nP-1;{sign};{sign}\nP-2;16 bar;{sign}\n{sign};;hall 7\n"
     _, report = load(rows, MAPPING.replace("header: 2", "header: 1"))
-    assert _rows(graph_driver, "MATCH (e:Entity) RETURN e.name ORDER BY e.name") == [
+    assert sorted(_rows(graph_driver, "MATCH (e:Entity) RETURN e.name")) == [
         ["P-1"],
         ["P-2"],
     ]
@@ -351,5 +382,6 @@ tables:
     _, report = load("", mapping, name="machines.xlsx")
     assert report.left_out == []
     assert _rows(
-        graph_driver, "MATCH (e:Equipment) RETURN e.name, e.tested_on ORDER BY e.name"
+        graph_driver,
+        "MATCH (e:Entity {type: 'Equipment'}) RETURN e.name, e.tested_on ORDER BY e.name",
     ) == [["GB-7", "2024-01-31"], ["GB-8", "2024-02-01"]]

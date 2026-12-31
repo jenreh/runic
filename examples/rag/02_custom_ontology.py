@@ -88,13 +88,8 @@ def main() -> None:
     print("Custom ontology types:", ontology.entity_types())
     print("Equivalent from_types:", build_ontology_from_types().entity_types())
 
-    settings = RagSettings(falkordb_graph="rag_custom_ontology")
-    driver = create_driver(
-        "falkordb",
-        host=settings.falkordb_host,
-        port=settings.falkordb_port,
-        graph=settings.falkordb_graph,
-    )
+    settings = RagSettings(database={"graph": "rag_custom_ontology"})
+    driver = create_driver("falkordb", **settings.database.connection())
 
     # Hand the custom ontology to the facade: it is used BOTH to bootstrap the
     # schema (subtype labels + indexes) and to constrain extraction.

@@ -1,4 +1,4 @@
-"""Unit tests for :class:`runic.rag.services.retrieval.RetrievalService`.
+"""Unit tests for :class:`runic.rag.retrieval.service.RetrievalService`.
 
 All tests are network-free. Retrievers are recording stubs that return canned
 :class:`RetrievalContext` objects; the reranker is the passthrough
@@ -17,16 +17,14 @@ They assert that:
 from __future__ import annotations
 
 from contextlib import AbstractContextManager
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from pydantic_ai import Agent
 from pydantic_ai.models.test import TestModel
 
-import runic.rag.adapters.synthesis as synthesis_module
-from runic.rag.adapters.reranking import RRFReranker
-from runic.rag.adapters.synthesis import PydanticAISynthesizer
-from runic.rag.domain import (
+import runic.rag.retrieval.synthesis as synthesis_module
+from runic.rag.core.domain import (
     Answer,
     ChunkHit,
     EntityHit,
@@ -34,12 +32,21 @@ from runic.rag.domain import (
     RetrievalContext,
     ScoredKey,
 )
-from runic.rag.services.retrieval import RetrievalService
+from runic.rag.core.exceptions import ConfigError
+from runic.rag.retrieval.reranking import RRFReranker
+from runic.rag.retrieval.service import RetrievalService
+from runic.rag.retrieval.synthesis import PydanticAISynthesizer
 from tests.runic.rag.fakes import FakeEmbedder, FakeReranker
 
 if TYPE_CHECKING:
-    from runic.rag.config import RagSettings
-    from runic.rag.ports import Reranker, Synthesizer, Writer
+    from runic.rag.core.config import RagSettings
+    from runic.rag.core.ports import (
+        Writer,
+    )
+    from runic.rag.retrieval.ports import (
+        Reranker,
+        Synthesizer,
+    )
 
 
 class _StubRetriever:
@@ -69,7 +76,7 @@ class _StubSynthesizer:
 class _StubStore:
     """GraphStore stand-in; the service holds it but never calls it.
 
-    Implements the full :class:`~runic.rag.ports.GraphStore` surface so it
+    Implements the full :class:`~runic.rag.core.ports.GraphStore` surface so it
     satisfies the protocol structurally; every method raises to make any
     accidental use loud.
     """
@@ -151,7 +158,7 @@ def _service(
         retrievers=retrievers,
         reranker=reranker if reranker is not None else FakeReranker(),
         synthesizer=synthesizer if synthesizer is not None else _StubSynthesizer(),
-        embedder=FakeEmbedder(dim=settings.embedding_dim),
+        embedder=FakeEmbedder(dim=settings.embedding.dim),
         settings=settings,
     )
 
@@ -301,3 +308,14 @@ def test_end_to_end_with_test_model_synthesizer(
     assert answer.text == "Grounded answer [chunk:local-c]"
     assert [c.chunk_id for c in answer.citations] == ["local-c"]
     assert answer.context is not None
+
+
+@pytest.mark.parametrize(
+    "option", [{"as_of": "2026-01-01"}, {"include_outdated": True}]
+)
+def test_a_store_without_documents_cannot_leave_one_out(
+    rag_settings: RagSettings, option: dict[str, Any]
+) -> None:
+    service = _service(_retrievers(), rag_settings)
+    with pytest.raises(ConfigError, match="which documents are valid"):
+        service.retrieve("q", mode="local", **option)

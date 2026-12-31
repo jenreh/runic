@@ -61,6 +61,10 @@ jobs:
         if: always()
         run: uv run ruff check .
 
+      - name: Check the import contracts
+        if: always()
+        run: uv run python scripts/lint_imports.py
+
       - name: Run Type check
         if: always()
         run: uv run ty check .
@@ -85,24 +89,22 @@ jobs:
           python-version-file: ".python-version"
 
       - name: Install dependencies
-        run: uv sync --locked --all-extras
+        run: uv sync --locked --all-extras --all-packages
 
       - name: Run tests
         env:
           RUNIC_TEST_BACKENDS: falkordb
         run: uv run pytest --ignore=tests/evals --cov
 
-  runic-rag-docling:
-    name: runic-rag-docling Package Gate
+  installs:
+    name: Install Combinations
     runs-on: ubuntu-latest
-
-    defaults:
-      run:
-        working-directory: packages/runic-rag-docling
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -113,30 +115,16 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version-file: "packages/runic-rag-docling/.python-version"
+          python-version-file: ".python-version"
 
-      # No --all-extras here: 'local' and 'server' are declared as conflicting
-      # extras (see the package's [tool.uv] block) and cannot be installed
-      # together. The default dev group already covers the whole unit suite --
-      # the only docling-dependent test importorskip's it -- so we stay on the
-      # light path instead of pulling docling + torch into CI.
-      - name: Install dependencies
-        run: uv sync
+      - name: Build every distribution
+        run: uv build --all-packages --out-dir dist
 
-      - name: Run tests
-        run: uv run pytest
-
-      - name: Run Ruff Format check
-        if: always()
-        run: uv run ruff format --check .
-
-      - name: Run Ruff Linter check
-        if: always()
-        run: uv run ruff check .
-
-      - name: Run Type check
-        if: always()
-        run: uv run ty check .
+      # The default torch of Linux brings gigabytes of CUDA libraries.
+      - name: Install each combination and try it
+        env:
+          UV_TORCH_BACKEND: cpu
+        run: python scripts/check_installs.py
 
   dependency-review:
     name: Dependency Review
