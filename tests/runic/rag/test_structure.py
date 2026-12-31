@@ -87,7 +87,15 @@ def test_the_public_path_gives_the_same_object(
 def test_the_old_ports_module_still_exports_every_port() -> None:
     from runic.rag import ports
 
-    homes = ("core", "documents", "extraction", "versions", "ingestion", "retrieval")
+    homes = (
+        "communities",
+        "core",
+        "documents",
+        "extraction",
+        "versions",
+        "ingestion",
+        "retrieval",
+    )
     moved = set()
     for home in homes:
         moved.update(importlib.import_module(f"runic.rag.{home}.ports").__all__)

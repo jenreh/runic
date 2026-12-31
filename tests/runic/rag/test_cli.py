@@ -9,6 +9,7 @@ import pytest
 from typer.testing import CliRunner
 
 from runic.rag import cli
+from runic.rag.communities.domain import CommunityBuildReport
 from runic.rag.core.domain import Answer, Citation, DocumentRelation, FailedChunk
 from runic.rag.services import IngestionReport
 
@@ -190,3 +191,31 @@ def test_a_citation_names_the_version(monkeypatch: pytest.MonkeyPatch) -> None:
         "- [c-1] v2.pdf (PS-7, version 2)",
         "- [c-2] note.txt",
     ]
+
+
+@pytest.mark.parametrize(
+    ("options", "calls"),
+    [([], "Model calls: 3"), (["--dry-run"], "Model calls: at most 3")],
+)
+def test_communities_are_built_and_counted(
+    monkeypatch: pytest.MonkeyPatch, options: list[str], calls: str
+) -> None:
+    class Project:
+        def build_communities(self, *, dry_run: bool) -> CommunityBuildReport:
+            return CommunityBuildReport(
+                communities={0: 2, 1: 1},
+                model_calls=3,
+                unconnected=4,
+                failed_chunks=1,
+                failed_summaries=5,
+                dry_run=dry_run,
+            )
+
+    monkeypatch.setattr(cli, "_build", Project)
+    result = CliRunner().invoke(cli.app, ["communities", *options])
+
+    assert result.exit_code == 0
+    assert "Level 0: 2 communities" in result.output
+    assert calls in result.output
+    assert "Entities without a relation: 4" in result.output
+    assert "Communities without a summary: 5" in result.output

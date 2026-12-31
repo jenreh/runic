@@ -27,7 +27,7 @@ rag.query(
     q, *, mode="auto", only=None, as_of=None, include_outdated=False, include_related=False,
     widen=None,
 )
-# mode in {"auto", "local", "hybrid", "chunks", "list"}
+# mode in {"auto", "local", "hybrid", "chunks", "list", "global"}
 ```
 
 `rag.retrieve()` takes the same arguments and returns only the context, without
@@ -189,6 +189,9 @@ chunks and does not ask a model to plan the question.
 | `auto` | `local` or `hybrid` per the heuristic | mixed workloads (the default) | varies |
 | `chunks` | none, only the chunk search | simple questions about the text | cheapest |
 | `list` | all things of the chosen types | complete lists and counts, with an ontology file | several LLM calls |
+| `global` | summaries of [communities](./communities.md) | questions about a whole collection | a build before the questions |
+
+`auto` never chooses `global`, so you pass it yourself.
 
 ### `auto` and `list` with an ontology file
 

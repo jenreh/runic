@@ -22,10 +22,10 @@ Tick a box when the code and its tests are finished. The docs have boxes of thei
 | 5 | Embedding text, metadata, versions, outdated documents | 42 to 44, 55 to 57, 62, 63, 66 to 68, 70, the part of 58 to 60 that `replaces` needs | Done, committed |
 | 6 | Annexes, own relations, suggestions from an ontology | 58 to 61, 64, 65, 69 | Done, committed |
 | 7 | References inside and between documents, widening | 49 to 54, 71 to 73 | Done, committed |
-| 8 | Figures | 45 to 48 | Done, not committed |
-| 9 | The two graphs for a prompt | 74, 75 | Open |
-| 10 | Communities | 77 to 89 | Open |
-| 11 | Evaluation, release of runic, last release of the add-on | success criterion 17 | Open |
+| 8 | Figures | 45 to 48 | Done, committed |
+| 9 | The two graphs for a prompt | 74, 75 | Done, committed |
+| 10 | Communities | 77 to 89 | Done, committed |
+| 11 | Evaluation, release of runic, last release of the add-on | success criterion 17 | Open, needs decisions of the user |
 | 12 | Runewright | in its own repository | Open |
 
 ## Phase 2: port for readers and the Docling adapter
@@ -301,6 +301,25 @@ Each of these was a bug with a test that failed first:
 - [x] The integration tests of `runic.rag` on 2026-12-30: Neo4j (385 passed), Memgraph (385), ArcadeDB (385), RelateDB (386) and AGE (382, 4 skipped)
 - [x] All checks on 2026-12-30: `task test` (6,533 passed, coverage 94%), ruff, ty, the docs build, the audit and the secret scan
 
+## Phases 9 and 10: graphs and communities
+
+- [x] `rag.graphs(context)` with `PromptGraphs`, and success criterion 11 (74, 75)
+- [x] `EntityCommunity`, its two edges, reserved names, templates and exports (76, 89)
+- [x] The setting `communities.enabled`, the extra `communities` and `ConfigError` without them (77)
+- [x] `build_communities()`, `communities --dry-run`, the ports and `LeidenDetector` (78 to 83, 88)
+- [x] New communities become visible together, and outdated or removed documents (84, 85)
+- [x] The mode `global` and `RetrievalContext.communities` (86, 87, 89)
+- [x] Success criterion 13
+- [x] Docs: `communities.md`, `concepts.md`, `api.md`, `configuration.md`, `retrieval.md`, `custom-ports.md`, `upgrading.md`, `README.md`, `spec/docs/` and the diagrams `rag-graph-model.svg`, `rag-modes.svg` and `ports-architecture.svg`
+- [x] Example `08_communities.py`, run on 2026-12-30 with `gemma4:26b-a4b-it-qat` and `bge-m3` in Ollama
+- [x] `task format`, `task lint`, `task test`, and the integration tests of `runic.rag` with FalkorDB, Neo4j, Memgraph, ArcadeDB, AGE and RelateDB
+
+## Phase 11: evaluation and release
+
+- [ ] The comparisons of success criterion 17. They need a collection of public documents, about 20 questions and permission to pay for a cloud model.
+- [ ] Release with `task release:build`. `task release:suggest` named 0.12.0 on 2026-12-30.
+- [ ] Last release of the add-on `runic-rag-docling` (20), see the decisions below.
+
 ## Decisions made during the work
 
 - **Phase 2 keeps the blocks as they are today.** `layout.py` joins neighbouring text of the same section and page into one block that begins with its heading. One block for each paragraph follows in phase 3, together with the chunker that joins them again (12, 23, 26). Otherwise every short paragraph would be a chunk of its own until then.
@@ -390,15 +409,22 @@ Each of these was a bug with a test that failed first:
 - **An argument `describer=` turns the descriptions on**, also without the setting (45).
 - **The adapters share the meaning of the errors of a model** in `adapters/_model_errors.py`.
 - **Runewright is changed only in a git worktree**, because another chat works in its main checkout.
+- **The extra of requirement 77 is `runic-rag[communities]`**, because `runic.rag` is a package of its own since the split of `spec/16`. The setting is a group, `RUNIC_RAG_COMMUNITIES__ENABLED`, like all other settings.
+- **`communities.min_size` is 3 and `max_size` is 10.** Two things with one relation say little. The values are not measured.
+- **A dry run names the largest number of model calls**, because the cache key of a large community holds the summaries of its parts, which a dry run does not have (82).
+- **The summaries are compared in Python.** There are few of them, and then every backend ranks them alike. No vector index of a backend is used for them (86).
+- **A build drops a community whose document or chunk was removed while it ran**, and marks the others as outdated (85).
+- **Each ingestion that writes something marks the communities as outdated**, also one of an unchanged text (85).
+- **The diagrams `ingest.svg` and `ingest-query.svg` stay as they are**, because an ingestion never builds communities. There is no new check in `gaps.py` for them.
+- **`graphs()` shows at most three chunks for each thing**, those of the answer first (74).
 
 ## Todos for later phases
 
-- Phase 10: add one example that ingests a document, completes failed chunks with `extract_missing()` and builds communities.
 - `spec/docs/` was brought up to date after the commit of phase 3 (2026-12-29).
 - Phase 12: Runewright needs the new reserved names, including `elements`, `many_things`, `related_documents`, `document_names`, `referenced_elements`, `referenced_sections` and `own_text`.
 - Phase 12: Runewright needs the grouped settings, e.g. `settings.retrieval.top_k`. A prototype there imports `services.ingestion._embedded`, which is a method now. The ports have new arguments, which are `without` for `ChunkSearch` and `source` for `Writer`.
 - Phase 12: Runewright needs the field `document_relation` in its own checks before it can propose it (65).
-- Phase 11: raise the lower bound `runic-py[graphrag]>=0.11.0` in `packages/runic-rag-docling/pyproject.toml` to the new version of runic before the last release of the add-on.
+- Phase 11: `spec/16` removed `packages/runic-rag-docling`, so its last release (20) can no longer be built from this repository. Version 0.4.1 on PyPI still asks for the removed extra `runic-py[graphrag]`. Decide whether to publish a last version that only points to `runic-docling`, or to yank it.
 
 ## Not checked yet
 
@@ -408,7 +434,8 @@ Each of these was a bug with a test that failed first:
 - The server mode was only tested against a server in the tests, never against a real `docling-serve`.
 - Docling has only converted two small PDF files in this work. Try real manuals before the release.
 - The handling of model errors was only tested with a scripted model, never with a real provider.
-- The functions of `graspologic-native` are not tried yet (80).
+- Communities were built with a real model only for the three pages of the pump station. The quality of the summaries and the cost for a large collection are not measured.
+- A build of a large graph is not measured. It reads all entities and relations into memory.
 - The effect of the title in the embedding is not measured. This belongs to the evaluation in phase 11 (43).
 - Each question reads the title, the version and the relations of all documents, and each ingestion compares them. With 5,000 documents in an embedded FalkorDB, both took about 85 ms on 2026-12-30. With the names in the texts, an ingestion took 0.34 s in the same test, and 3.2 s if the new title is a word that stands in every text. Other databases and larger graphs are not measured.
 - The suggestions from an ontology file were only tested with a scripted model. How often a real model reads such a statement correctly is not known.

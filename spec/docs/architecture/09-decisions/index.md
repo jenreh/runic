@@ -44,7 +44,7 @@ Status follows the code. A decision whose phase is not merged stays Proposed, an
 | [0029](0029-title-and-headings-in-embedding.md) | Embed the title and the chapter path with each chunk | Proposed, on branch |
 | [0030](0030-document-relations-and-versions.md) | Relations between documents and versions | Proposed, on branch |
 | [0031](0031-ontology-only-suggests-document-relations.md) | An ontology only suggests document relations | Proposed, on branch |
-| [0032](0032-communities-as-own-step.md) | Build communities as a separate step with `graspologic-native` | Proposed, not implemented |
+| [0032](0032-communities-as-own-step.md) | Build communities as a separate step with `graspologic-native` | Proposed, on branch |
 | [0033](0033-version-state-in-the-graph.md) | Keep the migration version in the graph | Accepted |
 | [0034](0034-stamp-after-success.md) | Stamp after success, snapshot where possible | Accepted |
 | [0035](0035-backend-differences-behind-protocols.md) | Put backend differences behind driver, dialect and adapter protocols | Accepted |

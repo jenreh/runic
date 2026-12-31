@@ -111,6 +111,7 @@ def _check_names(spec: OntologyFile) -> None:
         *map(_edge_class, spec.usable_relations()),
         *_CONTENT,
         "Mention",
+        "EntityCommunity",
         _BASE,
     ]
     doubled = sorted({name for name in names if names.count(name) > 1})

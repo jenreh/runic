@@ -5,21 +5,24 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from collections.abc import Collection, Mapping, Sequence
+    from collections.abc import Callable, Collection, Mapping, Sequence
 
     from runic.rag.core.domain import (
         Answer,
         ChunkHit,
+        CommunityHit,
         ItemGroup,
         ListedThing,
         QuestionPlan,
         RelationHit,
         RetrievalContext,
+        SmallGraph,
     )
 
 __all__ = [
     "ChunkSearch",
     "ChunkStore",
+    "PromptStore",
     "QuestionReader",
     "ReferenceStore",
     "Reranker",
@@ -230,6 +233,28 @@ class ThingStore(Protocol):
         self, types: Sequence[str], *, without: Collection[str] = ()
     ) -> list[tuple[str, str, str]]:
         """Return (thing, name, value) for the linked things that have a value."""
+        ...
+
+
+@runtime_checkable
+class PromptStore(Protocol):
+    """The reads for the graphs of an answer (see :mod:`runic.rag.graph.prompt`)."""
+
+    def structure_graph(self, ids: Sequence[str]) -> SmallGraph:
+        """Return the structure around the chunks *ids*."""
+        ...
+
+    def thing_graph(
+        self,
+        keys: Sequence[str],
+        relations: Sequence[RelationHit],
+        communities: Sequence[CommunityHit],
+        *,
+        chunks: Sequence[str],
+        sources: Collection[str],
+        parents: Callable[[str], list[str]],
+    ) -> SmallGraph:
+        """Return the things of an answer with their types and supporting chunks."""
         ...
 
 

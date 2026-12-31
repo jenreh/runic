@@ -1,12 +1,13 @@
 """Typer CLI for runic.rag — a thin stub over :class:`~runic.rag.facade.GraphRAG`.
 
-Five commands mirror the facade verbs, and one writes code:
+Six commands mirror the facade verbs, and one writes code:
 
 * ``bootstrap`` — create the entity types and indexes.
 * ``ingest <path> [--source] [--replaces] [--annex-of] [--drops]`` — ingest a document
   from disk, and say what it is for others.
 * ``relate <source> <kind> <target> [--remove]`` — the same without an ingestion.
 * ``extract`` — read the stored chunks that have no entities yet.
+* ``communities [--dry-run]`` — group the entities and summarize each group.
 * ``query <text> [--mode]`` — ask a question and print the cited answer.
 * ``generate <ontology.yaml> <target> [--check]`` — turn an ontology file into a
   package. It needs no database and no settings.
@@ -127,6 +128,29 @@ def extract() -> None:
     _show("Read the missing chunks", _build().extract_missing())
 
 
+@app.command()
+def communities(
+    dry_run: bool = typer.Option(
+        False, "--dry-run", help="Only count the communities and the model calls."
+    ),
+) -> None:
+    """Group the entities of the graph and summarize each group."""
+    report = _build().build_communities(dry_run=dry_run)
+    for level, count in report.communities.items():
+        typer.echo(f"Level {level}: {count} communities")
+    if not report.communities:
+        typer.echo("No communities.")
+    calls = "at most " if dry_run else ""
+    typer.echo(f"Model calls: {calls}{report.model_calls}")
+    typer.echo(f"Entities without a relation: {report.unconnected}")
+    if report.failed_chunks:
+        typer.echo(f"Chunks without entities: {report.failed_chunks}", err=True)
+    if report.failed_summaries:
+        typer.echo(
+            f"Communities without a summary: {report.failed_summaries}", err=True
+        )
+
+
 def _show(done: str, report: IngestionReport) -> None:
     """Print the counts, and fail if a chunk was not read or nothing was written."""
     typer.echo(
@@ -158,7 +182,7 @@ def query(
     mode: str = typer.Option(
         "auto",
         "--mode",
-        help="Retrieval mode: auto, local, hybrid, chunks, or list.",
+        help="Retrieval mode: auto, local, hybrid, chunks, list, or global.",
     ),
 ) -> None:
     """Answer a question grounded in the knowledge graph."""

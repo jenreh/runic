@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1376 1072" width="1376" height="1072" role="img" aria-labelledby="title desc" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2046 1072" width="2046" height="1072" role="img" aria-labelledby="title desc" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
   <title id="title">Ports and adapters of runic.rag</title>
-  <desc id="desc">ingest_document() runs IngestionService with the ports DocumentReader, Chunker, Extractor, Embedder and EntityResolver. query() runs RetrievalService with Retriever, Embedder, Reranker and Synthesizer. Each port has a default adapter. Both services use the GraphStore port, which reaches eight graph databases through runic.ogm and runic.migrate.</desc>
+  <desc id="desc">ingest_document() runs IngestionService with the ports DocumentReader, Chunker, Extractor, Embedder and EntityResolver. query() runs RetrievalService with Retriever, Embedder, Reranker and Synthesizer. build_communities() runs CommunityService with CommunityDetector, CommunitySummarizer and Embedder. Each port has a default adapter. The services use the GraphStore port, which reaches eight graph databases through runic.ogm and runic.migrate.</desc>
   <style>
     @media (prefers-color-scheme: dark) {
       [fill="#ffffff"] { fill: #12151c; }
@@ -14,7 +14,7 @@
     }
   </style>
   <defs><marker id="a1f3550" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f3550"/></marker></defs>
-  <rect width="1376" height="1072" rx="16" fill="#ffffff"/>
+  <rect width="2046" height="1072" rx="16" fill="#ffffff"/>
   <rect x="38" y="30" width="630" height="510" rx="22" fill="#f8fafc" stroke="#c3cad5" stroke-width="1.5"/>
   <text x="68" y="74" font-size="28" fill="#111827" font-weight="700" text-anchor="start">ingest_document()</text>
   <text x="68" y="108" font-size="21" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start">IngestionService</text>
@@ -73,18 +73,42 @@
   <rect x="1004" y="388" width="304" height="60" rx="18" fill="#ffffff" stroke="#b9c1ce" stroke-width="1.5"/>
   <text x="1156" y="425" font-size="18" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">PydanticAISynthesizer</text>
   <path d="M1004 418H960" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)" stroke-dasharray="8 6"/>
+  <rect x="1378" y="30" width="630" height="510" rx="22" fill="#f8fafc" stroke="#c3cad5" stroke-width="1.5"/>
+  <text x="1408" y="74" font-size="28" fill="#111827" font-weight="700" text-anchor="start">build_communities()</text>
+  <text x="1408" y="108" font-size="21" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start">CommunityService</text>
+  <text x="1530" y="143" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">PORT</text>
+  <text x="1832" y="143" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">DEFAULT ADAPTER</text>
+  <rect x="1408" y="160" width="244" height="60" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <text x="1530" y="198" font-size="19" fill="#111827" font-weight="700" text-anchor="middle">CommunityDetector</text>
+  <rect x="1686" y="160" width="292" height="60" rx="18" fill="#ffffff" stroke="#b9c1ce" stroke-width="1.5"/>
+  <text x="1832" y="197" font-size="17" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">LeidenDetector</text>
+  <path d="M1686 190H1654" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)" stroke-dasharray="8 6"/>
+  <rect x="1408" y="236" width="244" height="60" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <text x="1530" y="274" font-size="19" fill="#111827" font-weight="700" text-anchor="middle">CommunitySummarizer</text>
+  <rect x="1686" y="236" width="292" height="60" rx="18" fill="#ffffff" stroke="#b9c1ce" stroke-width="1.5"/>
+  <text x="1832" y="261" font-size="17" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">PydanticAI</text>
+  <text x="1832" y="284" font-size="17" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">CommunitySummarizer</text>
+  <path d="M1686 266H1654" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)" stroke-dasharray="8 6"/>
+  <rect x="1408" y="312" width="244" height="60" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <text x="1530" y="350" font-size="19" fill="#111827" font-weight="700" text-anchor="middle">Embedder</text>
+  <rect x="1686" y="312" width="292" height="60" rx="18" fill="#ffffff" stroke="#b9c1ce" stroke-width="1.5"/>
+  <text x="1832" y="337" font-size="17" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">OpenAIEmbedder</text>
+  <text x="1832" y="360" font-size="17" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">or a local model</text>
+  <path d="M1686 342H1654" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)" stroke-dasharray="8 6"/>
+  <path d="M1693 540V584" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
   <path d="M353 540V584" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
   <path d="M1023 540V584" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
-  <rect x="38" y="586" width="1300" height="80" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
-  <text x="688" y="620" font-size="26" fill="#111827" font-weight="700" text-anchor="middle">GraphStore</text>
-  <text x="688" y="649" font-size="19" fill="#111827" text-anchor="middle">port used by both services</text>
-  <path d="M688 666V710" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
-  <rect x="38" y="712" width="1300" height="80" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
-  <text x="688" y="746" font-size="26" fill="#111827" font-weight="700" text-anchor="middle">runic.ogm + runic.migrate</text>
-  <text x="688" y="775" font-size="19" fill="#111827" text-anchor="middle">sessions, queries and schema</text>
-  <path d="M688 792V836" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
-  <rect x="38" y="838" width="1300" height="204" rx="22" fill="#f8fafc" stroke="#c3cad5" stroke-width="1.5"/>
+  <rect x="38" y="586" width="1970" height="80" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <text x="1023" y="620" font-size="26" fill="#111827" font-weight="700" text-anchor="middle">GraphStore</text>
+  <text x="1023" y="649" font-size="19" fill="#111827" text-anchor="middle">port used by all three services</text>
+  <path d="M1023 666V710" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+  <rect x="38" y="712" width="1970" height="80" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <text x="1023" y="746" font-size="26" fill="#111827" font-weight="700" text-anchor="middle">runic.ogm + runic.migrate</text>
+  <text x="1023" y="775" font-size="19" fill="#111827" text-anchor="middle">sessions, queries and schema</text>
+  <path d="M1023 792V836" fill="none" stroke="#1f3550" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1f3550)"/>
+  <rect x="38" y="838" width="1970" height="204" rx="22" fill="#f8fafc" stroke="#c3cad5" stroke-width="1.5"/>
   <text x="68" y="880" font-size="24" fill="#111827" font-weight="700" text-anchor="start">BACKENDS</text>
+  <g transform="translate(335 0)">
   <rect x="68" y="902" width="298" height="52" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
   <text x="217" y="936" font-size="21" fill="#111827" text-anchor="middle">FalkorDB</text>
   <rect x="382" y="902" width="298" height="52" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
@@ -101,4 +125,5 @@
   <text x="845" y="1000" font-size="21" fill="#111827" text-anchor="middle">Neptune Analytics</text>
   <rect x="1010" y="966" width="298" height="52" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
   <text x="1159" y="1000" font-size="21" fill="#111827" text-anchor="middle">RelateDB</text>
+  </g>
 </svg>

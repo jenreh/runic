@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+from runic.rag.communities.ports import (
+    CommunityDetector,
+    CommunityStore,
+    CommunitySummarizer,
+)
 from runic.rag.core.ports import Embedder, GraphStore, VectorSearcher, Writer
 from runic.rag.documents.ports import (
     BlockSplitter,
@@ -14,6 +19,7 @@ from runic.rag.ingestion.ports import ContentWriter, ExtractionStore
 from runic.rag.retrieval.ports import (
     ChunkSearch,
     ChunkStore,
+    PromptStore,
     QuestionReader,
     ReferenceStore,
     Reranker,
@@ -28,6 +34,9 @@ __all__ = [
     "ChunkSearch",
     "ChunkStore",
     "Chunker",
+    "CommunityDetector",
+    "CommunityStore",
+    "CommunitySummarizer",
     "ContentWriter",
     "DocumentReader",
     "DocumentStore",
@@ -38,6 +47,7 @@ __all__ = [
     "Extractor",
     "FigureDescriber",
     "GraphStore",
+    "PromptStore",
     "QuestionReader",
     "ReferenceStore",
     "Reranker",

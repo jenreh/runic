@@ -19,6 +19,7 @@ __all__ = [
     "Chunk",
     "ChunkHit",
     "Citation",
+    "CommunityHit",
     "DocumentLayout",
     "DocumentName",
     "DocumentRelation",
@@ -29,6 +30,8 @@ __all__ = [
     "Extraction",
     "ExtractionStatus",
     "FailedChunk",
+    "GraphEdge",
+    "GraphNode",
     "ItemGroup",
     "LayoutItem",
     "LayoutRole",
@@ -36,11 +39,13 @@ __all__ = [
     "ListItem",
     "ListedThing",
     "ParsedDocument",
+    "PromptGraphs",
     "QuestionPlan",
     "ReadFact",
     "RelationHit",
     "RetrievalContext",
     "ScoredKey",
+    "SmallGraph",
     "StoredDocument",
     "Subject",
     "ThingPlace",
@@ -510,6 +515,22 @@ class RelationHit(_Frozen):
     documents: list[str] = Field(default_factory=list)
 
 
+class CommunityHit(_Frozen):
+    """A community whose summary fits a question.
+
+    A model wrote ``title`` and ``summary``, so they prove nothing.  ``sources`` holds
+    the documents that the summary uses, and ``outdated`` says that the graph has
+    changed since the communities were built.
+    """
+
+    id: str
+    level: int
+    title: str
+    summary: str
+    sources: list[str] = Field(default_factory=list)
+    outdated: bool = False
+
+
 class RetrievalContext(_Frozen):
     """The assembled evidence for a query: entities, chunks, and relations.
 
@@ -522,6 +543,48 @@ class RetrievalContext(_Frozen):
     chunks: list[ChunkHit] = Field(default_factory=list)
     relations: list[RelationHit] = Field(default_factory=list)
     documents: list[StoredDocument] = Field(default_factory=list)
+    communities: list[CommunityHit] = Field(default_factory=list)
+
+
+# ── The graphs behind an answer ────────────────────────────────────────────
+
+
+class GraphNode(_Frozen):
+    """A node of a small graph.  ``kind`` is its label, e.g. ``Chunk``."""
+
+    id: str
+    kind: str
+    name: str = ""
+    properties: dict[str, Any] = Field(default_factory=dict)
+
+
+class GraphEdge(_Frozen):
+    """An edge of a small graph between the ids of two of its nodes."""
+
+    source: str
+    target: str
+    type: str
+    properties: dict[str, Any] = Field(default_factory=dict)
+
+
+class SmallGraph(_Frozen):
+    """Nodes and edges, ready to draw."""
+
+    nodes: list[GraphNode] = Field(default_factory=list)
+    edges: list[GraphEdge] = Field(default_factory=list)
+
+
+class PromptGraphs(_Frozen):
+    """What stands behind an answer.
+
+    ``structure`` goes from the chunks up to their documents.  ``ontology`` has the
+    things and relations with their types and supporting chunks.  ``missing`` holds
+    the ids of the chunks that are not in the graph any more.
+    """
+
+    structure: SmallGraph = Field(default_factory=SmallGraph)
+    ontology: SmallGraph = Field(default_factory=SmallGraph)
+    missing: list[str] = Field(default_factory=list)
 
 
 class QuestionPlan(_Frozen):

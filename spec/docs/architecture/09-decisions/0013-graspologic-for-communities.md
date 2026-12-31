@@ -10,7 +10,7 @@ sources:
 ## Status
 <!-- section: status -->
 
-Accepted, 2026-06-21. Never implemented. [ADR 0032](0032-communities-as-own-step.md) (Proposed) would replace it.
+Accepted, 2026-06-21. Never implemented. [ADR 0032](0032-communities-as-own-step.md) (Proposed, on a branch) replaces it.
 
 ## Context
 <!-- section: context -->

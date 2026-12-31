@@ -116,6 +116,7 @@ _RUNIC_TYPES = frozenset(
         "ContentSection",
         "ContentElement",
         "ContentPage",
+        "EntityCommunity",
     ]
 )
 _RUNIC_RELATIONS = frozenset(
@@ -131,6 +132,8 @@ _RUNIC_RELATIONS = frozenset(
         "RELATED_DOCUMENT",
         "MENTIONS",
         "RELATES_TO",
+        "HAS_SUBCOMMUNITY",
+        "HAS_COMMUNITY_MEMBER",
     ]
 )
 # The languages that RediSearch, the word index of FalkorDB, has word endings for.

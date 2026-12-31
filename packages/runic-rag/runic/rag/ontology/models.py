@@ -27,6 +27,7 @@ __all__ = [
     "ContentSection",
     "CrossReference",
     "Entity",
+    "EntityCommunity",
     "Event",
     "FactEdge",
     "Location",
@@ -336,6 +337,39 @@ class ContentPage(Node, labels=["ContentPage"], primary_label="ContentPage"):
 
     chunks: list[Chunk] = Relation(
         relationship="HAS_CHUNK", direction="OUTGOING", target="Chunk"
+    )
+
+
+class EntityCommunity(
+    Node, labels=["EntityCommunity"], primary_label="EntityCommunity"
+):
+    """A group of things with many relations, and what a model says about it.
+
+    ``community_id`` is the same for the same things.  A question only reads those
+    that are ``ready``, and ``stale`` says that the graph has changed since the
+    build.  ``chunk_ids`` support the summary, and ``sources`` are the documents
+    that it uses.
+    """
+
+    id: str = Field(primary_key=True, index=True)
+    community_id: str
+    level: int
+    title: str
+    summary: str
+    embedding: Vector | None = None
+    chunk_ids: list[str] | None = None
+    sources: list[str] | None = None
+    build: str | None = None
+    ready: bool = False
+    stale: bool = False
+
+    members: list[Entity] = Relation(
+        relationship="HAS_COMMUNITY_MEMBER", direction="OUTGOING", target="Entity"
+    )
+    subcommunities: list[EntityCommunity] = Relation(
+        relationship="HAS_SUBCOMMUNITY",
+        direction="OUTGOING",
+        target="EntityCommunity",
     )
 
 

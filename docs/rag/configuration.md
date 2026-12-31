@@ -264,6 +264,17 @@ To use the `ParagraphChunker`, pass `chunker=ParagraphChunker(settings)` to `wit
 | `RUNIC_RAG_RETRIEVAL__MAX_FACTS` | Relations for the model | `60` |
 | `RUNIC_RAG_RETRIEVAL__PLAN_QUESTIONS` | Let the model plan each question in the mode `auto` (needs an ontology file) | `true` |
 | `RUNIC_RAG_RETRIEVAL__MAX_LISTED` | Things or documents that the model reads at most for a complete list | `400` |
+| `RUNIC_RAG_RETRIEVAL__TOP_COMMUNITIES` | Communities for the model in the mode `global` | `10` |
+
+### Communities
+
+See [Communities and graphs](./communities.md).
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `RUNIC_RAG_COMMUNITIES__ENABLED` | Allow `build_communities()` and the mode `global` | `false` |
+| `RUNIC_RAG_COMMUNITIES__MAX_SIZE` | A community with more entities is split | `10` |
+| `RUNIC_RAG_COMMUNITIES__MIN_SIZE` | A smaller community gets no summary | `3` |
 
 The budget caps span the whole run — ingestion *and* the query path (extraction, high-level keyword extraction, synthesis) draw from the same `limits.max_llm_calls` / `limits.max_tokens` budget. If it is used up while the model reads the chunks, the remaining chunks [count as failed](./ingestion.md#if-the-model-fails). Every other call raises `BudgetExceededError`.
 
@@ -408,7 +419,7 @@ There is one gotcha to fix in the generated baseline. `SchemaManager.sync_schema
 
 ## CLI
 
-`python -m runic.rag` is a thin wrapper over the facade verbs. It reads settings from the environment (including a local `.env`), wires the default adapter stack via `GraphRAG.with_defaults(settings=load_settings())`, and forwards to `bootstrap_schema()`, `ingest_document()`, `extract_missing()`, and `query()`.
+`python -m runic.rag` is a thin wrapper over the facade verbs. It reads settings from the environment (including a local `.env`), wires the default adapter stack via `GraphRAG.with_defaults(settings=load_settings())`, and forwards to `bootstrap_schema()`, `ingest_document()`, `extract_missing()`, `build_communities()`, and `query()`.
 
 ```bash
 python -m runic.rag bootstrap
@@ -420,6 +431,10 @@ python -m runic.rag ingest docs/whitepaper.pdf
 python -m runic.rag extract
 # Read the missing chunks: 2 chunks, 5 entities, 3 relations, 6 mentions.
 
+python -m runic.rag communities --dry-run
+# Level 0: 4 communities
+# Model calls: at most 4
+
 python -m runic.rag query "Who founded the company and when?" --mode hybrid
 # <synthesized answer text>
 #
@@ -427,7 +442,7 @@ python -m runic.rag query "Who founded the company and when?" --mode hybrid
 # - [chunk-3] docs/whitepaper.pdf
 ```
 
-`ingest` reads all [file types](./docling.md#file-types) of `ingest_document()`. `--mode` is one of `auto` (default), `local`, `hybrid`, `chunks`, or `list` — any other value raises `ValueError`.
+`ingest` reads all [file types](./docling.md#file-types) of `ingest_document()`. `--mode` is one of `auto` (default), `local`, `hybrid`, `chunks`, `list`, or `global` — any other value raises `ValueError`.
 
 `extract` reads the chunks in the graph that have no entities yet, see [If the model fails](./ingestion.md#if-the-model-fails). It does not need the files.
 

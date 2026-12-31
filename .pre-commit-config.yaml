@@ -32,7 +32,7 @@ repos:
         args: ["--fix=lf"]
       - id: name-tests-test
         args: ["--pytest-test-first"]
-        exclude: '^(tests/evals/|tests/_backends\.py|tests/runic/ogm/catalog_cases\.py|tests/runic/ogm/catalog_statements\.py|tests/runic/ogm/catalog_models\.py|tests/runic/ogm/unit/mock_helpers\.py|tests/runic/rag/fakes\.py|tests/runic/rag/pdf_files\.py|tests/runic/rag/settings_helpers\.py|tests/runic/migrate/adapters/relatedb_fakes\.py)'
+        exclude: '^(tests/evals/|tests/_backends\.py|tests/runic/ogm/catalog_cases\.py|tests/runic/ogm/catalog_statements\.py|tests/runic/ogm/catalog_models\.py|tests/runic/ogm/unit/mock_helpers\.py|tests/runic/rag/fakes\.py|tests/runic/rag/graph_fixtures\.py|tests/runic/rag/pdf_files\.py|tests/runic/rag/settings_helpers\.py|tests/runic/migrate/adapters/relatedb_fakes\.py)'
   - repo: https://github.com/betterleaks/betterleaks
     rev: bc75d2b1c15aa90276023ec7fd4c61ef5853af76 # frozen: v2.0.3
     hooks:

@@ -9,6 +9,7 @@ from runic.rag.core.domain import Widen
 
 __all__ = [
     "ChunkingSettings",
+    "CommunitySettings",
     "ExtractionSettings",
     "FigureSettings",
     "LimitSettings",
@@ -26,6 +27,19 @@ class ChunkingSettings(SettingsSection):
     # Only the ParagraphChunker uses the overlap.
     size: int = 1200
     overlap: int = 200
+
+
+class CommunitySettings(SettingsSection):
+    """Groups of things with summaries, for questions about a whole collection."""
+
+    model_config = section_config("COMMUNITIES")
+
+    # True → build_communities() and the mode "global" work.
+    enabled: bool = False
+    # A community with more things is split into smaller ones.
+    max_size: int = Field(default=10, ge=2)
+    # A smaller community gets no summary.
+    min_size: int = Field(default=3, ge=2)
 
 
 class ExtractionSettings(SettingsSection):
@@ -83,6 +97,8 @@ class RetrievalSettings(SettingsSection):
 
     max_hops: int = 2
     top_k: int = 10
+    # Communities given to the model in the mode ``global``.
+    top_communities: int = Field(default=10, ge=1)
     # Chunks given to the model.  In the tests with three document sets, 20 chunks held
     # the answer of 169 of 181 questions, and 10 of 139.
     top_chunks: int = Field(default=20, ge=1)

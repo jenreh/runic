@@ -75,6 +75,8 @@ _HIGHLEVEL = "highlevel"
 # The modes in which a model plans the question, if an ontology file is used.
 _AUTO = "auto"
 _LIST = "list"
+# Searches the summaries of communities in place of the chunks.
+_GLOBAL = "global"
 
 # Hybrid breadth: every strategy whose context feeds the RRF fusion step.
 _HYBRID_RETRIEVERS: tuple[str, ...] = (_VECTOR, _FULLTEXT, _HIGHLEVEL)
@@ -101,6 +103,8 @@ class RetrievalService:
             the chunks of the found entities are used.
         lists: Plans questions and answers those for a complete list or a count.
             It needs an ontology file.
+        communities: Searches the summaries of communities for the mode ``global``.
+            Without it this mode raises a :class:`ConfigError`.
     """
 
     def __init__(
@@ -114,9 +118,11 @@ class RetrievalService:
         settings: RagSettings,
         chunk_search: ChunkSearch | None = None,
         lists: ListService | None = None,
+        communities: Callable[[str, Scope], RetrievalContext] | None = None,
     ) -> None:
         self._store = store
         self._lists = lists
+        self._communities = communities
         self._chunk_search = chunk_search
         self._retrievers = dict(retrievers)
         self._reranker = reranker
@@ -141,6 +147,7 @@ class RetrievalService:
         See :meth:`retrieve` for the arguments.
         """
         step = self._step(widen)
+        _check_global(mode, only, as_of, include_outdated, include_related)
         scope = self._scope(only, as_of, include_outdated, include_related)
         plan = self._plan(q, mode, scope)
         if self._lists is not None and plan is not None and plan.kind != "fact":
@@ -181,6 +188,7 @@ class RetrievalService:
         *widen* takes the place of the setting with this name.
         """
         step = self._step(widen)
+        _check_global(mode, only, as_of, include_outdated, include_related)
         scope = self._scope(only, as_of, include_outdated, include_related)
         return self._retrieve(q, mode, scope, self._plan(q, mode, scope), step)
 
@@ -240,6 +248,8 @@ class RetrievalService:
             raise ValueError("A filter needs the chunk search, which is not wired")
 
         self._model_check.run()
+        if mode == _GLOBAL:
+            return self._global(q, scope)
         if scope.is_filtered:
             contexts = []
         elif self._lists is not None and plan is not None:
@@ -262,6 +272,14 @@ class RetrievalService:
             len(fused.relations),
         )
         return scope.with_documents(fused)
+
+    def _global(self, q: str, scope: Scope) -> RetrievalContext:
+        if self._communities is None:
+            raise ConfigError(
+                "The mode 'global' needs communities. Set "
+                "RUNIC_RAG_COMMUNITIES__ENABLED=true and build them."
+            )
+        return scope.with_documents(self._communities(q, scope))
 
     # ── Chunks and what the graph knows about them ───────────────────────────
 
@@ -407,9 +425,26 @@ class RetrievalService:
         "hybrid": _plan_hybrid,
         "chunks": _plan_chunks,
         _AUTO: _plan_auto,
+        _GLOBAL: _plan_chunks,
         # Without a list in the graph the chunks answer the question.
         _LIST: _plan_chunks,
     }
+
+
+def _check_global(
+    mode: str,
+    only: Mapping[str, Any] | None,
+    as_of: date | str | None,
+    include_outdated: bool,
+    include_related: bool | Collection[str],
+) -> None:
+    """A summary can mix documents, so the mode ``global`` cannot choose some."""
+    chooses = only is not None or as_of is not None
+    if mode == _GLOBAL and (chooses or include_outdated or include_related):
+        raise ValueError(
+            "The mode 'global' cannot be used with only=, as_of=, include_outdated "
+            "or include_related, because a summary can mix documents."
+        )
 
 
 def _alternate[T](one: Iterable[T], other: Iterable[T]) -> list[T]:

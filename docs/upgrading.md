@@ -370,6 +370,17 @@ labels and relations in the graph do not change, because they already used this 
 - Run `python -m runic.rag generate` again for a generated package, because `--check`
   reports it as outdated.
 
+## After 0.11.0: communities and the graphs of an answer
+
+New, and you do not have to do anything:
+
+- `rag.graphs(context)` returns the [graphs behind an answer](./rag/communities.md#show-what-stands-behind-an-answer).
+- [Communities](./rag/communities.md) and the mode `global` are off by default. Turn them
+  on with `RUNIC_RAG_COMMUNITIES__ENABLED=true`, install `runic-rag[communities]`, run
+  `bootstrap` again and then `communities`.
+- `EntityCommunity` cannot be the name of a type in an ontology file, and
+  `HAS_SUBCOMMUNITY` and `HAS_COMMUNITY_MEMBER` cannot be names of relations.
+
 ## After 0.11.0: document text is marked as data
 
 The prompts that read documents put the chunk, its section headings and the names

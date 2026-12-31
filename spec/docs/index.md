@@ -59,7 +59,7 @@ These pages were derived from the files in `spec/` and checked against the code.
 | `07-multi-backend-schema-implementation-plan.md` | Index adapters for several backends, implemented | [Portability](architecture/08-backend-portability.md), [0035](architecture/09-decisions/0035-backend-differences-behind-protocols.md) |
 | `08-test-suite-refactor-implementation-plan.md` | Implemented | [Testing](development/testing.md) |
 | `09-schema-inspection-implementation-plan.md` | Implemented for FalkorDB, Neo4j, Memgraph and RelateDB | [Risks](architecture/11-risks.md) |
-| `10-rag-concept.md` | RAG concept and decisions; core phases implemented, community and temporal parts not | [Decisions](architecture/09-decisions/index.md) |
+| `10-rag-concept.md` | RAG concept and decisions; core phases implemented, communities on a branch, temporal parts not | [Decisions](architecture/09-decisions/index.md) |
 | `11-rag-docs-plan.md` | Plan for the RAG user pages, partly outdated | No page |
 | `12-rag-docling-concept.md` | Superseded by [0026](architecture/09-decisions/0026-docling-behind-document-reader.md) | No page |
 | `13-relatedb-backend-prompt.md` | RelateDB backend, implemented | [Portability](architecture/08-backend-portability.md), [adding a backend](development/adding-a-backend.md) |

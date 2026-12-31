@@ -9,6 +9,15 @@ needed to extend or test the pipeline.
 
 from __future__ import annotations
 
+from runic.rag.communities.domain import (
+    Cluster,
+    CommunityBuildReport,
+    CommunityFacts,
+    CommunitySummary,
+)
+from runic.rag.communities.leiden import LeidenDetector
+from runic.rag.communities.ports import CommunityDetector, CommunitySummarizer
+from runic.rag.communities.summaries import PydanticAICommunitySummarizer
 from runic.rag.documents.chunking import BlockChunker, ParagraphChunker
 from runic.rag.documents.figures import PydanticAIFigureDescriber
 from runic.rag.extraction.extractor import PydanticAIExtractor
@@ -32,6 +41,7 @@ from runic.rag.core.domain import (
     Chunk,
     ChunkHit,
     Citation,
+    CommunityHit,
     DocumentLayout,
     DocumentName,
     DocumentRelation,
@@ -40,15 +50,19 @@ from runic.rag.core.domain import (
     ExtractedRelation,
     Extraction,
     FailedChunk,
+    GraphEdge,
+    GraphNode,
     LayoutItem,
     LeftOut,
     ListItem,
     ParsedDocument,
+    PromptGraphs,
     QuestionPlan,
     ReadFact,
     RelationHit,
     RetrievalContext,
     ScoredKey,
+    SmallGraph,
     StoredDocument,
     Subject,
 )
@@ -69,6 +83,7 @@ from runic.rag.ontology.models import (
     ContentPage,
     ContentSection,
     Entity,
+    EntityCommunity,
     Event,
     FactEdge,
     Location,
@@ -133,6 +148,21 @@ __all__ = [  # noqa: RUF022
     "ScoredKey",
     "StoredDocument",
     "Subject",
+    # Communities and the graphs of an answer
+    "Cluster",
+    "CommunityBuildReport",
+    "CommunityDetector",
+    "CommunityFacts",
+    "CommunityHit",
+    "CommunitySummarizer",
+    "CommunitySummary",
+    "EntityCommunity",
+    "GraphEdge",
+    "GraphNode",
+    "LeidenDetector",
+    "PromptGraphs",
+    "PydanticAICommunitySummarizer",
+    "SmallGraph",
     # Exceptions
     "BudgetExceededError",
     "ConfigError",

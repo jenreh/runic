@@ -167,7 +167,6 @@ A short, honest contrast:
 :::
 
 ::: info
-Corpus-level / global search — clustering the graph into communities and
-summarising whole themes — is an optional extension that is **not yet shipped**;
-today's modes are `local`, `hybrid`, `auto`, `chunks`, and `list`.
+Questions about a whole collection use the mode `global`. It searches summaries of
+[communities](./communities.md), which you turn on and build yourself.
 :::

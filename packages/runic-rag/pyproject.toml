@@ -26,6 +26,9 @@ dependencies = [
 
 [project.optional-dependencies]
 tables = ["openpyxl>=3.1"]
+communities = [
+    "graspologic-native>=1.2.5",
+]
 
 [project.urls]
 Homepage = "https://runic.rehpoehler.de"

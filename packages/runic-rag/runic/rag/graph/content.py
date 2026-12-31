@@ -260,6 +260,12 @@ class ContentWrites(ValueWrites):
                 "AND size(coalesce(r.corrections, [])) = 0 DELETE r",
                 {"keys": list(some)},
             )
+        # A summary that used the document still holds its content.
+        run(
+            "MATCH (c:EntityCommunity) WHERE $source IN c.sources DETACH DELETE c",
+            params,
+        )
+        run("MATCH (c:EntityCommunity) SET c.stale = true", {})
         for label in _DOCUMENT_LABELS:
             run(f"MATCH (n:{label} {{source: $source}}) DETACH DELETE n", params)
         for some in batched(keys, _BATCH, strict=False):

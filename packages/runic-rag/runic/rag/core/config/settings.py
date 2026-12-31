@@ -20,6 +20,7 @@ from runic.rag.core.config.models import (
 )
 from runic.rag.core.config.pipeline import (
     ChunkingSettings,
+    CommunitySettings,
     ExtractionSettings,
     FigureSettings,
     LimitSettings,
@@ -76,6 +77,7 @@ class RagSettings(BaseConfig):
     resolution: ResolutionSettings = Field(default_factory=ResolutionSettings)
     limits: LimitSettings = Field(default_factory=LimitSettings)
     retrieval: RetrievalSettings = Field(default_factory=RetrievalSettings)
+    communities: CommunitySettings = Field(default_factory=CommunitySettings)
 
     def __init__(self, **values: Any) -> None:
         """Refuse old names before they would be ignored."""

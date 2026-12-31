@@ -77,6 +77,7 @@ Run any of them with `uv run python examples/rag/<file>`.
 | 5 | [`05_hybrid_retrieval.py`](05_hybrid_retrieval.py) | Contrast the retrieval modes (`local` vs `hybrid` vs `auto`) on the same graph and question. |
 | 6 | [`06_evaluation.py`](06_evaluation.py) | Score answer + retrieval quality with [deepeval](https://github.com/confident-ai/deepeval) (faithfulness, answer relevancy, contextual recall) over a small golden set. |
 | 7 | [`07_ontology_file.py`](07_ontology_file.py) | Describe the domain in an ontology file: typed relations, a table that is read without a model, complete lists, and corrections by hand. The data in [`pump_station/`](pump_station) is invented. |
+| 8 | [`08_communities.py`](08_communities.py) | Ingest a document, complete failed chunks, build communities, ask a `global` question and show the graphs behind the answer. |
 
 [`examples/appkit-rag`](../appkit-rag) is a project of its own: an appkit application that a
 YAML file configures, with Claude Sonnet 5.6 and the embeddings of OpenAI.

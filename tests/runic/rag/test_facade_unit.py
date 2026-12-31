@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -44,3 +45,37 @@ def test_the_facade_passes_the_reader_on(
 
     with pytest.raises(ReadingError):
         rag.ingest_document(page)
+
+
+def test_with_defaults_takes_a_detector_and_a_summarizer(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    class Detector:
+        def detect(self, edges: Any, *, max_size: int) -> list[Any]:  # noqa: ARG002
+            return []
+
+    class Summarizer:
+        fingerprint = "mine|1"
+
+        def summarize(self, facts: Any) -> Any:  # noqa: ARG002
+            return None
+
+    given: dict[str, Any] = {}
+    init = GraphRAG.__init__
+
+    def record(self: GraphRAG, *args: Any, **kwargs: Any) -> None:
+        given.update(kwargs)
+        init(self, *args, **kwargs)
+
+    monkeypatch.setattr(GraphRAG, "__init__", record)
+    detector, summarizer = Detector(), Summarizer()
+
+    GraphRAG.with_defaults(
+        object(),
+        settings=RagSettings(cache_dir=str(tmp_path)),
+        detector=detector,
+        summarizer=summarizer,
+    )
+
+    assert given["detector"] is detector
+    assert given["summarizer"] is summarizer

@@ -19,6 +19,15 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from runic.rag.communities.leiden import LeidenDetector
+from runic.rag.communities.ports import (
+    CommunityDetector,
+    CommunityStore,
+    CommunitySummarizer,
+)
+from runic.rag.communities.search import CommunitySearch
+from runic.rag.communities.service import CommunityService
+from runic.rag.communities.summaries import PydanticAICommunitySummarizer
 from runic.rag.core.concurrency import BudgetGuard
 from runic.rag.core.config import RagSettings, load_settings
 from runic.rag.core.exceptions import ConfigError
@@ -37,11 +46,13 @@ from runic.rag.ontology.ontology import Ontology
 from runic.rag.retrieval.lists import ListService
 from runic.rag.retrieval.ports import (
     ChunkSearch,
+    PromptStore,
     QuestionReader,
     Reranker,
     Retriever,
     Synthesizer,
 )
+from runic.rag.retrieval.prompt_graphs import prompt_graphs
 from runic.rag.retrieval.service import RetrievalService
 from runic.rag.versions.metadata import metadata_fields
 from runic.rag.versions.service import DocumentService
@@ -50,10 +61,12 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Iterable, Mapping
     from datetime import date
 
+    from runic.rag.communities.domain import CommunityBuildReport
     from runic.rag.core.domain import (
         Answer,
         DocumentRelation,
         ParsedDocument,
+        PromptGraphs,
         RetrievalContext,
         StoredDocument,
         Subject,
@@ -108,6 +121,9 @@ class GraphRAG:
         ontology file.
     describer:
         Describes the pictures of a document. Without one no picture is read.
+    detector, summarizer:
+        Find and summarize communities. They are only used with the setting
+        ``communities.enabled``.
     """
 
     def __init__(
@@ -129,6 +145,8 @@ class GraphRAG:
         questions: QuestionReader | None = None,
         reader: DocumentReader | None = None,
         describer: FigureDescriber | None = None,
+        detector: CommunityDetector | None = None,
+        summarizer: CommunitySummarizer | None = None,
     ) -> None:
         self._settings = settings
         self._ontology = ontology
@@ -153,6 +171,17 @@ class GraphRAG:
             if spec is not None
             else None
         )
+        self._communities: CommunityService | None = None
+        search: CommunitySearch | None = None
+        if settings.communities.enabled and isinstance(self._store, CommunityStore):
+            search = CommunitySearch(self._store, embedder, settings)
+            self._communities = CommunityService(
+                self._store,
+                detector or LeidenDetector(),
+                summarizer or PydanticAICommunitySummarizer(settings, budget=budget),
+                self._ingestion.embed_texts,
+                settings,
+            )
         self._retrieval = RetrievalService(
             store=self._store,
             retrievers=retrievers,
@@ -164,6 +193,7 @@ class GraphRAG:
             lists=ListService(self._store, questions, spec, chunk_search, settings)
             if spec is not None and questions is not None
             else None,
+            communities=search.retrieve if search else None,
         )
 
     # ── Construction ──────────────────────────────────────────────────────────
@@ -210,6 +240,8 @@ class GraphRAG:
         questions: QuestionReader | None = None,
         reader: DocumentReader | None = None,
         describer: FigureDescriber | None = None,
+        detector: CommunityDetector | None = None,
+        summarizer: CommunitySummarizer | None = None,
     ) -> GraphRAG:
         """Build a fully-wired :class:`GraphRAG` with the production adapters.
 
@@ -220,8 +252,8 @@ class GraphRAG:
         ``settings.embedding.provider``, the two-stage resolver, the four retrievers (vector, fulltext,
         local, high-level), the RRF reranker, and the pydantic-ai synthesizer.
 
-        *chunker*, *extractor*, *embedder*, *synthesizer*, *questions* and *reader*
-        replace the default adapter of that name. Without the argument, an object that the
+        *chunker*, *extractor*, *embedder*, *synthesizer*, *questions*, *reader*,
+        *detector* and *summarizer* replace the default adapter of that name. Without the argument, an object that the
         application has registered for the port is used, e.g. with
         ``service_registry().register_as(Embedder, mine)`` of appkit-commons. With an ontology file the defaults
         are the extractor for the types of the file and a model that plans the
@@ -297,6 +329,8 @@ class GraphRAG:
             subject_of=subject_of,
             questions=questions
             or (OntologyQuestions(settings, spec, budget=budget) if spec else None),
+            detector=detector or injected(CommunityDetector),
+            summarizer=summarizer or injected(CommunitySummarizer),
             chunk_search=ChunkRetriever(
                 store,
                 embedder,
@@ -350,13 +384,14 @@ class GraphRAG:
 
         See :meth:`ingest_document` for the other arguments.
         """
-        return self._ingestion.ingest(
+        report = self._ingestion.ingest(
             text,
             source=source,
             metadata=metadata,
             relations=relations,
             replaces=replaces,
         )
+        return self._changed(report)
 
     def ingest_document(
         self,
@@ -385,7 +420,7 @@ class GraphRAG:
         version stays in the graph, and questions leave it out from then on. A changed
         file with the same source deletes the old text instead.
         """
-        return self._ingestion.ingest_document(
+        report = self._ingestion.ingest_document(
             path,
             source=source,
             subject=subject,
@@ -393,6 +428,7 @@ class GraphRAG:
             relations=relations,
             replaces=replaces,
         )
+        return self._changed(report)
 
     def ingest_parsed(
         self,
@@ -407,9 +443,10 @@ class GraphRAG:
         Its metadata belongs into ``document.metadata``. See :meth:`ingest_document` for
         the other arguments.
         """
-        return self._ingestion.ingest_parsed(
+        report = self._ingestion.ingest_parsed(
             document, subject=subject, relations=relations, replaces=replaces
         )
+        return self._changed(report)
 
     def ingest_rows(
         self,
@@ -433,9 +470,10 @@ class GraphRAG:
         tables = [table for table in load_tables(mapping, spec) if table.file == name]
         if not tables:
             raise ConfigError(f"{mapping} has no table for the file {name}")
-        return self._ingestion.ingest_table(
+        report = self._ingestion.ingest_table(
             path, tables, metadata=metadata, relations=relations, replaces=replaces
         )
+        return self._changed(report)
 
     def extract_missing(self) -> IngestionReport:
         """Read the stored chunks that have no entities yet; return the report.
@@ -444,11 +482,55 @@ class GraphRAG:
         extraction turned off. The files are not needed. With corrections by hand,
         call :meth:`apply_corrections` afterwards.
         """
-        return self._ingestion.extract_missing()
+        return self._changed(self._ingestion.extract_missing())
+
+    def build_communities(self, *, dry_run: bool = False) -> CommunityBuildReport:
+        """Group the things of the graph and let the model summarize each group.
+
+        It reads only the graph and can run at any time, e.g. every night. Unchanged
+        communities come from the cache, so they cost nothing again. With *dry_run*
+        no model is asked. It needs ``communities.enabled``.
+        """
+        if self._communities is None:
+            raise ConfigError(
+                "Communities are turned off. Set RUNIC_RAG_COMMUNITIES__ENABLED=true."
+            )
+        return self._communities.build(dry_run=dry_run)
+
+    def graphs(self, context: RetrievalContext) -> PromptGraphs:
+        """Return the structure graph and the thing graph behind *context*.
+
+        *context* can be stored and passed later.  Chunks that were replaced since
+        then are named in ``missing``.
+        """
+        if not isinstance(self._store, PromptStore):
+            raise ConfigError("This store cannot show the graphs of an answer.")
+        return prompt_graphs(self._store, context, self._ontology.spec)
+
+    def _changed(self, report: IngestionReport) -> IngestionReport:
+        """Let the communities follow an ingestion.
+
+        A document without text is removed, and then *report* has written nothing.
+        """
+        self._forget_removed_documents()
+        if report.chunks or report.entities or report.relations:
+            self._mark_communities_outdated()
+        return report
+
+    def _forget_removed_documents(self) -> None:
+        """Delete what a build has written while a document was being removed."""
+        if isinstance(self._store, CommunityStore):
+            self._store.forget_removed_documents()
+
+    def _mark_communities_outdated(self) -> None:
+        if isinstance(self._store, CommunityStore):
+            self._store.mark_communities_outdated()
 
     def remove_document(self, source: str) -> int:
         """Remove a document and what only it supports; return its chunk count."""
-        return self._ingestion.remove_document(source)
+        removed = self._ingestion.remove_document(source)
+        self._forget_removed_documents()
+        return removed
 
     def apply_corrections(self, path: str | Path) -> CorrectionReport:
         """Apply the corrections by hand from the file at *path*.
@@ -460,6 +542,7 @@ class GraphRAG:
             raise ConfigError("Corrections need an ontology file.")
         report = self._corrections.apply(load_corrections(path))
         self._documents.find_again()
+        self._mark_communities_outdated()
         return report
 
     def find_gaps(self) -> dict[str, int]:
@@ -553,11 +636,16 @@ class GraphRAG:
         *source* must be in the graph. *target* can arrive later, and then this returns
         False.
         """
-        return self._documents.relate(source, kind, target)
+        found = self._documents.relate(source, kind, target)
+        self._mark_communities_outdated()
+        return found
 
     def unrelate_documents(self, source: str, kind: str, target: str) -> bool:
         """Take a relation between two documents back, or reject a suggestion.
 
         It stays away until somebody states it again. Returns False if there was none.
         """
-        return self._documents.unrelate(source, kind, target)
+        changed = self._documents.unrelate(source, kind, target)
+        if changed:
+            self._mark_communities_outdated()
+        return changed

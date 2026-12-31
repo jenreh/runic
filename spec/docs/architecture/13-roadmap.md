@@ -8,7 +8,7 @@ sources:
 # Roadmap: automatic document structure
 
 > [!IMPORTANT]
-> Phases 1 to 8 are on the branch but not released. Phases 9 to 12 are planned and **do not exist in the code**. The plan file holds the current state.
+> Phases 1 to 10 are on the branch but not released. The evaluation and release of phase 11 and all of phase 12 are open. The plan file holds the current state.
 
 The concept was approved on 2026-12-29 (`spec/14-rag-document-structure-concept.md`). The goal is that the graph holds what the author wrote: sections, paragraphs, tables, figures and the relations between documents.
 
@@ -24,14 +24,14 @@ The concept was approved on 2026-12-29 (`spec/14-rag-document-structure-concept.
 | 6 | Annexes and document relations | Committed, not released |
 | 7 | References inside and between documents, widening a hit | Committed, not released |
 | 8 | Figures and their descriptions | On the branch, not released |
-| 9 | Graphs for the prompt | Open |
-| 10 | Communities and a `global` retrieval mode | Open |
+| 9 | Graphs for the prompt | On the branch, not released |
+| 10 | Communities and a `global` retrieval mode | On the branch, not released |
 | 11 | Evaluation and release, removal of the add-on package | Open |
 | 12 | Changes in the Runewright application | Open |
 
 ## Target graph model
 
-The committed content layer has documents, sections, elements, pages and chunks, with their reading order. Edges lead from a document to its older version, its contract or another related document, and from a chunk to the part that its text refers to. Communities are still planned and marked so:
+The committed content layer has documents, sections, elements, pages and chunks, with their reading order. Edges lead from a document to its older version, its contract or another related document, and from a chunk to the part that its text refers to. Communities exist only after `build_communities()`:
 
 ```text
 ContentDocument -HAS_SECTION-> ContentSection -HAS_SECTION-> ContentSection
@@ -44,8 +44,8 @@ ContentElement -NEXT_ELEMENT->  ContentElement
 Chunk          -NEXT_CHUNK->    Chunk
 Chunk          -CROSS_REFERENCES {quote}-> ContentSection or ContentElement
 ContentDocument -RELATED_DOCUMENT {kind}-> ContentDocument   (kind: replaces, annex_of, amends, drops, references or an own one)
-EntityCommunity -HAS_SUBCOMMUNITY->    EntityCommunity   (planned)
-EntityCommunity -HAS_COMMUNITY_MEMBER-> Entity   (planned)
+EntityCommunity -HAS_SUBCOMMUNITY->    EntityCommunity
+EntityCommunity -HAS_COMMUNITY_MEMBER-> Entity
 ```
 
 The decisions behind these items are [0027](09-decisions/0027-elements-as-nodes.md) to [0032](09-decisions/0032-communities-as-own-step.md).

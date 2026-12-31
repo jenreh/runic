@@ -133,6 +133,11 @@ class PydanticAISynthesizer:
             sections.append(relations)
             sections.append("")
 
+        communities = PydanticAISynthesizer._render_communities(context)
+        if communities:
+            sections.append(communities)
+            sections.append("")
+
         chunks = PydanticAISynthesizer._render_chunks(context)
         sections.append(chunks if chunks else _NO_CONTEXT)
         sections.append(_CONTEXT_CLOSE)
@@ -159,6 +164,22 @@ class PydanticAISynthesizer:
             if d.links
         ]
         return "\n".join(["Documents:", *lines]) if lines else ""
+
+    @staticmethod
+    def _render_communities(context: RetrievalContext) -> str:
+        if not context.communities:
+            return ""
+        outdated = any(hit.outdated for hit in context.communities)
+        note = " They are older than the newest documents." if outdated else ""
+        lines = [
+            "Summaries of groups of related things, written by a model. Cite the "
+            f"chunks, never a summary.{note}"
+        ]
+        lines += [
+            PydanticAISynthesizer._neutralise(f"- {hit.title}: {hit.summary}")
+            for hit in context.communities
+        ]
+        return "\n".join(lines)
 
     @staticmethod
     def _render_entities(context: RetrievalContext) -> str:

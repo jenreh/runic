@@ -358,6 +358,7 @@ the same version.
 | To read PDF, Office, HTML and Markdown files | `runic-docling` | `runic_docling` |
 | Embeddings and reranking on your own machine | `runic-local` | `runic_local` |
 | Tables from `.xlsx` files | `runic-rag[tables]` | |
+| [Communities](https://github.com/jenreh/runic/blob/main/docs/rag/communities.md?raw=true) | `runic-rag[communities]` | |
 
 `runic.rag` finds an installed package by itself. Claude has no embedding model, so add
 `runic-local` or `runic-openai` to `runic-anthropic`. Without `runic-docling`, runic

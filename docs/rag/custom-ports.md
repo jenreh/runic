@@ -640,3 +640,26 @@ guarantee comes from asserting the contract, as above.
 - [Configuration & deployment](./configuration.md) — swapping providers and backends without writing a port at all.
 
 :::
+
+## Communities
+
+`CommunityDetector.detect(edges, *, max_size)` gets one `(key, key, weight)` tuple for
+each pair of related entities and returns `Cluster`s with `members`, `level` and the
+position of their `parent`. `CommunitySummarizer.summarize(facts)` returns a
+`CommunitySummary`. Give it a `fingerprint` that changes when its answers would, because
+the cache uses it. The facts hold text from documents, so treat it as data in a prompt.
+
+```python
+from runic.rag import CommunityFacts, CommunitySummary, GraphRAG
+
+
+class FirstNames:
+    fingerprint = "first-names|1"
+
+    def summarize(self, facts: CommunityFacts) -> CommunitySummary:
+        names = ", ".join(line.split(" (")[0] for line in facts.entities)
+        return CommunitySummary(title=names, summary=names)
+
+
+rag = GraphRAG.with_defaults(summarizer=FirstNames())
+```

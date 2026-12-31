@@ -10,7 +10,7 @@ sources:
 ## Status
 <!-- section: status -->
 
-Accepted, 2026-06-21. The lazy community summaries were never implemented; [ADR 0032](0032-communities-as-own-step.md) (Proposed) would replace that part.
+Accepted, 2026-06-21. The lazy community summaries were never implemented; [ADR 0032](0032-communities-as-own-step.md) (Proposed, on a branch) replaces that part.
 
 ## Context
 <!-- section: context -->

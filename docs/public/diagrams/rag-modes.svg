@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1376 640" width="1376" height="640" role="img" aria-labelledby="title desc" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1691 640" width="1691" height="640" role="img" aria-labelledby="title desc" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
   <title id="title">What each retrieval mode adds</title>
-  <desc id="desc">Every mode searches the chunks. chunks adds nothing else, local adds nearby entities, hybrid fuses three searches and list returns complete lists with an ontology file. auto, the default, picks for you.</desc>
+  <desc id="desc">Every mode searches the chunks. chunks adds nothing else, local adds nearby entities, hybrid fuses three searches list returns complete lists with an ontology file and global reads summaries of communities. auto, the default, picks for you.</desc>
   <style>
     @media (prefers-color-scheme: dark) {
       [fill="#ffffff"] { fill: #12151c; }
@@ -18,12 +18,12 @@
       [stroke="#2f4a7c"] { stroke: #a9c1f2; }
     }
   </style>
-  <rect width="1376" height="640" rx="16" fill="#ffffff"/>
-  <rect x="38" y="30" width="1300" height="580" rx="22" fill="#f8fafc" stroke="#c3cad5" stroke-width="1.5"/>
+  <rect width="1691" height="640" rx="16" fill="#ffffff"/>
+  <rect x="38" y="30" width="1615" height="580" rx="22" fill="#f8fafc" stroke="#c3cad5" stroke-width="1.5"/>
   <text x="68" y="74" font-size="28" fill="#111827" font-weight="700" text-anchor="start" xml:space="preserve">QUERY MODES</text>
   <text x="68" y="108" font-size="21" fill="#111827" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="start" xml:space="preserve">rag.query(q, mode="...")</text>
-  <rect x="69" y="135" width="1238" height="70" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
-  <text x="688" y="178" font-size="22" fill="#111827" font-weight="700" text-anchor="middle" xml:space="preserve">Every mode first searches the chunks, by meaning and by words.</text>
+  <rect x="69" y="135" width="1553" height="70" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <text x="845" y="178" font-size="22" fill="#111827" font-weight="700" text-anchor="middle" xml:space="preserve">Every mode first searches the chunks, by meaning and by words.</text>
   <rect x="69.0" y="225" width="293.0" height="310" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
   <g transform="translate(215.5 280) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M-26 -36h34l18 18v54h-52z" fill="#dbe7fb"/><path d="M8 -36v18h18" fill="#a9c4f0"/><path d="M-14 -4h28M-14 10h28M-14 24h18"/></g>
   <text x="215.5" y="357" font-size="24" fill="#111827" font-weight="700" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" xml:space="preserve">chunks</text>
@@ -52,5 +52,13 @@
   <text x="1160.5" y="425" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">or a count</text>
   <text x="1160.5" y="488" font-size="19" fill="#2f4a7c" font-weight="700" text-anchor="middle" xml:space="preserve">needs an</text>
   <text x="1160.5" y="513" font-size="19" fill="#2f4a7c" font-weight="700" text-anchor="middle" xml:space="preserve">ontology file</text>
-  <text x="688" y="580" font-size="22" fill="#111827" text-anchor="middle" xml:space="preserve">mode="auto" (the default) chooses for each question.</text>
+  <rect x="1329.0" y="225" width="293.0" height="310" rx="18" fill="#eef1f6" stroke="#b9c1ce" stroke-width="1.5"/>
+  <g transform="translate(1475.5 280) scale(1.0)" stroke="#2f4a7c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" fill="none"><ellipse cx="0" cy="0" rx="42" ry="36" fill="#dbe7fb"/><path d="M-18 10L0 -18L18 10z"/><circle cx="0" cy="-18" r="9" fill="#b7a7e6"/><circle cx="-18" cy="12" r="9" fill="#a9c4f0"/><circle cx="18" cy="12" r="9" fill="#86d0d0"/></g>
+  <text x="1475.5" y="357" font-size="24" fill="#111827" font-weight="700" font-family="'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" xml:space="preserve">global</text>
+  <text x="1475.5" y="397" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">summaries of</text>
+  <text x="1475.5" y="425" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">communities of</text>
+  <text x="1475.5" y="453" font-size="20" fill="#111827" text-anchor="middle" xml:space="preserve">entities</text>
+  <text x="1475.5" y="488" font-size="19" fill="#2f4a7c" font-weight="700" text-anchor="middle" xml:space="preserve">needs a build</text>
+  <text x="1475.5" y="513" font-size="19" fill="#2f4a7c" font-weight="700" text-anchor="middle" xml:space="preserve">of communities</text>
+  <text x="845" y="580" font-size="22" fill="#111827" text-anchor="middle" xml:space="preserve">mode="auto" (the default) chooses for each question.</text>
 </svg>

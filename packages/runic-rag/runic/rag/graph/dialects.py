@@ -9,7 +9,6 @@ modules that read or write the graph (:mod:`runic.rag.graph.store`,
 
 from __future__ import annotations
 
-import math
 import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -18,7 +17,7 @@ from runic.cypher import escape_identifier, escape_string
 from runic.rag.core.text import content_words
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    pass
 
 # ── Dialect strategy ─────────────────────────────────────────────────────────
 
@@ -181,17 +180,6 @@ _DIALECTS: dict[str, _Dialect] = {
     "neptune": _BRUTE_FORCE,
     "neptune_analytics": _BRUTE_FORCE,
 }
-
-
-def _cosine(a: Sequence[float], b: Sequence[float]) -> float:
-    """Return cosine similarity of two equal-length vectors, mapped to [0, 1]."""
-    dot = sum(x * y for x, y in zip(a, b, strict=False))
-    norm_a = math.sqrt(sum(x * x for x in a))
-    norm_b = math.sqrt(sum(y * y for y in b))
-    if norm_a == 0.0 or norm_b == 0.0:
-        return 0.0
-    sim = dot / (norm_a * norm_b)
-    return max(0.0, min(1.0, (sim + 1.0) / 2.0))
 
 
 def _node_props(raw: Any) -> dict[str, Any]:

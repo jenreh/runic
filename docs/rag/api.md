@@ -43,6 +43,8 @@ def with_defaults(
     questions: QuestionReader | None = None,
     reader: DocumentReader | None = None,
     describer: FigureDescriber | None = None,
+    detector: CommunityDetector | None = None,
+    summarizer: CommunitySummarizer | None = None,
 ) -> GraphRAG: ...
 ```
 
@@ -61,6 +63,8 @@ optional — the driverless form is the documented default:
 - `describer` — describes the pictures of a document. `None` uses the chat model if
   `settings.figures.describe` is on. Otherwise
   [no picture is described](./docling.md#descriptions-of-pictures).
+- `detector`, `summarizer` — find and summarize the [communities](./communities.md), if
+  `settings.communities.enabled` is on. `None` uses Leiden and the chat model.
 - `subject_of` — says what a document is about, for documents that are ingested
   without `subject`. It is only used with an [ontology file](./ontology-file.md).
 
@@ -116,6 +120,8 @@ and is Docling by default. Without a `describer` no picture is described.
 | `extract_missing` | `extract_missing() -> IngestionReport` | Read the stored chunks that [have no entities yet](./ingestion.md#if-the-model-fails). The files are not needed. |
 | `remove_document` | `remove_document(source: str) -> int` | Remove a document and everything that only it supports; return the number of removed chunks. |
 | `apply_corrections` | `apply_corrections(path: str \| Path) -> CorrectionReport` | Apply the [corrections](./ontology-file.md#corrections-by-hand) of a person. Needs an ontology file. |
+| `build_communities` | `build_communities(*, dry_run: bool = False) -> CommunityBuildReport` | Group the entities and summarize each group, see [Communities](./communities.md). Needs `communities.enabled`. |
+| `graphs` | `graphs(context: RetrievalContext) -> PromptGraphs` | The [two graphs](./communities.md#show-what-stands-behind-an-answer) behind an answer. |
 | `find_gaps` | `find_gaps() -> dict[str, int]` | Count things, relations, elements and chunks without their connection, and chunks whose extraction failed. |
 | `query` | `query(q: str, *, mode: str = "auto", only: Mapping \| None = None, as_of: date \| str \| None = None, include_outdated: bool = False, include_related: bool \| Collection[str] = False, widen: str \| None = None) -> Answer` | Answer `q` using the configured retrievers; return a cited `Answer`. Only [valid documents](./versions.md#which-documents-are-valid) are used. `include_related` adds [what belongs to a document](./versions.md#ask-about-a-document-and-what-belongs-to-it). |
 | `retrieve` | `retrieve(q: str, *, mode: str = "auto", only: Mapping \| None = None, as_of: date \| str \| None = None, include_outdated: bool = False, include_related: bool \| Collection[str] = False, widen: str \| None = None) -> RetrievalContext` | Return the context for `q` without an answer. |
@@ -123,8 +129,8 @@ and is Docling by default. Without a `describer` no picture is described.
 | `relate_documents` | `relate_documents(source: str, kind: str, target: str) -> bool` | State or confirm a [relation](./versions.md#state-other-relations) without an ingestion. `False` means that `target` is not in the graph yet. |
 | `unrelate_documents` | `unrelate_documents(source: str, kind: str, target: str) -> bool` | Take a relation back or reject a [suggestion](./versions.md#suggestions-from-an-ontology-file). `False` means that there was none. |
 
-`mode` is one of `"auto"`, `"local"`, `"hybrid"`, `"chunks"`, or `"list"`; any other
-value raises `ValueError`. With an ontology file, `auto` lets the model plan the
+`mode` is one of `"auto"`, `"local"`, `"hybrid"`, `"chunks"`, `"list"`, or `"global"`; any
+other value raises `ValueError`. With an ontology file, `auto` lets the model plan the
 question. Without one it is a cheap heuristic (not an LLM classifier): it picks
 `local` when the query has 8 or fewer tokens and contains no broad-cue word
 (`all`, `across`, `compare`, `overall`, `themes`, `trends`, `summarize`,
@@ -390,6 +396,18 @@ The assembled evidence for a query.
 | `chunks` | `list[ChunkHit]` | Retrieved source chunks (default empty). |
 | `relations` | `list[RelationHit]` | Expanded relations (default empty). |
 | `documents` | `list[StoredDocument]` | The documents behind the chunks and relations, and those that have replaced them. |
+| `communities` | `list[CommunityHit]` | Communities of the mode `global`, each with `id`, `level`, `title`, `summary`, `sources` and `outdated`. |
+
+#### `PromptGraphs`
+
+`structure` and `ontology` are each a `SmallGraph` with `nodes` (`GraphNode`: `id`,
+`kind`, `name`, `properties`) and `edges` (`GraphEdge`: `source`, `target`, `type`,
+`properties`). `missing` lists chunk ids of the context that are not in the graph any more.
+
+#### `CommunityBuildReport`
+
+`communities` (count by level), `model_calls`, `unconnected` entities, `failed_chunks`,
+`failed_summaries` and `dry_run`.
 
 #### `StoredDocument`
 
@@ -527,6 +545,13 @@ relation between two entities.
 the origin of the fact, and `method`, `model`, `confidence`, `review`,
 `ontology_version`, `corrections` and `value_sources`.
 
+### `EntityCommunity`
+
+A community of entities: `community_id`, `level`, `title`, `summary`, `embedding`,
+`chunk_ids`, `sources`, `ready` and `stale`. `HAS_COMMUNITY_MEMBER` leads to its
+entities and `HAS_SUBCOMMUNITY` to its parts. Its index exists only with
+`communities.enabled`.
+
 ### The content layer
 
 `ContentDocument`, `ContentSection`, `ContentElement` and `ContentPage` are the nodes that
@@ -573,6 +598,11 @@ contract each port must honour.
 | `QuestionReader` | `plan(...)`; `fitting(...)`; `choose(...)`; `group(...)`; `missing(...)`; `misfits(...)` | The model that plans a question and reads the lines of a list. |
 | `GraphStore` | `bootstrap_schema()`; `writer() -> AbstractContextManager[Writer]`; `vector_search(...)`; `fulltext_search(...)`; `get_entities(keys)`; `expand(keys, *, max_hops)`; `chunks_for_entities(keys, *, limit)` | The backend-isolating graph port; hides dialect differences. |
 
+| `CommunityDetector` | `detect(edges, *, max_size) -> list[Cluster]` | Find groups in weighted edges. The same edges must give the same groups. |
+| `CommunitySummarizer` | `summarize(facts: CommunityFacts) -> CommunitySummary`; `fingerprint` (attribute) | Write title and summary of a community. It must be thread-safe. |
+| `CommunityStore` | `community_things`, `community_relations`, `replace_communities`, `stored_communities`, `mark_communities_outdated`, … | Optional for a store. Communities need it. |
+| `PromptStore` | `structure_graph(ids)`; `thing_graph(...)` | Optional for a store. `graphs()` needs it. |
+
 Only `ingest_document` uses the `DocumentReader`. `ingest_text` and `ingest_parsed` need
 none. A reader raises a `ReadingError` for every failure.
 
@@ -604,6 +634,8 @@ constructor to override any of them.
 | `Synthesizer` | `PydanticAISynthesizer` |
 | `ChunkSearch` | `ChunkRetriever` |
 | `GraphStore` | `store.GraphStore` (exported as `GraphStoreAdapter`) |
+| `CommunityDetector` | `LeidenDetector`, with `communities.enabled` |
+| `CommunitySummarizer` | `PydanticAICommunitySummarizer`, with `communities.enabled` |
 
 With an [ontology file](./ontology-file.md), the default extractor is `OntologyExtractor`,
 and `OntologyQuestions` is the `QuestionReader`.

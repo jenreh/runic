@@ -20,7 +20,8 @@ from runic.cypher import property_ref
 from runic.rag.core.domain import ChunkHit, RelationHit
 from runic.rag.core.text import content_words, rarity
 from runic.rag.core.values import value_without
-from runic.rag.graph.dialects import _cosine, _Dialect, _is_index_missing
+from runic.rag.core.vectors import cosine_score
+from runic.rag.graph.dialects import _Dialect, _is_index_missing
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Mapping, Sequence
@@ -261,7 +262,7 @@ class ChunkReads:
             params,
         )
         scored = [
-            (-_cosine(query_vec, list(row[1])), str(row[0]))
+            (-cosine_score(query_vec, list(row[1])), str(row[0]))
             for row in result.rows
             if row[0] is not None and row[1] is not None
         ]

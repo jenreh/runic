@@ -28,19 +28,23 @@ from runic.ogm.schema import extract_declared_specs
 from runic.rag.core.domain import ChunkHit, EntityHit, RelationHit, ScoredKey
 from runic.rag.core.text import content_words
 from runic.rag.core.values import entry_start, value_sources
+from runic.rag.core.vectors import cosine_score
 from runic.rag.graph.chunks import (
     RELATION_COLUMNS,
     STILL_READ,
     ChunkReads,
     relation_hit,
 )
+from runic.rag.graph.communities import CommunityReads
 from runic.rag.graph.content import ContentWrites
 from runic.rag.graph.corrections import CorrectionWrites
-from runic.rag.graph.dialects import _DIALECTS, _cosine, _Dialect, _is_index_missing
+from runic.rag.graph.dialects import _DIALECTS, _Dialect, _is_index_missing
 from runic.rag.graph.documents import DocumentReads, DocumentWrites
 from runic.rag.graph.extraction import ExtractionReads
 from runic.rag.graph.gaps import find_gaps
 from runic.rag.graph.lists import ListReads
+from runic.rag.graph.prompt import PromptReads
+from runic.rag.ontology.models import EntityCommunity
 from runic.rag.ontology.ontology import Ontology
 
 if TYPE_CHECKING:
@@ -200,7 +204,14 @@ class _Writer(ContentWrites, CorrectionWrites, DocumentWrites):
 # ── GraphStore ─────────────────────────────────────────────────────────────────
 
 
-class GraphStore(ChunkReads, DocumentReads, ExtractionReads, ListReads):
+class GraphStore(
+    ChunkReads,
+    CommunityReads,
+    DocumentReads,
+    ExtractionReads,
+    ListReads,
+    PromptReads,
+):
     """Backend-isolating graph adapter wrapping a :class:`runic.ogm.Session`.
 
     Parameters
@@ -248,6 +259,9 @@ class GraphStore(ChunkReads, DocumentReads, ExtractionReads, ListReads):
         the placeholder 0 that ``SchemaManager.sync_schema`` would use). Already
         existing indexes/constraints are tolerated.
         """
+        models = list(self._models)
+        if self._settings.communities.enabled:
+            models.append(EntityCommunity)
         adapter = self._build_adapter()
         if adapter is None:
             # A silent no-op here would leave every vector/fulltext query to
@@ -269,7 +283,7 @@ class GraphStore(ChunkReads, DocumentReads, ExtractionReads, ListReads):
         # DDL via Bolt (ArcadeDB ``CREATE VERTEX TYPE``) or at all (AGE). Log and
         # continue — the writes still create the labels on demand.
         try:
-            SchemaManager(adapter).ensure_entity_types(self._models)
+            SchemaManager(adapter).ensure_entity_types(models)
         except Exception as exc:  # noqa: BLE001 - types created on write; non-fatal
             log.warning(
                 "ensure_entity_types skipped for %s (types created on write): %s",
@@ -288,7 +302,7 @@ class GraphStore(ChunkReads, DocumentReads, ExtractionReads, ListReads):
         # Subtypes share the "Entity" label, so dedupe specs across all models
         # to avoid re-creating identical indexes (and duplicate fulltext props).
         all_specs = set()
-        for model in self._models:
+        for model in models:
             all_specs |= extract_declared_specs(model)
 
         fulltext_by_label: dict[str, list[str]] = {}
@@ -549,7 +563,9 @@ class GraphStore(ChunkReads, DocumentReads, ExtractionReads, ListReads):
             key, emb = row[0], row[1]
             if key is None or emb is None:
                 continue
-            scored.append(ScoredKey(key=str(key), score=_cosine(query_vec, list(emb))))
+            scored.append(
+                ScoredKey(key=str(key), score=cosine_score(query_vec, list(emb)))
+            )
         scored.sort(key=lambda s: s.score, reverse=True)
         return scored[:k]
 

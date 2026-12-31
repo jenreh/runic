@@ -407,6 +407,7 @@ layers = [
     "cli",
     "facade",
     "retrieval | ingestion | corrections | graph",
+    "communities",
     "versions",
     "extraction",
     "documents | ontology",
@@ -420,6 +421,7 @@ type = "forbidden"
 allow_indirect_imports = true
 source_modules = [
     "runic.rag.core",
+    "runic.rag.communities",
     "runic.rag.ontology",
     "runic.rag.documents",
     "runic.rag.extraction",
@@ -449,6 +451,7 @@ type = "forbidden"
 allow_indirect_imports = true
 source_modules = [
     "runic.rag.core",
+    "runic.rag.communities",
     "runic.rag.ontology",
     "runic.rag.documents",
     "runic.rag.extraction",
