@@ -1,118 +1,66 @@
 # runic
 
-Python library for Cypher graph databases: `runic.ogm` (object-graph mapper),
-`runic.migrate` (schema migrations) and `runic.rag` (Graph-RAG). It is a uv workspace:
-`runic-py` at the root, and `runic-rag`, `runic-openai`, `runic-anthropic`,
-`runic-local` and `runic-docling` in `packages/`, all with the same version. The last
-four are plugins with an import root (`src/runic_openai`) and a `configuration.py` of their
-own: `runic.rag` finds them through entry points and never names their code, defaults or
-variables.
-
-## Skills
-
-The shared skills come from the
-[jenreh/agent-skills](https://github.com/jenreh/agent-skills) marketplace
-(plugins `jenreh-core`, `jenreh-python` and `jenreh-tools`), which
-`.claude/settings.json` enables. Don't copy them into this repository.
-
-Skills that belong to this project live in `.agents/skills/`, so that several
-agents can use them. `.claude/skills` is a symlink to that folder.
+Python 3.14 library for Cypher graph databases, as a uv workspace: `runic-py` at
+the root (`runic.ogm`, `runic.migrate`) and `runic-rag` plus its plugins
+`runic-openai`, `runic-anthropic`, `runic-local` and `runic-docling` in
+`packages/`. All share one version. `runic.rag` finds plugins through entry
+points and never names their code, defaults or variables.
 
 ## Before you write code
 
-- Never guess. If you are unsure about a library, API, tool or behavior, read
-  the docs first (Context7 or a matching skill), because training data can be
-  out of date. If you still can't confirm it, say so.
-- Before you write, change or review Python, load the `python-coding` and
-  `python-clean-code` skills. They hold this project's style and design rules.
-- Before you add, move or restructure a package or module, or decide where logic
-  or I/O belongs, also load the `python-architecture` skill. Keep the existing
-  layout of `runic/`; restructure only when asked.
-- Where a skill contradicts this file or the repository, this file and the
-  repository win. In particular: Python is 3.14, release notes come from
-  git-cliff, and the pages in `docs/` keep their current structure.
+- Look up library, API and tool behavior in the docs (Context7 or a skill). If
+  you can't confirm something, say so.
+- For Python, load `python-coding` and `python-clean-code`. To add or move a
+  module, or decide where logic or I/O belongs, also load `python-architecture`.
+- This file and the repository win over a skill: release notes come from
+  git-cliff, and `docs/` and `runic/` keep their layout unless asked.
+- Shared skills come from the jenreh/agent-skills marketplace. Only skills
+  specific to this project go in `.agents/skills/`.
 
-## Commands
+## Workflow
 
-- `task test`: pytest with coverage, keep it at 80% or more.
-- `task format`, then `task lint` (ruff check and ty). Run both after a code
-  change and fix every finding.
-- `task test:integration:up`, then `task test:integration`: tests against real
-  backends, selected with `RUNIC_TEST_BACKENDS`.
-- Add dependencies with `uv add`, so uv.lock stays in step.
+1. Work test-first with `test-driven-development`: see the test fail for the
+   expected reason, then make it pass. If an existing test fails, fix the code
+   unless the test contradicts the intended behavior.
+2. Keep diffs small. After a change across modules or with new classes or
+   branching, run `code-simplifier`.
+3. Update what the change affects: README, `docs/`, and the user skills in
+   `skill/`. Tests only parse the snippets in `docs/` and check their `runic`
+   imports, so run the ones that use a changed API.
+4. Run `task format`, `task lint` (ruff, import contracts, ty) and `task test`
+   (coverage at least 85%). Fix every finding.
+5. For backend changes, also run `task test:integration:up` and
+   `task test:integration`, with `RUNIC_TEST_BACKENDS` set.
 
-## Things the code doesn't tell you
-
-- Branch names follow the branching strategy in CONTRIBUTING.md.
-- No test checks the code snippets in `docs/`. When you change a public API,
-  find the snippets that use it and run or compile them.
-- `skill/runic-ogm/` and `skill/runic-migrate/` are the skills for users of the
-  library. Update them when the public API changes.
-- `/doc`needs to by in sync with the current implementation. Update as needed.
-
-## Security
-
-- No credentials or default passwords in code. `.env` stays local.
-- Don't log secret values.
-- Pass values to Cypher as query parameters, never by string formatting.
-- Bind ports to 127.0.0.1 unless a deployment needs more.
-- In workflows, pass GitHub event data to `run:` through `env:`, to prevent
-  script injection.
-- Pin actions by SHA, tools and images by version and hooks by frozen SHA.
-- Name CVE-driven dependency updates in the commit message. `task security` runs
-  the dependency audit and the secret scan.
-
-## Documentation
-
-- In Markdown, link every embedded file (images, diagrams and other assets) with
-  its full GitHub URL, never with a relative path:
-  `https://github.com/jenreh/runic/blob/main/<path>?raw=true`. The file then
-  also shows outside the repository, for example on PyPI. Pages in `docs/` are
-  the exception: they are a pypress site, so use relative paths there, and add
-  each new page to the sidebar in `docs/pypress.json`.
-- Draw diagrams as SVG files in `docs/` and embed them as images. Keep them
-  professional, clean and high quality: a consistent grid, palette and font,
-  readable labels, aligned connectors and no overlaps. Render each diagram and
-  look at it before you commit it.
-
-## Specifications
-
-- Name a new file in `spec/` `NN-topic-kind.md`, for example
-  `14-rag-document-structure-concept.md`. This doesn't apply to `spec/docs/`.
-- `NN` is the next free number, so the files list in the order they were
-  created. Don't renumber existing files.
-- `topic` is lowercase words with hyphens. Leave out `runic`.
-- `kind` says what the document is: `concept` (what to build and why),
-  `implementation-plan` (steps, files to change, tests, state of the work),
-  `docs-plan` (what documentation to write) or `prompt` (instructions for a
-  coding agent).
-- Add each new file to the tables in `spec/README.md` and `spec/docs/index.md`.
-  Keep its state, such as implemented or superseded, there and not in the file
-  name.
+Add dependencies with `uv add`.
 
 ## Commits and releases
 
-- Write Conventional Commits (`<type>(<scope>): <summary>`), because release
-  notes and the version number come from them. A hook and CI check this.
-- Mark every breaking change with `!` after the type and add a
-  `BREAKING CHANGE: <what breaks>` footer, because the hook can't detect one
-  from the diff. Breaking means a user has to change something: a public name or
-  signature, a CLI command or option, a setting, an extra, or stored data that
-  an older version wrote.
-- Release with `task release:build`, which releases every package, see
-  CONTRIBUTING.md. Run `task release:suggest` first
-  and show the user the suggested version. Don't write release notes by hand.
+- Commit only when asked. Branch names and commit format: CONTRIBUTING.md.
+- Mark breaking changes with `!` and a `BREAKING CHANGE: <what breaks>` footer;
+  no hook detects a missing one. Breaking means a user has to change something:
+  a public name or signature, CLI command or option, setting, extra, or data
+  stored by an older version.
+- Before `task release:build`, run `task release:suggest` and show the user the
+  version.
+- Name CVE-driven dependency updates in the commit message.
 
-## Working style
+## Security
 
-- Work test-driven for every new behavior and bug fix, using the
-  `test-driven-development` skill. Write the test first, run it and see it fail
-  for the expected reason, then write the code that makes it pass. A test that
-  never failed doesn't show that it checks anything.
-- If an existing test fails, fix the code unless the test contradicts the
-  intended behavior.
-- Keep diffs small. Update README, docs/ and the skill when behavior changes.
-- After a complex change, such as one across several modules or with new classes
-  or branching, always check whether the code can be simplified, using the
-  `code-simplifier` skill. Simpler code is easier to review. Run `task test`
-  again afterwards.
+- Pass values to Cypher as query parameters, never by string formatting.
+- Bind ports to 127.0.0.1 unless a deployment needs more.
+- In workflows, pass GitHub event data to `run:` through `env:`.
+- Pin actions by SHA, tools and images by version, hooks by frozen SHA.
+- `task security` audits dependencies and scans for secrets.
+
+## Documentation
+
+- `docs/` is the user site, `spec/docs/` the site for architects and developers.
+  Link from the second to the first, never copy. Add new pages to the sidebar in
+  that site's `pypress.json`.
+- Both sites use relative image paths. All other Markdown uses
+  `https://github.com/jenreh/runic/blob/main/<path>?raw=true`, so images also
+  show on PyPI.
+- Diagrams are SVG, in `docs/public/diagrams/` or `spec/docs/diagrams/`. Match
+  the existing ones, then render and look at each one.
+- Before adding a file to `spec/`, read `spec/README.md` for naming and indexes.

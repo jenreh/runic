@@ -25,4 +25,10 @@ There is no prompt for phase 2 of the migration framework.
 
 ## Add a document
 
-Name it `NN-topic-kind.md` with the next free number and add a row to this table. The rules are in [AGENTS.md](../AGENTS.md#specifications).
+Name it `NN-topic-kind.md`, for example `14-rag-document-structure-concept.md`. This doesn't apply to `spec/docs/`.
+
+- `NN` is the next free number, so the files list in the order they were created. Don't renumber existing files.
+- `topic` is lowercase words with hyphens. Leave out `runic`.
+- `kind` says what the document is: `concept` (what to build and why), `implementation-plan` (steps, files to change, tests, state of the work), `docs-plan` (what documentation to write) or `prompt` (instructions for a coding agent).
+
+Add a row to the table above and to the one in [docs/index.md](docs/index.md). Keep the state, such as implemented or superseded, there and not in the file name.
